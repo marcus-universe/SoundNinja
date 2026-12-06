@@ -10,18 +10,11 @@ order: 2
 
 ## Windows
 
-- 64ビット版Windows 10以降向けの**インストーラー (.exe)**
-- インストーラーはダークテーマです。セットアップ中に言語を選ぶと、SoundNinjaは次回起動時もその言語を使います。
-- SmartScreenが表示されたら、**詳細情報 → 実行**を選びます。
-
-インストーラーを実行し、スタートメニューからSoundNinjaを起動します。
+64ビット版Windows 10以降向けのインストーラー (.exe)。[Windowsガイド](/docs/windows)をご覧ください。
 
 ## macOS
 
-- macOS 10.15以降向けの**.dmg**。チップ別に用意: Apple Silicon（Mシリーズ）またはIntel
-- 初回起動がブロックされたら、**システム設定 → プライバシーとセキュリティ**を開き、**このまま開く**を選びます。
-
-ディスクイメージを開き、Sound Ninjaを「アプリケーション」にドラッグします。
+macOS 10.15以降向けの.dmg。チップ別に用意: Apple SiliconまたはIntel。[macOSガイド](/docs/macos)をご覧ください。
 
 ## Linux
 

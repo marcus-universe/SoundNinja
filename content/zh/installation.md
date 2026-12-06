@@ -10,18 +10,11 @@ order: 2
 
 ## Windows
 
-- 适用于 64 位 Windows 10 或更高版本的**安装程序 (.exe)**
-- 安装程序使用深色主题。在安装过程中选择语言，SoundNinja 下次启动时会沿用。
-- 如果出现 SmartScreen，选择**更多信息 → 仍要运行**。
-
-运行安装程序，然后从开始菜单启动 SoundNinja。
+适用于 64 位 Windows 10 或更高版本的安装程序 (.exe)。参见 [Windows 指南](/docs/windows)。
 
 ## macOS
 
-- 适用于 macOS 10.15 或更高版本的 **.dmg**，按芯片各有一个：Apple Silicon（M 系列）或 Intel
-- 如果 macOS 阻止首次启动，打开**系统设置 → 隐私与安全性**，选择**仍要打开**。
-
-打开磁盘映像，把 Sound Ninja 拖到“应用程序”。
+适用于 macOS 10.15 或更高版本的 .dmg，按芯片各有一个：Apple Silicon 或 Intel。参见 [macOS 指南](/docs/macos)。
 
 ## Linux
 

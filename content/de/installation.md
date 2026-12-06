@@ -10,18 +10,11 @@ Hol dir einen Build von der [Download-Seite](/download) oder von [GitHub Release
 
 ## Windows
 
-- **Installer (.exe)** für 64-Bit-Windows 10 oder neuer
-- Der Installer ist dunkel. Sprache beim Setup wählen — SoundNinja merkt sie beim nächsten Start.
-- Meldet sich SmartScreen: **Weitere Informationen → Trotzdem ausführen** wählen.
-
-Installer starten, dann SoundNinja über das Startmenü öffnen.
+Ein Installer (.exe) für 64-Bit-Windows 10 oder neuer. Zur [Windows-Anleitung](/docs/windows).
 
 ## macOS
 
-- **.dmg** für macOS 10.15 oder neuer, je eine pro Chip: Apple Silicon (M-Serie) oder Intel
-- Blockiert macOS den ersten Start: **Systemeinstellungen → Datenschutz & Sicherheit** öffnen und **Dennoch öffnen** wählen.
-
-Disk-Image öffnen und Sound Ninja nach Programme ziehen.
+Eine .dmg für macOS 10.15 oder neuer, je eine pro Chip: Apple Silicon oder Intel. Zur [macOS-Anleitung](/docs/macos).
 
 ## Linux
 

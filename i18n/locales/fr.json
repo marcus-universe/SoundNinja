@@ -188,7 +188,8 @@
     "onThisPage": "Sujets",
     "previous": "Précédent",
     "next": "Suivant",
-    "pager": "Pages de la documentation"
+    "pager": "Pages de la documentation",
+    "toggleSection": "Pages sous {title}"
   },
   "impressum": {
     "title": "Mentions légales",

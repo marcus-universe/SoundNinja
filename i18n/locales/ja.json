@@ -188,7 +188,8 @@
     "onThisPage": "トピック",
     "previous": "前へ",
     "next": "次へ",
-    "pager": "ドキュメントのページ"
+    "pager": "ドキュメントのページ",
+    "toggleSection": "{title}のページ"
   },
   "impressum": {
     "title": "インプリント",

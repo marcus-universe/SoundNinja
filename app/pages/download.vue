@@ -340,7 +340,7 @@ function platformGroups(release: { byPlatform: Record<Platform, ClassifiedAsset[
               platform="windows"
               :links="linksFor('windows', 'exe')"
               :steps="stepsFor('windows')"
-              :guide-to="localePath('/docs/installation')"
+              :guide-to="localePath('/docs/windows')"
               :release-url="releaseUrl"
             />
           </div>
@@ -358,7 +358,7 @@ function platformGroups(release: { byPlatform: Record<Platform, ClassifiedAsset[
               platform="mac"
               :links="linksFor('mac', 'dmg')"
               :steps="stepsFor('mac')"
-              :guide-to="localePath('/docs/installation')"
+              :guide-to="localePath('/docs/macos')"
               :release-url="releaseUrl"
             />
           </div>

@@ -10,18 +10,11 @@ Récupère un build sur la [page Télécharger](/download) ou sur [GitHub Releas
 
 ## Windows
 
-- **Installateur (.exe)** pour Windows 10 64 bits ou plus récent
-- L’installateur a un thème sombre. Choisis une langue pendant l’installation — SoundNinja s’en souvient au prochain lancement.
-- Si SmartScreen apparaît, choisis **Informations complémentaires → Exécuter quand même**.
-
-Lance l’installateur, puis ouvre SoundNinja depuis le menu Démarrer.
+Un installateur (.exe) pour Windows 10 64 bits ou plus récent. Voir le [guide Windows](/docs/windows).
 
 ## macOS
 
-- **.dmg** pour macOS 10.15 ou plus récent, un par puce : Apple Silicon (série M) ou Intel
-- Si macOS bloque le premier lancement, ouvre **Réglages Système → Confidentialité et sécurité** et choisis **Ouvrir quand même**.
-
-Ouvre l’image disque et glisse Sound Ninja dans Applications.
+Un .dmg pour macOS 10.15 ou plus récent, un par puce : Apple Silicon ou Intel. Voir le [guide macOS](/docs/macos).
 
 ## Linux
 

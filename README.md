@@ -23,18 +23,16 @@ npm run dev
 ```bash
 npm run generate   # → .output/public
 npm run preview    # serve static output
-npm run deploy     # generate + push to gh-pages branch
 ```
 
-Push to `landing-page` also triggers GitHub Actions → deploys `gh-pages`.
+Push to `landing-page` triggers GitHub Actions, which builds and deploys to GitHub Pages directly.
 
 ### One-time GitHub Pages setup
 
 1. Repo **Settings → Pages**
-2. Source: **Deploy from a branch**
-3. Branch: `gh-pages` / `/ (root)`
-4. Custom domain: `soundninja.marcus-universe.com` (`public/CNAME` is committed so deploys keep it)
-5. Save
+2. Source: **GitHub Actions**
+3. Custom domain: `soundninja.marcus-universe.com`
+4. **Settings → Environments → github-pages → Deployment branches**: allow `landing-page`
 
 `app.baseURL` is `/`. The custom domain serves this project site at the domain root.
 

@@ -188,7 +188,8 @@
     "onThisPage": "Topics",
     "previous": "Previous",
     "next": "Next",
-    "pager": "Docs pages"
+    "pager": "Docs pages",
+    "toggleSection": "Pages under {title}"
   },
   "impressum": {
     "title": "Imprint",

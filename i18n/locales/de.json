@@ -188,7 +188,8 @@
     "onThisPage": "Themen",
     "previous": "Zurück",
     "next": "Weiter",
-    "pager": "Doku-Seiten"
+    "pager": "Doku-Seiten",
+    "toggleSection": "Seiten unter {title}"
   },
   "impressum": {
     "title": "Impressum",

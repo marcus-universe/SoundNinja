@@ -188,7 +188,8 @@
     "onThisPage": "主题",
     "previous": "上一篇",
     "next": "下一篇",
-    "pager": "文档页面"
+    "pager": "文档页面",
+    "toggleSection": "{title}下的页面"
   },
   "impressum": {
     "title": "网站声明",

@@ -41,6 +41,29 @@ const tree = computed(() =>
     })),
 )
 
+/** The section the current page sits in: its own stem, or its parent's. */
+const activeSection = computed(() => {
+  const page = props.pages.find((item) => isActive(item.path))
+  return page ? (page.parent ?? stem(page.path)) : null
+})
+
+// Sections the reader opened or closed by hand. Anything not listed follows
+// the current page, so the section you are reading in is open.
+const toggled = ref<Record<string, boolean>>({})
+
+function isExpanded(path: string) {
+  return toggled.value[stem(path)] ?? activeSection.value === stem(path)
+}
+
+function toggle(path: string) {
+  toggled.value[stem(path)] = !isExpanded(path)
+}
+
+// Arriving in a section always shows it, even if it was closed earlier.
+watch(activeSection, (section) => {
+  if (section) delete toggled.value[section]
+})
+
 const activeTitle = computed(
   () => props.pages.find((page) => isActive(page.path))?.title ?? '',
 )
@@ -80,14 +103,33 @@ const activeTitle = computed(
       :class="{ 'max-lg:hidden': !open }"
     >
       <li v-for="item in tree" :key="item.path">
-        <NuxtLink
-          :to="docsTo(item.path)"
-          :aria-current="isActive(item.path) ? 'page' : undefined"
-        >
-          {{ item.title }}
-        </NuxtLink>
+        <div class="docs-nav-row">
+          <NuxtLink
+            :to="docsTo(item.path)"
+            :aria-current="isActive(item.path) ? 'page' : undefined"
+          >
+            {{ item.title }}
+          </NuxtLink>
+          <!-- A separate button: the title stays a link to the section page. -->
+          <button
+            v-if="item.children.length"
+            type="button"
+            class="docs-nav-toggle"
+            :aria-expanded="isExpanded(item.path)"
+            :aria-controls="`${listId}-${stem(item.path)}`"
+            :aria-label="t('docsPage.toggleSection', { title: item.title })"
+            @click="toggle(item.path)"
+          >
+            <Icon name="ri:arrow-down-s-line" aria-hidden="true" />
+          </button>
+        </div>
 
-        <ul v-if="item.children.length" class="docs-nav-children">
+        <ul
+          v-if="item.children.length"
+          v-show="isExpanded(item.path)"
+          :id="`${listId}-${stem(item.path)}`"
+          class="docs-nav-children"
+        >
           <li v-for="child in item.children" :key="child.path">
             <NuxtLink
               :to="docsTo(child.path)"
@@ -114,6 +156,51 @@ const activeTitle = computed(
   transition:
     color 200ms,
     background-color 200ms;
+}
+
+.docs-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.docs-nav-row a {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.docs-nav-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 0.75rem;
+  font-size: 1.25rem;
+  color: color-mix(in srgb, var(--color-ink) 60%, transparent);
+  cursor: pointer;
+  transition:
+    color 200ms,
+    background-color 200ms;
+}
+
+.docs-nav-toggle:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+.docs-nav-toggle .iconify {
+  transition: rotate 200ms;
+}
+
+.docs-nav-toggle[aria-expanded='false'] .iconify {
+  rotate: -90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docs-nav-toggle .iconify {
+    transition: none;
+  }
 }
 
 .docs-nav a:hover {

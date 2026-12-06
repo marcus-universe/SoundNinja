@@ -32,7 +32,7 @@ This branch (`landing-page`) is an **orphan** — no app/Tauri code. Do not mix 
 - `@nuxtjs/i18n` — en (default) + de/fr/es/ja/zh, `prefix_except_default`
 - `@nuxt/content` — docs in `content/{locale}/*.md`
 - `@nuxt/fonts` — Nunito self-hosted
-- Deploy: GitHub Actions → `gh-pages` branch
+- Deploy: GitHub Actions → GitHub Pages (Pages source: GitHub Actions, no `gh-pages` branch)
 
 ## Hard rules
 
@@ -72,7 +72,6 @@ Style: rounded modern material — `rounded-3xl` cards, pill buttons, soft glow 
 npm run dev        # local dev
 npm run generate   # static build → .output/public
 npm run preview    # serve generated site
-npm run deploy     # generate + push to gh-pages (local fallback)
 ```
 
 CI auto-deploys on push to `landing-page`.

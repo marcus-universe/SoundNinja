@@ -110,6 +110,8 @@ function prerenderRoutes() {
   const docsSlugs = [
     '',
     '/installation',
+    '/windows',
+    '/macos',
     '/linux-ubuntu',
     '/linux-arch',
     '/linux-fedora',

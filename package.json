@@ -8,8 +8,7 @@
     "generate": "nuxt generate",
     "build": "nuxt generate",
     "preview": "npx serve .output/public",
-    "postinstall": "nuxt prepare",
-    "deploy": "nuxt generate && gh-pages -d .output/public -b gh-pages --dotfiles"
+    "postinstall": "nuxt prepare"
   },
   "dependencies": {
     "@nuxt/content": "^3.16.0",
@@ -25,7 +24,6 @@
     "@iconify-json/ri": "^1.2.10",
     "@iconify-json/simple-icons": "^1.2.105",
     "@tailwindcss/vite": "^4.1.11",
-    "gh-pages": "^6.3.0",
     "tailwindcss": "^4.1.11",
     "typescript": "^5.8.3"
   }

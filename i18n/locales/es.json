@@ -188,7 +188,8 @@
     "onThisPage": "Temas",
     "previous": "Anterior",
     "next": "Siguiente",
-    "pager": "Páginas de la documentación"
+    "pager": "Páginas de la documentación",
+    "toggleSection": "Páginas de {title}"
   },
   "impressum": {
     "title": "Aviso legal",
