@@ -43,12 +43,25 @@ for image in "$@"; do
   chmod +x "$image"
   (cd "$work" && "$image" --appimage-extract >/dev/null)
 
+  # linuxdeploy leaves some files (e.g. AppRun.wrapped) as 0770. Anyone but
+  # the build uid then gets "Permission denied" on launch (AppImage catalog
+  # test, firejail, multi-user installs). Make every file world-readable and
+  # every executable world-executable; drop group/other write.
+  bad_perms="$(find "$work/squashfs-root" ! -type l \
+    \( ! -perm -o+r -o -perm /go+w -o \( -perm -u+x ! -perm -o+x \) \) -print)"
+  if [[ -n "$bad_perms" ]]; then
+    echo "Fix permissions:"
+    echo "$bad_perms" | sed "s|$work/squashfs-root||"
+    chmod -R u+rwX,go+rX,go-w "$work/squashfs-root"
+  fi
+
   removed="$(find "$work/squashfs-root" -name 'libwayland-*.so*' -print -delete)"
-  if [[ -z "$removed" ]]; then
-    echo "No bundled libwayland; keep as is"
+  if [[ -n "$removed" ]]; then
+    echo "$removed" | sed "s|$work/squashfs-root||"
+  elif [[ -z "$bad_perms" ]]; then
+    echo "No bundled libwayland, permissions fine; keep as is"
     continue
   fi
-  echo "$removed" | sed "s|$work/squashfs-root||"
 
   sign_args=()
   if [[ "${SIGN:-0}" == "1" && -n "${SIGN_KEY:-}" ]]; then
