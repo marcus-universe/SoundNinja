@@ -5,7 +5,9 @@
     "features": "功能",
     "download": "下载",
     "github": "GitHub",
-    "language": "语言"
+    "language": "语言",
+    "menu": "菜单",
+    "primary": "主导航"
   },
   "hero": {
     "title": "SOUND NINJA",
@@ -56,8 +58,7 @@
   },
   "downloadPage": {
     "title": "下载",
-    "subtitle": "选择你的平台，获取最新的 SoundNinja 构建。",
-    "back": "返回首页",
+    "subtitle": "选择平台，获取最新构建，三步完成安装。",
     "latest": "最新版本",
     "releaseNotes": "发行说明",
     "version": "版本 {version}",
@@ -69,16 +70,11 @@
     "older": "历史版本",
     "olderEmpty": "暂无历史版本。",
     "prerelease": "预发布",
-    "selectFormat": "选择下载格式",
     "platforms": {
       "windows": "Windows",
       "mac": "macOS",
-      "linux": "Linux"
-    },
-    "platformHint": {
-      "windows": "10+",
-      "mac": "10.14+",
-      "linux": "已在 Ubuntu 20.04 上测试"
+      "linux": "Linux",
+      "unknown": "其他"
     },
     "assets": {
       "exe": "安装程序 (.exe)",
@@ -86,21 +82,108 @@
       "dmg": "磁盘映像 (.dmg)",
       "appimage": "AppImage",
       "deb": "Debian (.deb)",
-      "other": "{name}"
+      "other": "{name}",
+      "pacman": "Arch 软件包 (.pkg.tar)",
+      "aur": "AUR 源码 (PKGBUILD)",
+      "companion": "Companion 模块 (.tgz)"
     },
-    "assetsShort": {
-      "exe": "安装程序 64bit",
-      "msi": "MSI 64bit",
-      "dmg": ".dmg",
-      "appimage": "AppImage",
-      "deb": ".deb",
-      "other": "{name}"
+    "allReleases": "全部版本",
+    "choosePlatform": "选择平台",
+    "chooseDistro": "选择发行版",
+    "fullGuide": "完整安装指南",
+    "panelTitle": "{platform} 版 SoundNinja",
+    "distros": {
+      "ubuntu": "Ubuntu / Debian",
+      "arch": "Arch Linux",
+      "fedora": "Fedora",
+      "nixos": "NixOS",
+      "steamos": "SteamOS",
+      "all": "全部软件包"
+    },
+    "requirements": {
+      "windows": "Windows 10 或更高版本 · 64 位",
+      "mac": "macOS 10.15 或更高版本 · Apple Silicon 或 Intel",
+      "linux": "x86_64 和 ARM · 需要 PipeWire 或 PulseAudio 才能出声",
+      "ubuntu": "Ubuntu 22.04+、Debian 12+、Mint、Pop!_OS · .deb 软件包",
+      "arch": "Arch、Manjaro、EndeavourOS · 预编译 pacman 软件包",
+      "fedora": "Fedora Workstation、Silverblue、Kinoite · AppImage",
+      "nixos": "NixOS · 通过 appimage-run 运行 AppImage",
+      "steamos": "Steam Deck 及其他 SteamOS 设备 · AppImage"
+    },
+    "arch": {
+      "x64": "x86_64",
+      "arm64": "ARM64",
+      "armhf": "ARMv7",
+      "appleSilicon": "Apple Silicon",
+      "intel": "Intel"
+    },
+    "cta": {
+      "exe": "下载安装程序",
+      "msi": "下载 MSI",
+      "dmg": "下载 .dmg",
+      "appimage": "下载 AppImage",
+      "deb": "下载 .deb",
+      "pacman": "下载软件包",
+      "aur": "下载 PKGBUILD",
+      "companion": "下载模块",
+      "other": "下载"
+    },
+    "allPackages": {
+      "title": "全部 Linux 软件包",
+      "hint": "最新版本的所有 Linux 文件。不确定选哪个？请在上方选择你的发行版。"
+    },
+    "guide": {
+      "windows": {
+        "step1": "运行安装程序。如果出现 SmartScreen，选择“更多信息”，再选择“仍要运行”。",
+        "step2": "在安装过程中选择语言，SoundNinja 首次启动时会沿用。",
+        "step3": "从开始菜单启动 SoundNinja。"
+      },
+      "mac": {
+        "step1": "M 系列芯片的 Mac 选 Apple Silicon，较早的 Mac 选 Intel。",
+        "step2": "打开 .dmg，把 Sound Ninja 拖到“应用程序”。",
+        "step3": "如果 macOS 阻止首次启动，打开 系统设置 → 隐私与安全性，选择“仍要打开”。"
+      },
+      "ubuntu": {
+        "step1": "下载适合你 CPU 的 .deb。大多数电脑是 x86_64。",
+        "step2": "用 apt 安装，它会一并装好依赖：",
+        "step3": "从应用菜单启动 Sound Ninja。"
+      },
+      "arch": {
+        "step1": "下载适合你 CPU 的软件包。它还没有进入 AUR，所以 yay 找不到。",
+        "step2": "用 pacman 安装：",
+        "step3": "从应用菜单启动 Sound Ninja，或在终端运行 soundninja。"
+      },
+      "fedora": {
+        "step1": "下载适合你 CPU 的 AppImage。目前还没有 RPM。",
+        "step2": "赋予执行权限并启动：",
+        "step3": "如果提示 FUSE 错误，在命令后加上 --appimage-extract-and-run。"
+      },
+      "nixos": {
+        "step1": "下载适合你 CPU 的 AppImage。",
+        "step2": "通过 appimage-run 启动：",
+        "step3": "想以后双击启动，请在配置中启用 programs.appimage，完整指南里有说明。"
+      },
+      "steamos": {
+        "step1": "切换到桌面模式并下载 AppImage。Steam Deck：x86_64；Steam Frame：ARM64。",
+        "step2": "赋予执行权限，或在文件属性中勾选“可执行”：",
+        "step3": "双击启动。要在游戏模式中使用，请在 Steam 中通过“添加非 Steam 游戏”添加。"
+      }
+    },
+    "companion": {
+      "eyebrow": "单独下载",
+      "title": "Companion 模块",
+      "description": "通过 Bitfocus Companion 用 Stream Deck 触发音效。模块有独立的版本号，与应用分开更新。",
+      "guide": "设置指南",
+      "source": "GitHub 源码"
     }
   },
   "docsPage": {
     "title": "文档",
     "notFound": "此页面尚不可用。",
-    "onThisPage": "主题"
+    "onThisPage": "主题",
+    "previous": "上一篇",
+    "next": "下一篇",
+    "pager": "文档页面"
   },
   "impressum": {
     "title": "网站声明",
@@ -115,6 +198,12 @@
     "licenseHeading": "许可证",
     "licenseText": "SoundNinja 采用 GNU General Public License v3.0 (GPL-3.0) 许可。",
     "licenseLink": "查看 GPL-3.0 许可证"
+  },
+  "common": {
+    "copy": "复制",
+    "copyCommand": "复制命令：{command}",
+    "copied": "已复制",
+    "copyFailed": "复制失败"
   },
   "meta": {
     "title": "SoundNinja — 开源音效板",

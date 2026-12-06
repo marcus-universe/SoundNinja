@@ -4,6 +4,8 @@ const docsSchema = z.object({
   title: z.string(),
   description: z.string(),
   order: z.number(),
+  // Stem of the page this one nests under in the docs sidebar.
+  parent: z.string().optional(),
 })
 
 const locales = ['en', 'de', 'fr', 'es', 'ja', 'zh'] as const

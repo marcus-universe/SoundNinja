@@ -10,29 +10,30 @@ Consigue una build en la [página de descarga](/download) o en [GitHub Releases]
 
 ## Windows
 
-- **Instalador (.exe)** o **MSI (.msi)** para Windows de 64 bits
-- Objetivo de la landing: Windows 10 y posterior
-- El README de la app también lista Windows 8 y superior
-- El instalador NSIS usa tema oscuro. Elige idioma en el setup — SoundNinja lo recuerda en el siguiente arranque.
+- **Instalador (.exe)** para Windows 10 de 64 bits o posterior
+- El instalador usa un tema oscuro. Elige un idioma durante la instalación — SoundNinja lo recuerda en el siguiente inicio.
+- Si aparece SmartScreen, elige **Más información → Ejecutar de todas formas**.
 
-Ejecuta el instalador y luego abre SoundNinja desde el menú Inicio.
+Ejecuta el instalador y abre SoundNinja desde el menú Inicio.
 
 ## macOS
 
-- **.dmg universal** para Apple Silicon e Intel
-- Objetivo de la landing: macOS 10.14 y posterior
-- El README de la app lista macOS 10.15 y superior
+- **.dmg** para macOS 10.15 o posterior, uno por chip: Apple Silicon (serie M) o Intel
+- Si macOS bloquea el primer inicio, abre **Ajustes del Sistema → Privacidad y seguridad** y elige **Abrir igualmente**.
 
-Abre la imagen de disco y arrastra SoundNinja a Aplicaciones.
+Abre la imagen de disco y arrastra Sound Ninja a Aplicaciones.
 
 ## Linux
 
-- **Debian (.deb)** para Ubuntu / Debian
-- **AppImage** para otras distros
-- Tras publicar una release, los usuarios de Arch pueden instalar `soundninja-bin` desde el AUR
-- Probado en Ubuntu 20.04
+Elige la guía de tu distribución:
 
-Las builds de escritorio necesitan paquetes WebKit y GTK. En Debian/Ubuntu eso suele ser `libwebkit2gtk`, `libgtk-3-0` y una biblioteca app-indicator.
+- [Ubuntu / Debian](/docs/linux-ubuntu) — paquete `.deb`
+- [Arch Linux](/docs/linux-arch) — paquete `pacman` precompilado
+- [Fedora](/docs/linux-fedora) — AppImage
+- [NixOS](/docs/linux-nixos) — AppImage mediante `appimage-run`
+- [SteamOS](/docs/linux-steamos) — AppImage para Steam Deck y Steam Frame
+
+Para cualquier otra distro, usa la **AppImage**. Hay builds para x86_64 y ARM64, y el `.deb` también para ARMv7. SoundNinja necesita PipeWire o PulseAudio para el sonido.
 
 ## Actualizaciones
 

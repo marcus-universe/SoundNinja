@@ -139,3 +139,605 @@
     @apply my-8 border-white/10;
   }
 }
+
+@layer components {
+  /* ── Site header: one nav tree, popover menu when the links do not fit ── */
+
+  .header-inner > *,
+  .header-end > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .site-header .menu-button {
+    /* Set here, not as a utility: the inline layout must be able to hide it. */
+    display: inline-flex;
+    anchor-name: --menu-button;
+  }
+
+  .site-header .site-menu {
+    position: fixed;
+    inset: auto;
+    /* Browsers without anchor() keep this offset (about the header height). */
+    inset-block-start: 4rem;
+    inset-block-start: anchor(--menu-button bottom);
+    inset-inline-end: 1rem;
+    inline-size: min(80dvw, 18rem);
+    max-inline-size: calc(100dvw - 2rem);
+    block-size: fit-content;
+    max-block-size: calc(100dvh - 6rem);
+    margin: 0;
+    margin-block-start: 0.5rem;
+    overflow: auto;
+    padding: 0.5rem;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 1rem;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 20px 40px rgb(0 0 0 / 0.35);
+  }
+
+  .site-header .site-menu:is(:popover-open, .\:popover-open) {
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  /* Keeps the menu closed until the popover polyfill has loaded. */
+  @supports not selector(:popover-open) {
+    .site-header:not([data-wide]) .site-menu[popover]:not(.\:popover-open) {
+      display: none;
+    }
+  }
+
+  .site-menu a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--color-ink) 85%, transparent);
+    transition:
+      color 200ms,
+      background-color 200ms;
+  }
+
+  .site-menu a:hover {
+    color: var(--color-primary);
+  }
+
+  .site-header:not([data-wide]) .site-menu a:hover {
+    background: var(--color-surface-hover);
+  }
+
+  /* Current page: color plus a bar, never color alone. */
+  .site-menu a[aria-current='page'] {
+    color: var(--color-primary);
+  }
+
+  .site-menu a[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    inset-block: 0.75rem;
+    inset-inline-start: 0.25rem;
+    border-inline-start: 3px solid var(--color-primary);
+    border-radius: 9999px;
+  }
+
+  /* Inline layout. Script sets data-wide once the row is measured to fit. */
+  .site-header[data-wide] .menu-button {
+    display: none;
+  }
+
+  .site-header[data-wide] .site-menu {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    inline-size: auto;
+    max-inline-size: none;
+    block-size: auto;
+    max-block-size: none;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .site-header[data-wide] .site-menu a {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .site-header[data-wide] .site-menu a[aria-current='page']::after {
+    inset-block: auto 0.125rem;
+    inset-inline: 0.75rem;
+    border-inline-start: 0;
+    border-block-end: 3px solid var(--color-primary);
+  }
+
+  .site-header[data-wide] .site-menu a.nav-cta {
+    margin-inline-start: 0.5rem;
+    border: 2px solid var(--color-primary);
+    border-radius: 9999px;
+    padding: 0.375rem 1rem;
+    color: var(--color-ink);
+  }
+
+  .site-header[data-wide] .site-menu a.nav-cta:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .site-header[data-wide] .site-menu a.nav-cta[aria-current='page']::after {
+    content: none;
+  }
+
+  .site-header[data-wide] .site-menu a.nav-cta[aria-current='page'] {
+    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+    color: var(--color-primary);
+  }
+
+  /*
+   * Before script has measured, guess from the viewport so a desktop first
+   * paint does not flash the collapsed menu. Mirrors the data-wide rules.
+   */
+  @media (min-width: 48rem) {
+    .site-header:not([data-ready]) .menu-button {
+      display: none;
+    }
+
+    .site-header:not([data-ready]) .site-menu {
+      position: static;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      inline-size: auto;
+      max-inline-size: none;
+      block-size: auto;
+      max-block-size: none;
+      overflow: visible;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .site-header:not([data-ready]) .site-menu a {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+    }
+
+    .site-header:not([data-ready]) .site-menu a[aria-current='page']::after {
+      inset-block: auto 0.125rem;
+      inset-inline: 0.75rem;
+      border-inline-start: 0;
+      border-block-end: 3px solid var(--color-primary);
+    }
+
+    .site-header:not([data-ready]) .site-menu a.nav-cta {
+      margin-inline-start: 0.5rem;
+      border: 2px solid var(--color-primary);
+      border-radius: 9999px;
+      padding: 0.375rem 1rem;
+      color: var(--color-ink);
+    }
+
+    .site-header:not([data-ready]) .site-menu a.nav-cta[aria-current='page']::after {
+      content: none;
+    }
+  }
+
+  /* No transitions while the row is measured, or the menu flickers on resize. */
+  .site-header[data-measuring] * {
+    transition: none !important;
+  }
+
+  /* ── Choice cards: a radio group that looks like cards ── */
+
+  .choice-group {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .choice-legend {
+    margin-block-end: 0.625rem;
+    padding: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  }
+
+  .choice-grid {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .choice-group[data-size='lg'] .choice-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .choice-group[data-size='sm'] .choice-grid {
+    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
+  }
+
+  .choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    /* Selection only recolors this border, so nothing shifts. */
+    border: 2px solid transparent;
+    border-radius: 1rem;
+    background: var(--color-surface);
+    cursor: pointer;
+    transition:
+      background-color 200ms,
+      border-color 200ms;
+  }
+
+  .choice:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .choice:has(> :checked) {
+    border-color: var(--color-primary);
+  }
+
+  .choice:has(> :focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+
+  /* The radio is visually hidden, so the check mark is the non-color cue. */
+  .choice-check {
+    position: absolute;
+    inset-block-start: 0.375rem;
+    inset-inline-end: 0.375rem;
+    font-size: 1.125rem;
+    color: var(--color-primary);
+    opacity: 0;
+    transition: opacity 200ms;
+  }
+
+  .choice:has(> :checked) .choice-check {
+    opacity: 1;
+  }
+
+  .choice-group[data-size='lg'] .choice {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-card);
+    padding: 1.25rem 0.5rem;
+    text-align: center;
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+  }
+
+  .choice-group[data-size='lg'] .choice-icon {
+    font-size: 2.5rem;
+  }
+
+  .choice-group[data-size='lg'] .choice-label {
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  .choice-group[data-size='sm'] .choice {
+    padding: 0.625rem 1.75rem 0.625rem 0.75rem;
+    background: color-mix(in srgb, var(--color-bg) 60%, transparent);
+  }
+
+  .choice-group[data-size='sm'] .choice:hover {
+    background: var(--color-bg);
+  }
+
+  .choice-group[data-size='sm'] .choice-icon {
+    flex: none;
+    font-size: 1.25rem;
+  }
+
+  .choice-group[data-size='sm'] .choice-label {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .choice-group[data-size='sm'] .choice-check {
+    inset-block-start: 50%;
+    translate: 0 -50%;
+  }
+
+  @media (min-width: 40rem) {
+    .choice-group[data-size='lg'] .choice-grid {
+      gap: 1.25rem;
+    }
+
+    .choice-group[data-size='lg'] .choice {
+      gap: 0.75rem;
+      padding: 2rem 1rem;
+    }
+
+    .choice-group[data-size='lg'] .choice-icon {
+      font-size: 4rem;
+    }
+
+    .choice-group[data-size='lg'] .choice-label {
+      font-size: 1.25rem;
+    }
+
+    .choice-group[data-size='lg'] .choice-check {
+      inset-block-start: 0.75rem;
+      inset-inline-end: 0.75rem;
+      font-size: 1.5rem;
+    }
+  }
+
+  /* ── Code blocks with a copy button ── */
+
+  .copyable {
+    display: flex;
+    align-items: start;
+    gap: 0.5rem;
+    margin-block-start: 0.75rem;
+    border-radius: 1rem;
+    background: var(--color-bg);
+  }
+
+  .copyable pre {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    overflow-x: auto;
+    padding: 0.875rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--color-ink);
+  }
+
+  .copyable pre code {
+    padding: 0;
+    background: transparent;
+    font-weight: 500;
+    color: inherit;
+  }
+
+  .copyable .copy {
+    position: relative;
+    flex: none;
+    order: 1;
+    margin: 0.5rem;
+  }
+
+  .copy-button {
+    display: grid;
+    place-items: center;
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    border: 1px solid rgb(255 255 255 / 0.15);
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--color-surface) 95%, transparent);
+    color: color-mix(in srgb, var(--color-ink) 80%, transparent);
+    cursor: pointer;
+    transition:
+      color 200ms,
+      opacity 150ms;
+  }
+
+  .copy-button:hover {
+    color: var(--color-primary);
+  }
+
+  .copy-button > * {
+    grid-area: 1 / 1;
+    font-size: 1.125rem;
+    transition: opacity 150ms;
+  }
+
+  /* Icon swaps on success, so the state is not color alone. */
+  .copy-button .copied-icon,
+  .copy-button[data-copied] .copy-icon {
+    opacity: 0;
+  }
+
+  .copy-button[data-copied] .copied-icon {
+    opacity: 1;
+    color: var(--color-primary);
+  }
+
+  /* The bubble is the live region: hidden with opacity so it stays announced. */
+  .copyable .tip {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: calc(100% + 0.5rem);
+    translate: 0 -50%;
+    border-radius: 0.5rem;
+    background: var(--color-surface-hover);
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--color-ink);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms;
+  }
+
+  .copy-button:is([data-copied], [data-failed]) + .tip {
+    opacity: 1;
+  }
+
+  /* Hide the button only where hover exists; touch keeps it visible in flow. */
+  @media (hover: hover) {
+    .copyable {
+      display: block;
+      position: relative;
+    }
+
+    .copyable pre {
+      padding-inline-end: 3.5rem;
+    }
+
+    .copyable .copy {
+      position: absolute;
+      inset-block-start: 0.5rem;
+      inset-inline-end: 0.5rem;
+      margin: 0;
+    }
+
+    .copyable .copy-button {
+      opacity: 0;
+    }
+
+    .copyable:hover .copy-button,
+    .copyable:focus-within .copy-button,
+    .copyable .copy-button:focus-visible,
+    .copyable .copy-button[data-copied],
+    .copyable .copy-button[data-failed] {
+      opacity: 1;
+    }
+  }
+
+  .docs-prose .copyable {
+    margin-block-start: 1rem;
+  }
+
+  /* ── Numbered install steps ── */
+
+  .steps {
+    display: grid;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  .steps > li {
+    position: relative;
+    min-inline-size: 0;
+    padding-inline-start: 2.75rem;
+    counter-increment: step;
+  }
+
+  .steps > li::before {
+    content: counter(step);
+    position: absolute;
+    inset-block-start: -0.125rem;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: 1.875rem;
+    block-size: 1.875rem;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: var(--color-primary);
+  }
+
+  /* ── Accordion from adjacent <details> ── */
+
+  .accordion > details {
+    border-radius: 1rem;
+    background: var(--color-surface);
+  }
+
+  .accordion > details + details {
+    margin-block-start: 0.5rem;
+  }
+
+  .accordion summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
+    border-radius: 1rem;
+    padding: 0.875rem 1.25rem;
+    /* Removes the default triangle; ::before draws the chevron. */
+    list-style: none;
+    cursor: pointer;
+    transition: background-color 200ms;
+  }
+
+  .accordion summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .accordion summary:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .accordion summary::before {
+    content: '';
+    flex: none;
+    inline-size: 1.25em;
+    block-size: 1.25em;
+    background-color: var(--color-primary);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 15.5a1 1 0 0 1-.7-.3l-5-5a1 1 0 1 1 1.4-1.4L12 13.1l4.3-4.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-.7.3Z'/%3E%3C/svg%3E")
+      no-repeat center / contain;
+    /* Closed: point toward the inline end. */
+    rotate: -90deg;
+  }
+
+  .accordion summary:dir(rtl)::before {
+    rotate: 90deg;
+  }
+
+  .accordion details[open] > summary::before {
+    rotate: 0deg;
+  }
+
+  .accordion details::details-content {
+    /* Lets block-size transition to and from its intrinsic size. */
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+  }
+
+  .accordion details:not([open])::details-content {
+    block-size: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .accordion summary::before {
+      transition: rotate 200ms;
+    }
+
+    .accordion details::details-content {
+      transition:
+        block-size 250ms ease-in-out,
+        content-visibility 250ms ease-in-out,
+        display 250ms ease-in-out;
+      /* Separate from the shorthand so older browsers keep the transition. */
+      transition-behavior: allow-discrete;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .choice,
+    .choice-check,
+    .copy-button,
+    .copy-button > *,
+    .copyable .tip {
+      transition-duration: 1ms;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .choice:has(> :checked) {
+      border-color: Highlight;
+    }
+
+    .accordion summary::before {
+      background-color: CanvasText;
+    }
+  }
+}

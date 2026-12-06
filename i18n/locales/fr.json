@@ -5,7 +5,9 @@
     "features": "Fonctionnalités",
     "download": "Télécharger",
     "github": "GitHub",
-    "language": "Langue"
+    "language": "Langue",
+    "menu": "Menu",
+    "primary": "Navigation principale"
   },
   "hero": {
     "title": "SOUND NINJA",
@@ -56,8 +58,7 @@
   },
   "downloadPage": {
     "title": "Télécharger",
-    "subtitle": "Choisis ta plateforme et récupère le dernier build SoundNinja.",
-    "back": "Retour à l’accueil",
+    "subtitle": "Choisis ta plateforme, récupère le dernier build et suis trois étapes.",
     "latest": "Dernière version",
     "releaseNotes": "Notes de version",
     "version": "Version {version}",
@@ -69,16 +70,11 @@
     "older": "Versions précédentes",
     "olderEmpty": "Aucune version précédente pour l’instant.",
     "prerelease": "Préversion",
-    "selectFormat": "Choisir le format de téléchargement",
     "platforms": {
       "windows": "Windows",
       "mac": "macOS",
-      "linux": "Linux"
-    },
-    "platformHint": {
-      "windows": "10+",
-      "mac": "10.14+",
-      "linux": "Testé sur Ubuntu 20.04"
+      "linux": "Linux",
+      "unknown": "Autres"
     },
     "assets": {
       "exe": "Installateur (.exe)",
@@ -86,21 +82,108 @@
       "dmg": "Image disque (.dmg)",
       "appimage": "AppImage",
       "deb": "Debian (.deb)",
-      "other": "{name}"
+      "other": "{name}",
+      "pacman": "Paquet Arch (.pkg.tar)",
+      "aur": "Source AUR (PKGBUILD)",
+      "companion": "Module Companion (.tgz)"
     },
-    "assetsShort": {
-      "exe": "Installateur 64bit",
-      "msi": "MSI 64bit",
-      "dmg": ".dmg",
-      "appimage": "AppImage",
-      "deb": ".deb",
-      "other": "{name}"
+    "allReleases": "Toutes les versions",
+    "choosePlatform": "Choisis ta plateforme",
+    "chooseDistro": "Choisis ta distribution",
+    "fullGuide": "Guide d’installation complet",
+    "panelTitle": "SoundNinja pour {platform}",
+    "distros": {
+      "ubuntu": "Ubuntu / Debian",
+      "arch": "Arch Linux",
+      "fedora": "Fedora",
+      "nixos": "NixOS",
+      "steamos": "SteamOS",
+      "all": "Tous les paquets"
+    },
+    "requirements": {
+      "windows": "Windows 10 ou plus récent · 64 bits",
+      "mac": "macOS 10.15 ou plus récent · Apple Silicon ou Intel",
+      "linux": "x86_64 et ARM · PipeWire ou PulseAudio requis pour le son",
+      "ubuntu": "Ubuntu 22.04+, Debian 12+, Mint, Pop!_OS · paquet .deb",
+      "arch": "Arch, Manjaro, EndeavourOS · paquet pacman précompilé",
+      "fedora": "Fedora Workstation, Silverblue, Kinoite · AppImage",
+      "nixos": "NixOS · AppImage via appimage-run",
+      "steamos": "Steam Deck et autres appareils SteamOS · AppImage"
+    },
+    "arch": {
+      "x64": "x86_64",
+      "arm64": "ARM64",
+      "armhf": "ARMv7",
+      "appleSilicon": "Apple Silicon",
+      "intel": "Intel"
+    },
+    "cta": {
+      "exe": "Télécharger l’installateur",
+      "msi": "Télécharger le MSI",
+      "dmg": "Télécharger le .dmg",
+      "appimage": "Télécharger l’AppImage",
+      "deb": "Télécharger le .deb",
+      "pacman": "Télécharger le paquet",
+      "aur": "Télécharger le PKGBUILD",
+      "companion": "Télécharger le module",
+      "other": "Télécharger"
+    },
+    "allPackages": {
+      "title": "Tous les paquets Linux",
+      "hint": "Tous les fichiers Linux de la dernière version. Tu hésites ? Choisis ta distribution ci-dessus."
+    },
+    "guide": {
+      "windows": {
+        "step1": "Lance l’installateur. Si SmartScreen apparaît, choisis « Informations complémentaires », puis « Exécuter quand même ».",
+        "step2": "Choisis une langue pendant l’installation. SoundNinja la reprend au premier lancement.",
+        "step3": "Ouvre SoundNinja depuis le menu Démarrer."
+      },
+      "mac": {
+        "step1": "Prends Apple Silicon pour les Mac à puce M, Intel pour les plus anciens.",
+        "step2": "Ouvre le .dmg et glisse Sound Ninja dans Applications.",
+        "step3": "Si macOS bloque le premier lancement, ouvre Réglages Système → Confidentialité et sécurité et choisis « Ouvrir quand même »."
+      },
+      "ubuntu": {
+        "step1": "Télécharge le .deb pour ton processeur. La plupart des PC sont en x86_64.",
+        "step2": "Installe-le avec apt, qui récupère les dépendances :",
+        "step3": "Lance Sound Ninja depuis le menu des applications."
+      },
+      "arch": {
+        "step1": "Télécharge le paquet pour ton processeur. Il n’est pas encore sur l’AUR, donc yay ne le trouvera pas.",
+        "step2": "Installe-le avec pacman :",
+        "step3": "Lance Sound Ninja depuis le menu des applications, ou tape soundninja dans un terminal."
+      },
+      "fedora": {
+        "step1": "Télécharge l’AppImage pour ton processeur. Il n’y a pas encore de RPM.",
+        "step2": "Rends-la exécutable et lance-la :",
+        "step3": "En cas d’erreur FUSE, ajoute --appimage-extract-and-run à la commande."
+      },
+      "nixos": {
+        "step1": "Télécharge l’AppImage pour ton processeur.",
+        "step2": "Lance-la via appimage-run :",
+        "step3": "Pour la lancer ensuite d’un double-clic, active programs.appimage dans ta configuration. Le guide complet montre comment."
+      },
+      "steamos": {
+        "step1": "Passe en mode Bureau et télécharge l’AppImage. Steam Deck : x86_64. Steam Frame : ARM64.",
+        "step2": "Rends-la exécutable, ou coche « Exécutable » dans les propriétés du fichier :",
+        "step3": "Lance-la d’un double-clic. Pour le mode Jeu, ajoute-la dans Steam avec « Ajouter un jeu non Steam »."
+      }
+    },
+    "companion": {
+      "eyebrow": "Téléchargement séparé",
+      "title": "Module Companion",
+      "description": "Déclenche des sons depuis un Stream Deck avec Bitfocus Companion. Le module a sa propre version et se met à jour indépendamment de l’app.",
+      "guide": "Guide de configuration",
+      "source": "Code source sur GitHub"
     }
   },
   "docsPage": {
     "title": "Docs",
     "notFound": "Cette page n’est pas encore disponible.",
-    "onThisPage": "Sujets"
+    "onThisPage": "Sujets",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "pager": "Pages de la documentation"
   },
   "impressum": {
     "title": "Mentions légales",
@@ -115,6 +198,12 @@
     "licenseHeading": "Licence",
     "licenseText": "SoundNinja est sous licence GNU General Public License v3.0 (GPL-3.0).",
     "licenseLink": "Voir la licence GPL-3.0"
+  },
+  "common": {
+    "copy": "Copier",
+    "copyCommand": "Copier la commande : {command}",
+    "copied": "Copié",
+    "copyFailed": "Échec de la copie"
   },
   "meta": {
     "title": "SoundNinja — Soundboard open source",

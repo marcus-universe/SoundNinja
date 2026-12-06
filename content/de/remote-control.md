@@ -20,7 +20,7 @@ Windows kann beim ersten Start eine Firewall-Abfrage zeigen. Zugriff im privaten
 ## Bitfocus Companion
 
 1. [Bitfocus Companion](https://bitfocus.io/companion) installieren.
-2. [SoundNinja-Companion.tgz](https://github.com/marcus-universe/companion-module-soundninja/releases/latest) herunterladen. Es gibt noch kein Companion-Store-Paket.
+2. Das Companion-Modul von der [Download-Seite](/download#companion) laden. Es hat eine eigene Version, getrennt von der App, und es gibt noch kein Companion-Store-Paket.
 3. In Companion: **Modules → Load module package** und die `.tgz` wählen.
 4. Eine **Sound Ninja**-Verbindung anlegen. PC-IP, Port und Token eintragen.
 

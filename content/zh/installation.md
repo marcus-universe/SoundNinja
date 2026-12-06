@@ -10,29 +10,30 @@ order: 2
 
 ## Windows
 
-- 64 位 Windows 的 **安装程序 (.exe)** 或 **MSI (.msi)**
-- 落地页目标：Windows 10 及更新
-- 应用 README 也列出 Windows 8 及以上
-- NSIS 安装程序为深色主题。安装时选择语言 — SoundNinja 会在下次启动时记住。
+- 适用于 64 位 Windows 10 或更高版本的**安装程序 (.exe)**
+- 安装程序使用深色主题。在安装过程中选择语言，SoundNinja 下次启动时会沿用。
+- 如果出现 SmartScreen，选择**更多信息 → 仍要运行**。
 
 运行安装程序，然后从开始菜单启动 SoundNinja。
 
 ## macOS
 
-- 适用于 Apple Silicon 和 Intel 的 **通用 .dmg**
-- 落地页目标：macOS 10.14 及更新
-- 应用 README 列出 macOS 10.15 及以上
+- 适用于 macOS 10.15 或更高版本的 **.dmg**，按芯片各有一个：Apple Silicon（M 系列）或 Intel
+- 如果 macOS 阻止首次启动，打开**系统设置 → 隐私与安全性**，选择**仍要打开**。
 
-打开磁盘映像，将 SoundNinja 拖到“应用程序”。
+打开磁盘映像，把 Sound Ninja 拖到“应用程序”。
 
 ## Linux
 
-- Ubuntu / Debian 的 **Debian (.deb)**
-- 其他发行版的 **AppImage**
-- 发布后，Arch 用户可从 AUR 安装 `soundninja-bin`
-- 已在 Ubuntu 20.04 上测试
+选择适合你发行版的指南：
 
-桌面构建需要 WebKit 和 GTK 软件包。在 Debian/Ubuntu 上通常是 `libwebkit2gtk`、`libgtk-3-0` 以及 app-indicator 库。
+- [Ubuntu / Debian](/docs/linux-ubuntu) — `.deb` 软件包
+- [Arch Linux](/docs/linux-arch) — 预编译 `pacman` 软件包
+- [Fedora](/docs/linux-fedora) — AppImage
+- [NixOS](/docs/linux-nixos) — 通过 `appimage-run` 运行 AppImage
+- [SteamOS](/docs/linux-steamos) — 适用于 Steam Deck 和 Steam Frame 的 AppImage
+
+其他发行版请使用 **AppImage**。提供 x86_64 和 ARM64 构建，`.deb` 还提供 ARMv7。SoundNinja 需要 PipeWire 或 PulseAudio 才能出声。
 
 ## 更新
 

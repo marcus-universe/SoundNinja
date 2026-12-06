@@ -10,29 +10,30 @@ Hol dir einen Build von der [Download-Seite](/download) oder von [GitHub Release
 
 ## Windows
 
-- **Installer (.exe)** oder **MSI (.msi)** für 64-Bit-Windows
-- Landing-Page-Ziel: Windows 10 und neuer
-- Die App-README nennt auch Windows 8 und höher
-- Der NSIS-Installer ist dunkel. Sprache beim Setup wählen — SoundNinja merkt sie beim nächsten Start.
+- **Installer (.exe)** für 64-Bit-Windows 10 oder neuer
+- Der Installer ist dunkel. Sprache beim Setup wählen — SoundNinja merkt sie beim nächsten Start.
+- Meldet sich SmartScreen: **Weitere Informationen → Trotzdem ausführen** wählen.
 
 Installer starten, dann SoundNinja über das Startmenü öffnen.
 
 ## macOS
 
-- **Universelles .dmg** für Apple Silicon und Intel
-- Landing-Page-Ziel: macOS 10.14 und neuer
-- Die App-README nennt macOS 10.15 und höher
+- **.dmg** für macOS 10.15 oder neuer, je eine pro Chip: Apple Silicon (M-Serie) oder Intel
+- Blockiert macOS den ersten Start: **Systemeinstellungen → Datenschutz & Sicherheit** öffnen und **Dennoch öffnen** wählen.
 
-Disk-Image öffnen und SoundNinja nach Programme ziehen.
+Disk-Image öffnen und Sound Ninja nach Programme ziehen.
 
 ## Linux
 
-- **Debian (.deb)** für Ubuntu / Debian
-- **AppImage** für andere Distros
-- Nach Veröffentlichung einer Release können Arch-Nutzer `soundninja-bin` aus dem AUR installieren
-- Getestet unter Ubuntu 20.04
+Wähle die Anleitung für deine Distribution:
 
-Desktop-Builds brauchen WebKit- und GTK-Pakete. Unter Debian/Ubuntu meist `libwebkit2gtk`, `libgtk-3-0` und eine App-Indicator-Bibliothek.
+- [Ubuntu / Debian](/docs/linux-ubuntu) — `.deb`-Paket
+- [Arch Linux](/docs/linux-arch) — fertiges `pacman`-Paket
+- [Fedora](/docs/linux-fedora) — AppImage
+- [NixOS](/docs/linux-nixos) — AppImage über `appimage-run`
+- [SteamOS](/docs/linux-steamos) — AppImage für Steam Deck und Steam Frame
+
+Jede andere Distro: nimm das **AppImage**. Builds gibt es für x86_64 und ARM64, die `.deb` auch für ARMv7. SoundNinja braucht PipeWire oder PulseAudio für den Ton.
 
 ## Updates
 

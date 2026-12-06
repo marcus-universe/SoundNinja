@@ -62,8 +62,9 @@ Style: rounded modern material — `rounded-3xl` cards, pill buttons, soft glow 
 2. Hero — title, subtitle, Download + Contribute
 3. Feature sections (alternating image/text)
 4. CTA — Download + Contribute
-5. Docs — `/docs` via `@nuxt/content` (`content/{locale}/*.md`)
-6. Footer — license, GitHub, Docs, Impressum
+5. Download — `/download`: OS picker, Linux distro picker (`?os=&distro=` deep links), three-step guide per target, Companion module as its own download, older versions. Release data in `app/composables/useReleases.ts`
+6. Docs — `/docs` via `@nuxt/content` (`content/{locale}/*.md`). Frontmatter `parent: <stem>` nests a page in the sidebar (`linux-*.md` sit under `installation`); new slugs also go into `prerenderRoutes()` in `nuxt.config.ts`
+7. Footer — license, GitHub, Docs, Impressum
 
 ## Scripts
 

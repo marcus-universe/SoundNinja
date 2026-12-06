@@ -10,29 +10,30 @@ order: 2
 
 ## Windows
 
-- 64ビットWindows向けの**インストーラー (.exe)** または **MSI (.msi)**
-- ランディングページの対象：Windows 10以降
-- アプリのREADMEはWindows 8以上も記載
-- NSISインストーラーはダークテーマ。セットアップ時に言語を選ぶと、次回起動時にSoundNinjaが覚えます。
+- 64ビット版Windows 10以降向けの**インストーラー (.exe)**
+- インストーラーはダークテーマです。セットアップ中に言語を選ぶと、SoundNinjaは次回起動時もその言語を使います。
+- SmartScreenが表示されたら、**詳細情報 → 実行**を選びます。
 
 インストーラーを実行し、スタートメニューからSoundNinjaを起動します。
 
 ## macOS
 
-- Apple SiliconとIntel向けの**ユニバーサル .dmg**
-- ランディングページの対象：macOS 10.14以降
-- アプリのREADMEはmacOS 10.15以上を記載
+- macOS 10.15以降向けの**.dmg**。チップ別に用意: Apple Silicon（Mシリーズ）またはIntel
+- 初回起動がブロックされたら、**システム設定 → プライバシーとセキュリティ**を開き、**このまま開く**を選びます。
 
-ディスクイメージを開き、SoundNinjaをアプリケーションにドラッグします。
+ディスクイメージを開き、Sound Ninjaを「アプリケーション」にドラッグします。
 
 ## Linux
 
-- Ubuntu / Debian向けの**Debian (.deb)**
-- その他のディストリ向けの**AppImage**
-- リリース公開後、ArchユーザーはAURから`soundninja-bin`をインストールできます
-- Ubuntu 20.04でテスト済み
+お使いのディストリビューションのガイドを選んでください:
 
-デスクトップビルドにはWebKitとGTKのパッケージが必要です。Debian/Ubuntuでは通常、`libwebkit2gtk`、`libgtk-3-0`、app-indicatorライブラリです。
+- [Ubuntu / Debian](/docs/linux-ubuntu) — `.deb`パッケージ
+- [Arch Linux](/docs/linux-arch) — ビルド済み`pacman`パッケージ
+- [Fedora](/docs/linux-fedora) — AppImage
+- [NixOS](/docs/linux-nixos) — `appimage-run`経由のAppImage
+- [SteamOS](/docs/linux-steamos) — Steam Deck・Steam Frame向けAppImage
+
+その他のディストリでは**AppImage**を使ってください。x86_64とARM64向けのビルドがあり、`.deb`はARMv7向けもあります。SoundNinjaの音声にはPipeWireまたはPulseAudioが必要です。
 
 ## アップデート
 

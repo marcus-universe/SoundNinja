@@ -18,6 +18,8 @@ export default defineNuxtConfig({
 
   content: {
     experimental: { sqliteConnector: 'native' },
+    // The site is dark only: the default light code theme is unreadable on it.
+    build: { markdown: { highlight: { theme: 'github-dark' } } },
   },
 
   fonts: {
@@ -37,6 +39,22 @@ export default defineNuxtConfig({
         'ic:baseline-apple',
         'ri:windows-fill',
         'fa7-brands:linux',
+        'fa7-brands:ubuntu',
+        'fa7-brands:arch-linux',
+        'fa7-brands:fedora',
+        'fa7-brands:steam',
+        'simple-icons:nixos',
+        'ri:box-3-line',
+        'ri:download-2-line',
+        'ri:external-link-line',
+        'ri:arrow-right-line',
+        'ri:arrow-left-line',
+        'ri:arrow-down-s-line',
+        'ri:menu-line',
+        'ri:file-copy-line',
+        'ri:check-line',
+        'ri:checkbox-circle-fill',
+        'ri:remote-control-line',
       ],
     },
   },
@@ -91,6 +109,11 @@ function prerenderRoutes() {
   const docsSlugs = [
     '',
     '/installation',
+    '/linux-ubuntu',
+    '/linux-arch',
+    '/linux-fedora',
+    '/linux-nixos',
+    '/linux-steamos',
     '/adding-sounds',
     '/organizing-sounds',
     '/theme-editor',

@@ -5,7 +5,9 @@
     "features": "機能",
     "download": "ダウンロード",
     "github": "GitHub",
-    "language": "言語"
+    "language": "言語",
+    "menu": "メニュー",
+    "primary": "メインナビゲーション"
   },
   "hero": {
     "title": "SOUND NINJA",
@@ -56,8 +58,7 @@
   },
   "downloadPage": {
     "title": "ダウンロード",
-    "subtitle": "プラットフォームを選んで、最新のSoundNinjaビルドを入手。",
-    "back": "ホームに戻る",
+    "subtitle": "プラットフォームを選び、最新ビルドを入手して、3つの手順で完了。",
     "latest": "最新リリース",
     "releaseNotes": "リリースノート",
     "version": "バージョン {version}",
@@ -69,16 +70,11 @@
     "older": "過去のバージョン",
     "olderEmpty": "まだ過去のリリースはありません。",
     "prerelease": "プレリリース",
-    "selectFormat": "ダウンロード形式を選択",
     "platforms": {
       "windows": "Windows",
       "mac": "macOS",
-      "linux": "Linux"
-    },
-    "platformHint": {
-      "windows": "10+",
-      "mac": "10.14+",
-      "linux": "Ubuntu 20.04でテスト済み"
+      "linux": "Linux",
+      "unknown": "その他"
     },
     "assets": {
       "exe": "インストーラー (.exe)",
@@ -86,21 +82,108 @@
       "dmg": "ディスクイメージ (.dmg)",
       "appimage": "AppImage",
       "deb": "Debian (.deb)",
-      "other": "{name}"
+      "other": "{name}",
+      "pacman": "Archパッケージ (.pkg.tar)",
+      "aur": "AURソース (PKGBUILD)",
+      "companion": "Companionモジュール (.tgz)"
     },
-    "assetsShort": {
-      "exe": "インストーラー 64bit",
-      "msi": "MSI 64bit",
-      "dmg": ".dmg",
-      "appimage": "AppImage",
-      "deb": ".deb",
-      "other": "{name}"
+    "allReleases": "すべてのリリース",
+    "choosePlatform": "プラットフォームを選択",
+    "chooseDistro": "ディストリビューションを選択",
+    "fullGuide": "詳しいインストールガイド",
+    "panelTitle": "{platform}版 SoundNinja",
+    "distros": {
+      "ubuntu": "Ubuntu / Debian",
+      "arch": "Arch Linux",
+      "fedora": "Fedora",
+      "nixos": "NixOS",
+      "steamos": "SteamOS",
+      "all": "すべてのパッケージ"
+    },
+    "requirements": {
+      "windows": "Windows 10以降 · 64ビット",
+      "mac": "macOS 10.15以降 · Apple SiliconまたはIntel",
+      "linux": "x86_64とARM · 音声にはPipeWireまたはPulseAudioが必要",
+      "ubuntu": "Ubuntu 22.04以降、Debian 12以降、Mint、Pop!_OS · .debパッケージ",
+      "arch": "Arch、Manjaro、EndeavourOS · ビルド済みpacmanパッケージ",
+      "fedora": "Fedora Workstation、Silverblue、Kinoite · AppImage",
+      "nixos": "NixOS · appimage-run経由のAppImage",
+      "steamos": "Steam DeckなどのSteamOSデバイス · AppImage"
+    },
+    "arch": {
+      "x64": "x86_64",
+      "arm64": "ARM64",
+      "armhf": "ARMv7",
+      "appleSilicon": "Apple Silicon",
+      "intel": "Intel"
+    },
+    "cta": {
+      "exe": "インストーラーをダウンロード",
+      "msi": "MSIをダウンロード",
+      "dmg": ".dmgをダウンロード",
+      "appimage": "AppImageをダウンロード",
+      "deb": ".debをダウンロード",
+      "pacman": "パッケージをダウンロード",
+      "aur": "PKGBUILDをダウンロード",
+      "companion": "モジュールをダウンロード",
+      "other": "ダウンロード"
+    },
+    "allPackages": {
+      "title": "すべてのLinuxパッケージ",
+      "hint": "最新リリースのLinux向けファイル一覧です。どれか迷ったら、上でディストリビューションを選んでください。"
+    },
+    "guide": {
+      "windows": {
+        "step1": "インストーラーを実行します。SmartScreenが表示されたら「詳細情報」→「実行」を選びます。",
+        "step2": "セットアップ中に言語を選びます。SoundNinjaは初回起動時にその言語を使います。",
+        "step3": "スタートメニューからSoundNinjaを起動します。"
+      },
+      "mac": {
+        "step1": "Mシリーズ搭載のMacはApple Silicon、それ以前のMacはIntelを選びます。",
+        "step2": ".dmgを開き、Sound Ninjaを「アプリケーション」にドラッグします。",
+        "step3": "初回起動がブロックされたら、システム設定 → プライバシーとセキュリティ で「このまま開く」を選びます。"
+      },
+      "ubuntu": {
+        "step1": "お使いのCPU用の.debをダウンロードします。ほとんどのPCはx86_64です。",
+        "step2": "aptでインストールします。依存パッケージも一緒に入ります:",
+        "step3": "アプリメニューからSound Ninjaを起動します。"
+      },
+      "arch": {
+        "step1": "お使いのCPU用のパッケージをダウンロードします。まだAURにはないため、yayでは見つかりません。",
+        "step2": "pacmanでインストールします:",
+        "step3": "アプリメニューからSound Ninjaを起動するか、ターミナルでsoundninjaを実行します。"
+      },
+      "fedora": {
+        "step1": "お使いのCPU用のAppImageをダウンロードします。RPMはまだありません。",
+        "step2": "実行権限を付けて起動します:",
+        "step3": "FUSEのエラーが出たら、コマンドに --appimage-extract-and-run を付けます。"
+      },
+      "nixos": {
+        "step1": "お使いのCPU用のAppImageをダウンロードします。",
+        "step2": "appimage-run経由で起動します:",
+        "step3": "ダブルクリックで起動したい場合は、設定でprograms.appimageを有効にします。手順は詳しいガイドにあります。"
+      },
+      "steamos": {
+        "step1": "デスクトップモードに切り替えてAppImageをダウンロードします。Steam Deck: x86_64、Steam Frame: ARM64。",
+        "step2": "実行権限を付けるか、ファイルのプロパティで「実行可能」にチェックを入れます:",
+        "step3": "ダブルクリックで起動します。ゲームモードで使うには、Steamの「非Steamゲームを追加」で登録します。"
+      }
+    },
+    "companion": {
+      "eyebrow": "別ダウンロード",
+      "title": "Companionモジュール",
+      "description": "Bitfocus Companionを使ってStream Deckからサウンドを再生できます。モジュールはアプリとは別のバージョンで、個別に更新されます。",
+      "guide": "セットアップガイド",
+      "source": "GitHubのソース"
     }
   },
   "docsPage": {
     "title": "ドキュメント",
     "notFound": "このページはまだありません。",
-    "onThisPage": "トピック"
+    "onThisPage": "トピック",
+    "previous": "前へ",
+    "next": "次へ",
+    "pager": "ドキュメントのページ"
   },
   "impressum": {
     "title": "インプリント",
@@ -115,6 +198,12 @@
     "licenseHeading": "ライセンス",
     "licenseText": "SoundNinjaはGNU General Public License v3.0 (GPL-3.0) の下でライセンスされています。",
     "licenseLink": "GPL-3.0ライセンスを見る"
+  },
+  "common": {
+    "copy": "コピー",
+    "copyCommand": "コマンドをコピー: {command}",
+    "copied": "コピーしました",
+    "copyFailed": "コピーに失敗しました"
   },
   "meta": {
     "title": "SoundNinja — オープンソースサウンドボード",
