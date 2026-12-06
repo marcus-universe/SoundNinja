@@ -91,6 +91,11 @@
     "choosePlatform": "选择平台",
     "chooseDistro": "选择发行版",
     "fullGuide": "完整安装指南",
+    "oneLine": {
+      "title": "或用一条命令安装",
+      "viewScript": "查看脚本",
+      "hint": "粘贴到终端即可。脚本会下载适合你 CPU 的最新版本并安装。再次运行即可更新。"
+    },
     "panelTitle": "{platform} 版 SoundNinja",
     "distros": {
       "ubuntu": "Ubuntu / Debian",

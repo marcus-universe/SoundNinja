@@ -84,6 +84,17 @@ const guideCode: Record<GuideKey, (string | undefined)[]> = {
   steamos: [undefined, 'chmod +x ~/Downloads/soundninja-linux-*.AppImage'],
 }
 
+/** Installer scripts live in `public/install/`, one per distribution. */
+const INSTALL_BASE = 'https://soundninja.marcus-universe.com/install'
+
+function installScriptUrl(key: Exclude<DistroKey, 'all'>) {
+  return `${INSTALL_BASE}/${key}.sh`
+}
+
+function installCommand(key: Exclude<DistroKey, 'all'>) {
+  return `curl -fsSL ${installScriptUrl(key)} | sh`
+}
+
 const os = ref<OsKey>('windows')
 const distro = ref<DistroKey>('ubuntu')
 /** CPU of this device, and the platform it belongs to. */
@@ -390,6 +401,8 @@ function platformGroups(release: { byPlatform: Record<Platform, ClassifiedAsset[
                     :links="linksFor('linux', distroKind[key])"
                     :steps="stepsFor(key)"
                     :guide-to="localePath(`/docs/linux-${key}`)"
+                    :install-command="installCommand(key)"
+                    :install-script-url="installScriptUrl(key)"
                     :release-url="releaseUrl"
                     heading-tag="h3"
                   />

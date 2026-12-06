@@ -17,6 +17,10 @@ const props = withDefaults(
     guideTo: string
     /** Release page, used when a file has no direct link. */
     releaseUrl: string
+    /** One-line terminal install, shown next to the package downloads. */
+    installCommand?: string
+    /** The script that command runs, so people can read it first. */
+    installScriptUrl?: string
     headingTag?: 'h2' | 'h3'
   }>(),
   { headingTag: 'h2' },
@@ -45,6 +49,8 @@ function sizeLabel(bytes: number | null) {
 function meta(link: DownloadLink) {
   return [archLabel(link), sizeLabel(link.size)].filter(Boolean).join(' · ')
 }
+
+const installId = useId()
 
 const directLinks = computed(() => props.links.filter((l) => l.direct))
 </script>
@@ -121,6 +127,31 @@ const directLinks = computed(() => props.links.filter((l) => l.direct))
         {{ t('downloadPage.viewOnGithub') }}
       </a>
     </div>
+
+    <section v-if="installCommand" class="min-w-0" :aria-labelledby="installId">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <component
+          :is="headingTag === 'h2' ? 'h3' : 'h4'"
+          :id="installId"
+          class="flex items-center gap-2 font-bold"
+        >
+          <Icon name="ri:terminal-box-line" class="text-xl text-primary" aria-hidden="true" />
+          {{ t('downloadPage.oneLine.title') }}
+        </component>
+        <a
+          v-if="installScriptUrl"
+          :href="installScriptUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+        >
+          {{ t('downloadPage.oneLine.viewScript') }}
+          <Icon name="ri:external-link-line" aria-hidden="true" />
+        </a>
+      </div>
+      <CodeBlock :code="installCommand" />
+      <p class="mt-2 text-sm text-ink/60">{{ t('downloadPage.oneLine.hint') }}</p>
+    </section>
 
     <ol class="steps">
       <li v-for="(step, index) in steps" :key="index">

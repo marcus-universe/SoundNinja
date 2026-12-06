@@ -51,6 +51,7 @@ export default defineNuxtConfig({
         'ri:arrow-left-line',
         'ri:arrow-down-s-line',
         'ri:menu-line',
+        'ri:terminal-box-line',
         'ri:file-copy-line',
         'ri:check-line',
         'ri:checkbox-circle-fill',

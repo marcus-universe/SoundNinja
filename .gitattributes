@@ -1,0 +1,2 @@
+# Installer scripts are piped into sh: CRLF would break them.
+public/install/*.sh text eol=lf

@@ -91,6 +91,11 @@
     "choosePlatform": "プラットフォームを選択",
     "chooseDistro": "ディストリビューションを選択",
     "fullGuide": "詳しいインストールガイド",
+    "oneLine": {
+      "title": "またはコマンド 1 行でインストール",
+      "viewScript": "スクリプトを見る",
+      "hint": "ターミナルに貼り付けてください。お使いの CPU 向けの最新版をダウンロードしてインストールします。更新するにはもう一度実行します。"
+    },
     "panelTitle": "{platform}版 SoundNinja",
     "distros": {
       "ubuntu": "Ubuntu / Debian",

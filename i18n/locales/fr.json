@@ -91,6 +91,11 @@
     "choosePlatform": "Choisis ta plateforme",
     "chooseDistro": "Choisis ta distribution",
     "fullGuide": "Guide d’installation complet",
+    "oneLine": {
+      "title": "Ou installer avec une seule commande",
+      "viewScript": "Voir le script",
+      "hint": "Collez-la dans un terminal. Le script télécharge la dernière version pour votre processeur et l’installe. Relancez-le pour mettre à jour."
+    },
     "panelTitle": "SoundNinja pour {platform}",
     "distros": {
       "ubuntu": "Ubuntu / Debian",
