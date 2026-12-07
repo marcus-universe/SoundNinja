@@ -6,10 +6,62 @@
 //! filesystem scope — so the UI can read/write theme CSS, list fonts and copy
 //! font files regardless of where the data folders were relocated.
 
-use std::fs;
-use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
 use serde::Serialize;
+use std::collections::VecDeque;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// Write a file so that `path` only ever holds the old or the complete new
+/// content, never a torn mix: the data goes to a sibling temp file, is flushed
+/// to disk, and is then renamed over the target. A crash, a full disk or an
+/// error from `write` leaves the previous file untouched and removes the temp
+/// file.
+pub(crate) fn write_atomic(
+    path: &Path,
+    write: impl FnOnce(&mut File) -> Result<(), String>,
+) -> Result<(), String> {
+    static SEQUENCE: AtomicU32 = AtomicU32::new(0);
+
+    // A link is followed, so the file it points to is the one replaced. A
+    // rename onto the link itself would swap the link for a regular file.
+    let resolved = if path.is_symlink() { fs::canonicalize(path).ok() } else { None };
+    let path = resolved.as_deref().unwrap_or(path);
+
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    // Unique per process and per call, so two writers never share a temp file.
+    let mut name = path
+        .file_name()
+        .ok_or_else(|| format!("'{}' has no file name", path.display()))?
+        .to_os_string();
+    name.push(format!(
+        ".partial-{}-{}",
+        std::process::id(),
+        SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    ));
+    let tmp = path.with_file_name(name);
+
+    let result = File::create(&tmp)
+        .map_err(|e| e.to_string())
+        .and_then(|mut file| {
+            // The new file takes over the mode of the one it replaces (a theme
+            // made read-only for others stays that way).
+            if let Ok(existing) = fs::metadata(path) {
+                let _ = file.set_permissions(existing.permissions());
+            }
+            write(&mut file)?;
+            // The rename is only atomic for data that has reached the disk.
+            file.sync_all().map_err(|e| e.to_string())
+            // `file` closes here; Windows cannot rename an open file.
+        })
+        .and_then(|()| fs::rename(&tmp, path).map_err(|e| e.to_string()));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
 
 #[tauri::command(async)]
 pub fn read_text_file_abs(path: String) -> Result<String, String> {
@@ -27,10 +79,12 @@ pub fn read_file_base64_abs(path: String) -> Result<String, String> {
 
 #[tauri::command(async)]
 pub fn write_text_file_abs(path: String, contents: String) -> Result<(), String> {
-    if let Some(parent) = Path::new(&path).parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    fs::write(&path, contents).map_err(|e| e.to_string())
+    use std::io::Write as _;
+    // Themes and settings exports: an interrupted write must not leave a
+    // truncated file where a working one was.
+    write_atomic(Path::new(&path), |file| {
+        file.write_all(contents.as_bytes()).map_err(|e| e.to_string())
+    })
 }
 
 #[tauri::command(async)]

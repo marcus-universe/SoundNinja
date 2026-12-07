@@ -102,12 +102,26 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
   }
 }
 
+/**
+ * Download an update, install it and restart the app.
+ *
+ * `beforeInstall` runs between download and install. Installing ends this
+ * process (on Windows the installer closes the app without asking), so this is
+ * the last moment to save the open project. If it resolves to `false` the
+ * install is called off.
+ *
+ * @returns whether the update was installed.
+ */
 export async function installAppUpdate(
   update: Update,
   onEvent?: (event: DownloadEvent) => void,
-): Promise<void> {
-  await update.downloadAndInstall(onEvent)
+  beforeInstall?: () => Promise<boolean>,
+): Promise<boolean> {
+  await update.download(onEvent)
+  if (beforeInstall && !(await beforeInstall())) return false
+  await update.install()
   await relaunch()
+  return true
 }
 
 export async function openReleasePage(url: string): Promise<void> {

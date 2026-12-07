@@ -42,6 +42,15 @@ use crate::gifcache;
 /// their own read-only connection and rely on `busy_timeout` instead.
 static PROJECT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// Block until no project operation (save, copy, extract) is running, or until
+/// `limit` has passed. Returns whether the project files are at rest. Called
+/// on exit, from outside the async runtime.
+pub(crate) fn wait_until_idle(limit: std::time::Duration) -> bool {
+    tauri::async_runtime::block_on(async {
+        tokio::time::timeout(limit, PROJECT_LOCK.lock()).await.is_ok()
+    })
+}
+
 /// Per-session `.bak` copies are skipped above this size (embedded audio can
 /// make a project several GB; the in-file snapshots still cover the layout).
 const MAX_BACKUP_BYTES: u64 = 512 * 1024 * 1024;

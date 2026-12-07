@@ -10,7 +10,7 @@
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use serde::Serialize;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::{AssertSqlSafe, Row};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -60,7 +60,7 @@ pub(crate) fn store_files(
     mime: &str,
     data: &str,
     poster: Option<&str>,
-) -> Result<(PathBuf, PathBuf), String> {
+) -> Result<GifCacheEntry, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let anim = dir.join(format!("{id}.{}", extension_for(mime)));
     write_if_missing(&anim, data)?;
@@ -72,8 +72,14 @@ pub(crate) fn store_files(
         }
         _ => anim.clone(),
     };
+    // Marker so later lookups know the mime without touching the database.
     std::fs::write(dir.join(format!("{id}.mime")), mime).map_err(|e| e.to_string())?;
-    Ok((anim, poster_path))
+    Ok(GifCacheEntry {
+        id: id.to_owned(),
+        mime: mime.to_owned(),
+        path: anim.to_string_lossy().into_owned(),
+        poster_path: poster_path.to_string_lossy().into_owned(),
+    })
 }
 
 pub(crate) fn extension_for(mime: &str) -> &'static str {
@@ -109,13 +115,60 @@ fn write_if_missing(path: &Path, base64_data: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{extension_for, is_content_hash};
+    use super::{extension_for, hit_on_disk, is_content_hash, read_blobs, store_files};
+    use sqlx::sqlite::SqliteConnectOptions;
+    use sqlx::{Connection, SqliteConnection};
 
     #[test]
     fn extension_for_maps_known_mimes() {
         assert_eq!(extension_for("image/png"), "png");
         assert_eq!(extension_for("image/webp"), "webp");
         assert_eq!(extension_for("image/unknown"), "gif");
+    }
+
+    /// A project file written by something else can hold rows this code never
+    /// would: NULL where text is expected, or a binary blob.
+    #[test]
+    fn read_blobs_skips_bad_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("p.sninja");
+        let db_str = db.to_string_lossy().into_owned();
+        tauri::async_runtime::block_on(async {
+            let options = SqliteConnectOptions::new().filename(&db).create_if_missing(true);
+            let mut conn = SqliteConnection::connect_with(&options).await.unwrap();
+            for sql in [
+                "CREATE TABLE gif_blobs (id, mime, data, poster)",
+                "INSERT INTO gif_blobs VALUES ('good', 'image/png', 'AAAA', NULL)",
+                "INSERT INTO gif_blobs VALUES ('nomime', NULL, 'AAAA', NULL)",
+                "INSERT INTO gif_blobs VALUES ('nodata', 'image/png', NULL, NULL)",
+                "INSERT INTO gif_blobs VALUES ('blobdata', 'image/png', x'00ff', NULL)",
+                "INSERT INTO gif_blobs VALUES ('badposter', 'image/gif', 'AAAA', x'00ff')",
+            ] {
+                sqlx::query(sql).execute(&mut conn).await.unwrap();
+            }
+            conn.close().await.unwrap();
+        });
+
+        let wanted = ["good", "nomime", "nodata", "blobdata", "badposter"];
+        let mut rows = read_blobs(&db_str, &wanted).unwrap();
+        rows.sort_by(|a, b| a.id.cmp(&b.id));
+        let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
+        // A missing mime is usable (falls back to GIF); missing or binary data is not.
+        assert_eq!(ids, ["badposter", "good", "nomime"]);
+        assert!(rows[0].poster.is_none());
+        assert_eq!(rows[2].mime, "");
+    }
+
+    /// Invalid base64 fails that one image and leaves no partial file behind.
+    #[test]
+    fn store_files_rejects_corrupt_data_without_leftovers() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(store_files(dir.path(), "bad", "image/png", "***", None).is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+
+        let entry = store_files(dir.path(), "ok", "image/png", "AAAA", None).unwrap();
+        assert_eq!(entry.poster_path, entry.path);
+        assert_eq!(hit_on_disk(dir.path(), "ok").map(|e| e.path), Some(entry.path));
     }
 
     #[test]
@@ -179,27 +232,12 @@ fn resolve_paths(
         Err(_) => Vec::new(),
     };
     for row in rows {
-        let ext = extension_for(&row.mime);
-        let anim = dir.join(format!("{}.{ext}", row.id));
-        write_if_missing(&anim, &row.data)?;
-
-        let poster = match row.poster.as_deref() {
-            Some(data) if !data.is_empty() => {
-                let path = dir.join(format!("{}.poster.png", row.id));
-                write_if_missing(&path, data)?;
-                path
-            }
-            _ => anim.clone(),
-        };
-        // Marker so later lookups know the mime without touching the database.
-        let _ = std::fs::write(dir.join(format!("{}.mime", row.id)), &row.mime);
-
-        out.push(GifCacheEntry {
-            id: row.id,
-            mime: row.mime,
-            path: anim.to_string_lossy().into_owned(),
-            poster_path: poster.to_string_lossy().into_owned(),
-        });
+        // One undecodable image leaves that button without a picture; it must
+        // not take the rest of the board's images down with it.
+        match store_files(&dir, &row.id, &row.mime, &row.data, row.poster.as_deref()) {
+            Ok(entry) => out.push(entry),
+            Err(e) => eprintln!("[gifcache] skipping image {}: {e}", row.id),
+        }
     }
     Ok(out)
 }
@@ -256,15 +294,24 @@ fn read_blobs(project_db: &str, ids: &[&str]) -> Result<Vec<BlobRow>, String> {
             .map_err(|e| format!("GIF lookup failed: {e}"))?;
         pool.close().await;
 
-        Ok(rows
-            .into_iter()
-            .map(|r| BlobRow {
-                id: r.get::<String, _>("id"),
-                mime: r.get::<String, _>("mime"),
-                data: r.get::<String, _>("data"),
-                poster: r.get::<Option<String>, _>("poster"),
-            })
-            .collect())
+        Ok(rows.iter().filter_map(blob_row).collect())
+    })
+}
+
+/// One row of `gif_blobs`, or `None` when it cannot be used. Project files
+/// come from other machines and older versions, so a malformed row costs one
+/// image instead of a panic (which, in a release build, ends the app).
+///
+/// SQLite hands a NULL back as an empty string, so "has no data" is checked
+/// explicitly; an empty mime is fine and falls back to GIF. A bad poster only
+/// loses the poster.
+fn blob_row(row: &SqliteRow) -> Option<BlobRow> {
+    let text = |column: &str| row.try_get::<String, _>(column).ok();
+    Some(BlobRow {
+        id: text("id").filter(|id| !id.is_empty())?,
+        mime: text("mime")?,
+        data: text("data").filter(|data| !data.is_empty())?,
+        poster: text("poster").filter(|poster| !poster.is_empty()),
     })
 }
 
@@ -282,26 +329,7 @@ pub async fn gif_cache_put(
         if !is_content_hash(&id) {
             return Err("Invalid image id".into());
         }
-        let dir = cache_dir(&app)?;
-        let anim = dir.join(format!("{id}.{}", extension_for(&mime)));
-        write_if_missing(&anim, &data)?;
-
-        let poster_path = match poster.as_deref() {
-            Some(p) if !p.is_empty() => {
-                let path = dir.join(format!("{id}.poster.png"));
-                write_if_missing(&path, p)?;
-                path
-            }
-            _ => anim.clone(),
-        };
-        std::fs::write(dir.join(format!("{id}.mime")), &mime).map_err(|e| e.to_string())?;
-
-        Ok(GifCacheEntry {
-            id,
-            mime,
-            path: anim.to_string_lossy().into_owned(),
-            poster_path: poster_path.to_string_lossy().into_owned(),
-        })
+        store_files(&cache_dir(&app)?, &id, &mime, &data, poster.as_deref())
     })
     .await
 }

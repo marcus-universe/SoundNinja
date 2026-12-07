@@ -85,6 +85,17 @@ fn sec_to_frame(sec: f64, sample_rate: u32, channels: u16) -> usize {
     frames.saturating_mul(channels as usize)
 }
 
+/// What the frontend needs to know about a session after any edit.
+fn info_of(session_id: &str, sess: &EditSession) -> SessionInfo {
+    SessionInfo {
+        session_id: session_id.to_owned(),
+        sample_rate: sess.sample_rate,
+        channels: sess.channels,
+        duration_secs: sess.samples.len() as f64
+            / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
+    }
+}
+
 /// Resolve an optional time range to interleaved sample indices.
 /// Missing bounds mean "from start" / "to end" (full session when both absent).
 fn resolve_sample_range(
@@ -551,19 +562,13 @@ pub async fn trim_session(session_id: String, start_sec: f64, end_sec: f64) -> R
 
 fn trim_session_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
     with_session_mut(&session_id, |sess| {
-        let start = sec_to_frame(start_sec, sess.sample_rate, sess.channels);
-        let end = sec_to_frame(end_sec, sess.sample_rate, sess.channels)
-            .min(sess.samples.len())
-            .max(start);
+        // Both bounds are clamped to the buffer: the UI can ask for a range
+        // past the end (stale selection after an undo), and slicing out of
+        // bounds would abort the whole app in a release build.
+        let (start, end) = resolve_sample_range(sess, Some(start_sec), Some(end_sec));
         push_undo(sess);
         sess.samples = sess.samples[start..end].to_vec();
-        Ok(SessionInfo {
-            session_id: session_id.clone(),
-            sample_rate: sess.sample_rate,
-            channels: sess.channels,
-            duration_secs: sess.samples.len() as f64
-                / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
-        })
+        Ok(info_of(&session_id, sess))
     })
 }
 
@@ -574,22 +579,10 @@ pub async fn delete_range(session_id: String, start_sec: f64, end_sec: f64) -> R
 
 fn delete_range_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
     with_session_mut(&session_id, |sess| {
-        let start = sec_to_frame(start_sec, sess.sample_rate, sess.channels);
-        let end = sec_to_frame(end_sec, sess.sample_rate, sess.channels)
-            .min(sess.samples.len())
-            .max(start);
+        let (start, end) = resolve_sample_range(sess, Some(start_sec), Some(end_sec));
         push_undo(sess);
-        let mut new_samples = Vec::with_capacity(sess.samples.len() - (end - start));
-        new_samples.extend_from_slice(&sess.samples[..start]);
-        new_samples.extend_from_slice(&sess.samples[end..]);
-        sess.samples = new_samples;
-        Ok(SessionInfo {
-            session_id: session_id.clone(),
-            sample_rate: sess.sample_rate,
-            channels: sess.channels,
-            duration_secs: sess.samples.len() as f64
-                / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
-        })
+        sess.samples.drain(start..end);
+        Ok(info_of(&session_id, sess))
     })
 }
 
@@ -961,15 +954,29 @@ pub fn export_session_to_temp(
 }
 
 pub fn session_info(session_id: &str) -> Result<SessionInfo, String> {
-    with_session_mut(session_id, |sess| {
-        Ok(SessionInfo {
-            session_id: session_id.to_string(),
-            sample_rate: sess.sample_rate,
-            channels: sess.channels,
-            duration_secs: sess.samples.len() as f64
-                / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
-        })
-    })
+    with_session_mut(session_id, |sess| Ok(info_of(session_id, sess)))
+}
+
+/// Drop a session and its undo/redo buffers. The record editor calls this when
+/// it closes or loads another file; without it every opened recording stayed
+/// in memory (tens of MiB each) until the app quit. Unknown ids are fine: the
+/// session may already be gone.
+///
+/// `async` keeps it off the main thread: the session map can be locked for
+/// seconds while a denoise runs, and waiting for it there would freeze the UI.
+#[tauri::command(async)]
+pub fn close_edit_session(session_id: String) -> Result<(), String> {
+    sessions().lock().map_err(|e| e.to_string())?.remove(&session_id);
+    Ok(())
+}
+
+/// Drop every session. Called when the record editor window is destroyed: a
+/// webview that goes away does not get to run its own cleanup, so the editor
+/// cannot be relied on to close what it opened.
+pub(crate) fn close_all_edit_sessions() {
+    if let Ok(mut map) = sessions().lock() {
+        map.clear();
+    }
 }
 
 /// Insert an in-memory session for unit tests (no file decode).
@@ -996,7 +1003,8 @@ pub(crate) fn insert_test_session(
 #[cfg(test)]
 mod tests {
     use super::{
-        decode_file_peaks, delete_range_blocking as delete_range, file_waveform_blocking,
+        close_edit_session, decode_file_peaks, delete_range_blocking as delete_range,
+        file_waveform_blocking,
         insert_test_session, normalize_session_blocking as normalize_session, peaks_from_samples,
         redo_session_blocking as redo_session, session_info, trim_session_blocking as trim_session,
         undo_session_blocking as undo_session, WaveformCache,
@@ -1016,6 +1024,36 @@ mod tests {
         let id = sine_session();
         let info = trim_session(id, 0.25, 0.75).unwrap();
         assert!((info.duration_secs - 0.5).abs() < 0.02);
+    }
+
+    #[test]
+    fn trim_start_past_end_is_clamped() {
+        let id = sine_session();
+        // One second of audio; both bounds lie beyond it.
+        let info = trim_session(id.clone(), 5.0, 9.0).unwrap();
+        assert_eq!(info.duration_secs, 0.0);
+        // Still a usable session afterwards.
+        assert!(undo_session(id).is_ok());
+    }
+
+    #[test]
+    fn delete_range_start_past_end_is_clamped() {
+        let id = sine_session();
+        let before = session_info(&id).unwrap().duration_secs;
+        let after = delete_range(id.clone(), 5.0, 9.0).unwrap().duration_secs;
+        assert_eq!(after, before);
+        // A reversed range deletes nothing instead of panicking.
+        let after = delete_range(id, 0.75, 0.25).unwrap().duration_secs;
+        assert_eq!(after, before);
+    }
+
+    #[test]
+    fn close_edit_session_frees_the_session() {
+        let id = sine_session();
+        close_edit_session(id.clone()).unwrap();
+        assert!(session_info(&id).is_err());
+        // Closing twice is not an error.
+        close_edit_session(id).unwrap();
     }
 
     #[test]

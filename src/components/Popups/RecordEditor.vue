@@ -756,6 +756,15 @@ async function stopRecord() {
   }
 }
 
+/** Frees the decoded audio and undo buffers the backend holds for a session. */
+function closeSession(sessionId: string | undefined) {
+  if (sessionId) invoke('close_edit_session', { sessionId }).catch(() => {})
+}
+
+// Edits keep the id; a new file or a discarded recording replaces it. Either
+// way the session left behind is no longer reachable from here.
+watch(() => session.value?.session_id, (_next, previous) => closeSession(previous))
+
 async function loadSession(path: string) {
   const info = await invoke<SessionInfo>('load_edit_session', { path })
   session.value = info
@@ -1576,5 +1585,6 @@ onBeforeUnmount(() => {
   if (unlistenFinished) unlistenFinished()
   if (recording.value) invoke('stop_recording').catch(() => {})
   invoke('stop_preview').catch(() => {})
+  closeSession(session.value?.session_id)
 })
 </script>

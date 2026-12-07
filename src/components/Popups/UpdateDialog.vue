@@ -62,6 +62,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { whenDbIdle } from '~/utils/db'
+import { settleUnsavedChanges } from '~/utils/projectOpen'
 import type { Update } from '~/utils/updater'
 import {
   checkForAppUpdate,
@@ -169,6 +171,16 @@ async function runCheck(opts: { forceUi: boolean }) {
   }
 }
 
+/**
+ * Unsaved changes are saved (autosave) or asked about, and a save that is
+ * already running gets to finish, before the installer takes the app down.
+ */
+async function saveBeforeInstall(): Promise<boolean> {
+  if (!(await settleUnsavedChanges())) return false
+  await whenDbIdle()
+  return true
+}
+
 async function install() {
   const update = pending.value
   if (!update || phase.value === 'downloading') return
@@ -177,7 +189,7 @@ async function install() {
   let downloaded = 0
   let contentLength: number | undefined
   try {
-    await installAppUpdate(update, (event) => {
+    const installed = await installAppUpdate(update, (event) => {
       if (event.event === 'Started') {
         contentLength = event.data.contentLength ?? undefined
         downloaded = 0
@@ -190,7 +202,12 @@ async function install() {
       } else if (event.event === 'Finished') {
         progressPct.value = 100
       }
-    })
+    }, saveBeforeInstall)
+    // Cancelled at the unsaved-changes prompt: back to the offer.
+    if (!installed) {
+      phase.value = 'available'
+      busy = false
+    }
   } catch (e) {
     errorMessage.value = e instanceof Error ? e.message : String(e)
     phase.value = 'error'

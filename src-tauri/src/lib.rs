@@ -130,6 +130,13 @@ fn open_external_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
 /// this the process can linger with a live output stream after the last window
 /// is gone.
 fn shutdown(app: &tauri::AppHandle) {
+    // Runs when the main window is destroyed and again when the event loop
+    // exits; whichever comes first does the work.
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+
     let _ = audio::playback::stop_all();
     audio::record::abort_recording();
     let _ = audio::cache::clear_sound_cache();
@@ -183,12 +190,27 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             use tauri::{Manager, WindowEvent};
-            // Only the main window owns the shared audio/network state; tool
-            // windows come and go without touching it.
-            if !matches!(event, WindowEvent::Destroyed) || window.label() != "main" {
+            if !matches!(event, WindowEvent::Destroyed) {
                 return;
             }
-            shutdown(window.app_handle());
+            match window.label() {
+                // The main window owns the shared audio and network state.
+                // Tool windows cannot do anything useful without it, and the
+                // process would otherwise live on behind whichever of them
+                // happened to be open, so the app ends here.
+                "main" => {
+                    let app = window.app_handle();
+                    shutdown(app);
+                    app.exit(0);
+                }
+                // Decoded recordings and their undo buffers, tens of MiB each.
+                "record-editor" => {
+                    // The session map can be busy with a long edit; do not
+                    // make the event loop wait for it.
+                    std::thread::spawn(audio::dsp::close_all_edit_sessions);
+                }
+                _ => {}
+            }
         })
         .invoke_handler(tauri::generate_handler![
             audio::devices::get_out_devices,
@@ -223,6 +245,7 @@ pub fn run() {
             audio::record::set_input_volume,
             audio::record::get_input_volume,
             audio::dsp::load_edit_session,
+            audio::dsp::close_edit_session,
             audio::dsp::get_waveform_peaks,
             audio::dsp::get_file_waveform_peaks,
             audio::dsp::get_file_waveform,
@@ -300,8 +323,20 @@ pub fn run() {
             webui::webui_reply,
             webui::webui_qr_svg
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        // Nothing is open yet at this point, so there is nothing to lose.
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // A save that is still writing finishes before the process
+                // goes away. The file would survive a cut-off (the write is
+                // one transaction), but the change being saved would be lost.
+                if !project::wait_until_idle(std::time::Duration::from_secs(10)) {
+                    eprintln!("[exit] a project operation was still running after 10 s");
+                }
+                shutdown(app);
+            }
+        });
 }
 
 #[cfg(test)]

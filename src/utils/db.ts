@@ -455,6 +455,15 @@ function withDbLock<T>(fn: () => Promise<T>): Promise<T> {
   return next
 }
 
+/**
+ * Resolves once every project read and write queued so far has finished.
+ * For code that is about to end the process (installing an update) and must
+ * not cut a save short.
+ */
+export function whenDbIdle(): Promise<void> {
+  return withDbLock(async () => {})
+}
+
 /** Files whose schema was brought up to date in this session. */
 const schemaReady = new Set<string>()
 

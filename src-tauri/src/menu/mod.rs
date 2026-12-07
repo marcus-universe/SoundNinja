@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::menu::{Menu, MenuItemBuilder, SubmenuBuilder};
 use tauri::{Emitter, Manager};
 
@@ -27,10 +27,17 @@ static MENU_STATE: Mutex<MenuState> = Mutex::new(MenuState {
     native_menu_enabled: false,
 });
 
+/// The menu state, also after a panic elsewhere poisoned the lock: the state
+/// is three plain values that are valid after any partial update, and a menu
+/// that stops responding would be worse than one built from them.
+fn menu_state() -> MutexGuard<'static, MenuState> {
+    MENU_STATE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Installs or removes the app menu based on `MENU_STATE.native_menu_enabled`.
 fn apply_menu_from_state(app: &tauri::AppHandle) -> Result<(), String> {
     let (lang, recents, enabled) = {
-        let state = MENU_STATE.lock().unwrap();
+        let state = menu_state();
         (
             if state.lang.is_empty() {
                 "en".to_string()
@@ -262,6 +269,12 @@ fn build_menu(
     }
     let recent_menu = recent_submenu.build()?;
 
+    let quit = MenuItemBuilder::with_id("quit", l.quit);
+    // Cmd+Q is the quit shortcut every macOS app answers to. On Windows and
+    // Linux the combination stays free for the user's own sound hotkeys.
+    #[cfg(target_os = "macos")]
+    let quit = quit.accelerator("Cmd+Q");
+
     let file_menu = SubmenuBuilder::new(app, l.file)
         .item(&MenuItemBuilder::with_id("new_project", l.new_project).build(app)?)
         .item(&MenuItemBuilder::with_id("open_project", l.open_project).build(app)?)
@@ -275,7 +288,7 @@ fn build_menu(
         .item(&MenuItemBuilder::with_id("export_soundboard", l.export_soundboard).build(app)?)
         .item(&MenuItemBuilder::with_id("import_soundboard", l.import_soundboard).build(app)?)
         .separator()
-        .item(&MenuItemBuilder::with_id("quit", l.quit).build(app)?)
+        .item(&quit.build(app)?)
         .build()?;
 
     let settings_menu = SubmenuBuilder::new(app, l.edit)
@@ -306,7 +319,7 @@ fn build_menu(
 
 pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     {
-        let mut state = MENU_STATE.lock().unwrap();
+        let mut state = menu_state();
         state.lang = "en".to_string();
         // Styled custom titlebar is the default on Win/Linux; macOS keeps native menu.
         #[cfg(target_os = "macos")]
@@ -326,7 +339,7 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
         if let Some(rest) = id.strip_prefix("recent_") {
             if let Ok(idx) = rest.parse::<usize>() {
                 let path = {
-                    let state = MENU_STATE.lock().unwrap();
+                    let state = menu_state();
                     state.recents.get(idx).map(|r| r.path.clone())
                 };
                 if let Some(path) = path {
@@ -337,7 +350,21 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
         }
         match id {
             "quit" => {
-                std::process::exit(0);
+                // Quit is "close the main window", so it runs the same path as
+                // the window's close button: the frontend saves or asks first,
+                // then the window is destroyed and the backend shuts down in
+                // order. Exiting the process here used to cut off a save in
+                // progress and skip the unsaved-changes prompt.
+                let closed = app.get_webview_window("main").is_some_and(|window| {
+                    // The unsaved-changes prompt appears in this window; it
+                    // has to be visible for the user to answer it.
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                    window.close().is_ok()
+                });
+                if !closed {
+                    app.exit(0);
+                }
             }
             "new_project" => {
                 app.emit("menu_new_project", ()).unwrap_or_default();
@@ -412,7 +439,7 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
 #[tauri::command]
 pub async fn rebuild_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
     {
-        let mut state = MENU_STATE.lock().unwrap();
+        let mut state = menu_state();
         state.lang = lang;
     }
     apply_menu_from_state(&app)
@@ -426,7 +453,7 @@ pub async fn set_recent_projects(
     recents: Vec<RecentProject>,
 ) -> Result<(), String> {
     {
-        let mut state = MENU_STATE.lock().unwrap();
+        let mut state = menu_state();
         state.recents = recents;
         if state.lang.is_empty() {
             state.lang = "en".to_string();
@@ -468,7 +495,7 @@ pub async fn set_window_chrome(
     }
 
     {
-        let mut state = MENU_STATE.lock().unwrap();
+        let mut state = menu_state();
         #[cfg(target_os = "macos")]
         {
             state.native_menu_enabled = true;
