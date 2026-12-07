@@ -60,7 +60,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Update } from '~/utils/updater'
 import {
@@ -87,7 +87,8 @@ const latestVersion = ref('')
 const notes = ref('')
 const errorMessage = ref('')
 const progressPct = ref(0)
-const pending = ref<Update | null>(null)
+// Shallow: `Update` is a handle to a native resource, not data to make reactive.
+const pending = shallowRef<Update | null>(null)
 const manualUrl = ref('')
 let busy = false
 

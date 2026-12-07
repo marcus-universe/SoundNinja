@@ -1,4 +1,5 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import type { EventEmitter } from 'node:events'
 import { defineNuxtConfig } from 'nuxt/config'
 
 /** Tauri WebView + leftover HMR clients drop sockets. Nuxt 4 treats that as fatal. */
@@ -26,10 +27,10 @@ function swallowSockErr(err: unknown) {
   if (isTransientSocketError(err)) return
 }
 
-function hardenHttpServer(server: { on: Function; __snHardened?: boolean } | undefined) {
+function hardenHttpServer(server: (EventEmitter & { __snHardened?: boolean }) | null | undefined) {
   if (!server || server.__snHardened) return
   server.__snHardened = true
-  server.on('connection', (socket: { on: Function }) => {
+  server.on('connection', (socket: EventEmitter) => {
     socket.on('error', swallowSockErr)
   })
   server.on('error', (err: unknown) => {
@@ -83,15 +84,15 @@ export default defineNuxtConfig({
       server.hmr = { protocol: 'ws', host: '127.0.0.1' }
       Object.assign(config, { server })
     },
-    'vite:serverCreated'(viteServer: { httpServer?: { on: Function }; ws?: { on?: Function } }) {
+    'vite:serverCreated'(viteServer) {
       hardenHttpServer(viteServer.httpServer)
-      viteServer.ws?.on?.('connection', (socket: { on: Function }) => {
+      viteServer.ws?.on?.('connection', (socket: EventEmitter) => {
         socket.on('error', swallowSockErr)
       })
     },
   },
 
-  modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
+  modules: ['@pinia/nuxt', '@nuxtjs/i18n', '@nuxt/eslint'],
 
   i18n: {
     strategy: 'no_prefix',

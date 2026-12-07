@@ -21,7 +21,7 @@ export async function registerFontFace(family: string, absPath: string): Promise
  */
 export async function loadCustomFonts(fontsPath: string): Promise<string[]> {
   if (!fontsPath) return []
-  let files: string[] = []
+  let files: string[]
   try {
     files = await invoke<string[]>('list_dir_files_abs', { dir: fontsPath, exts: ['ttf', 'otf'] })
   } catch {

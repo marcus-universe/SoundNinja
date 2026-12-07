@@ -370,11 +370,6 @@ function toProjectConfig(obj) {
   }
 }
 
-function isValidConfig(obj) {
-  return !!obj && typeof obj === 'object' && Array.isArray(obj.tabList)
-    && typeof obj.settings === 'object' && Array.isArray(obj.files)
-}
-
 // ── Project bootstrap ─────────────────────────────────────────────────────────
 // Opens a project (converting old formats on request) and records it as recent.
 // Resolves false when the user cancelled.

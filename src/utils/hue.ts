@@ -39,7 +39,7 @@ export function rgbToHsl(r: number, g: number, b: number): { h: number; s: numbe
   if (max === min) return { h: 0, s: 0, l }
   const d = max - min
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-  let h = 0
+  let h: number
   if (max === rr) h = ((gg - bb) / d + (gg < bb ? 6 : 0)) / 6
   else if (max === gg) h = ((bb - rr) / d + 2) / 6
   else h = ((rr - gg) / d + 4) / 6

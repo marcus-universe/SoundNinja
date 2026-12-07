@@ -7,6 +7,8 @@ export interface ZipCopyEntry {
 
 function sanitizeFolder(name: string): string {
   const cleaned = String(name || '')
+    // Control characters are exactly what a folder name must not contain.
+    // eslint-disable-next-line no-control-regex
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
     .replace(/\.+$/g, '')
     .trim()

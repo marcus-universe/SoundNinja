@@ -669,14 +669,6 @@ function resetPlayheadToStart() {
   playOffset = 0
 }
 
-function resetPlayheadToCue() {
-  stopPlayheadAnim()
-  isPlaying.value = false
-  isPaused.value = false
-  playheadSec.value = cueSec.value
-  playOffset = cueSec.value
-}
-
 async function toggleRecord() {
   if (recording.value) {
     await stopRecord()
@@ -833,8 +825,8 @@ function drawWave() {
   const span = endB - startB
   for (let i = 0; i < span; i++) {
     const bi = startB + i
-    const minV = data[bi * 2]
-    const maxV = data[bi * 2 + 1]
+    const minV = data[bi * 2] ?? 0
+    const maxV = data[bi * 2 + 1] ?? 0
     const x = (i / span) * w
     const y1 = mid + minV * mid * 0.9
     const y2 = mid + maxV * mid * 0.9
@@ -1295,6 +1287,8 @@ function buildTabs(specific?: string) {
 }
 
 function safeFileName(name: string) {
+  // Control characters are exactly what a file name must not contain.
+  // eslint-disable-next-line no-control-regex
   const cleaned = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim() || 'recording'
   return cleaned.endsWith('.wav') ? cleaned : `${cleaned}.wav`
 }

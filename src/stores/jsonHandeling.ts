@@ -6,7 +6,7 @@ import {
   emptyConfig, defaultMeta, gcOrphanGifs, sanitizeConfig,
   healFolderTabMembership, mergeTabsFromUsage, mergeSoundInto, dedupeSoundsByPath,
   ensurePerSoundVolume, shouldRestoreClearedBoard, PROJECT_FORMAT_VERSION,
-  type ProjectConfig, type ProjectMeta, type SoundFile, type TabEntry, type Separator, type Settings,
+  type ProjectConfig, type ProjectMeta, type SoundFile, type Separator, type Settings,
   type ButtonAlign, type SoundTag, type SortMode, type CommitReport, type LoadedProject, normalizeSortMode,
 } from '~/utils/db'
 import {

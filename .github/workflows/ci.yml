@@ -79,4 +79,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      # Errors fail the job; the remaining warnings are template-style rules.
+      - run: npm run lint
+      - run: npm run typecheck
       - run: npm test

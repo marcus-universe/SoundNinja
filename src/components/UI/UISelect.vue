@@ -163,7 +163,7 @@ function onKey(event: KeyboardEvent) {
     let index = opts.findIndex((opt) => opt.value === highlight.value)
     if (index < 0) index = 0
     else index = (index + dir + opts.length) % opts.length
-    highlight.value = opts[index].value
+    highlight.value = opts[index]!.value
     return
   }
   if (event.key === 'Enter' || event.key === ' ') {

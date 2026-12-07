@@ -216,6 +216,7 @@ const themeOptions = computed(() => [
 ])
 
 async function pickLanguage(value: string) {
+  if (!isAppLocale(value)) return
   currentLanguage.value = value
   await changeLanguage()
 }

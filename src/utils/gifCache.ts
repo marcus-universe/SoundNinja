@@ -1,5 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
-import { convertFileSrc } from '@tauri-apps/api/core'
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import type { InjectionKey } from 'vue'
 import type { GifBlobRow } from '~/utils/db'
 

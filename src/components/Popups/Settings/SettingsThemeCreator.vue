@@ -389,7 +389,27 @@ function onUiScale(value: number) {
   appSettings.setUiScale(value).catch(() => {})
 }
 
-const LAYOUT_DEFAULTS = {
+/** Non-colour settings of a theme: fonts, sizes (rem), GIF overlay (percent). */
+interface ThemeLayout {
+  btnFontFamily: string
+  tabFontFamily: string
+  fontSizeBtn: number
+  fontSizeTab: number
+  fontSizeMd: number
+  btnWidth: number
+  borderRadius: number
+  borderWidth: number
+  tabBorderWidth: number
+  buttonGap: number
+  btnPaddingX: number
+  btnPaddingY: number
+  gifOverlay: number
+  gifOverlayHover: number
+  titleChipPadX: number
+  titleChipPadY: number
+}
+
+const LAYOUT_DEFAULTS: ThemeLayout = {
   btnFontFamily: 'Nunito-Bold',
   tabFontFamily: 'Nunito-Bold',
   fontSizeBtn: 1.0,
@@ -406,12 +426,12 @@ const LAYOUT_DEFAULTS = {
   gifOverlayHover: 38,
   titleChipPadX: 0.4,
   titleChipPadY: 0.12,
-} as const
+}
 
-const THEME_DEFAULTS = {
+const THEME_DEFAULTS: ThemeTokens & ThemeLayout = {
   ...THEME_TOKEN_DEFAULTS,
   ...LAYOUT_DEFAULTS,
-} as const
+}
 
 type ThemeSliderKey =
   | 'fontSizeBtn'
@@ -606,7 +626,7 @@ function applyParsedTheme(css: string) {
   const re = /(--[\w-]+)\s*:\s*([^;]+)/g
   const vars: Record<string, string> = {}
   let m: RegExpExecArray | null
-  while ((m = re.exec(css)) !== null) vars[m[1].trim()] = m[2].trim()
+  while ((m = re.exec(css)) !== null) vars[m[1]!.trim()] = m[2]!.trim()
   if (vars['--font-btn']) themeCreator.btnFontFamily = extractFontFamily(vars['--font-btn'])
   if (vars['--font-tab']) themeCreator.tabFontFamily = extractFontFamily(vars['--font-tab'])
   if (vars['--font-size-btn']) themeCreator.fontSizeBtn = parseRem(vars['--font-size-btn'])
@@ -910,9 +930,9 @@ function opacityToPct(v: string): number {
 }
 
 function extractFontFamily(v: string): string {
-  const m = v.match(/['"]([^'"]+)['"]/)
-  if (m) return m[1].replace(/;+$/, '').trim()
-  return v.split(',')[0].replace(/;+$/, '').trim()
+  const quoted = v.match(/['"]([^'"]+)['"]/)?.[1]
+  const family = quoted ?? v.split(',')[0] ?? ''
+  return family.replace(/;+$/, '').trim()
 }
 
 function parseRem(v: string): number {
@@ -921,7 +941,8 @@ function parseRem(v: string): number {
 
 function parsePadding(v: string): [number, number] {
   const parts = v.trim().split(/\s+/)
-  return [parseFloat(parts[0]), parseFloat(parts[1] ?? parts[0])]
+  const first = parts[0] ?? ''
+  return [parseFloat(first), parseFloat(parts[1] ?? first)]
 }
 
 async function importThemeFromFile() {

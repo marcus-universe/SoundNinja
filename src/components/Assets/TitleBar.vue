@@ -125,20 +125,27 @@ watch([showCustomBar, showAppMenu], ([visible, withMenu]) => {
 
 const recentProjects = computed(() => appSettings.recentProjects ?? [])
 
+// `?: never` on the fields a variant lacks lets the template tell the three
+// apart by `item.sep` without casts.
 type MenuSeparator = {
   id: string
   sep: true
+  labelKey?: never
+  event?: never
 }
 
 type MenuRecentSub = {
   id: 'recent_sub'
   labelKey: string
+  sep?: never
+  event?: never
 }
 
 type MenuAction = {
   id: string
   labelKey: string
   event: string
+  sep?: never
 }
 
 type MenuItem = MenuSeparator | MenuRecentSub | MenuAction

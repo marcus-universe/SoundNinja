@@ -1068,7 +1068,7 @@ export async function loadConfigDetailed(d: Db): Promise<LoadedConfig> {
     ...(alignOf(r.button_align) ? { buttonAlign: alignOf(r.button_align) } : {}),
   }))
 
-  let tags: SoundTag[] = []
+  let tags: SoundTag[]
   try {
     const tagRows = await d.select<{ id: string; name: string; color: string }[]>(
       'SELECT id, name, color FROM tags',
