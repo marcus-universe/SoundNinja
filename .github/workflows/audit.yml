@@ -1,0 +1,57 @@
+name: Audit
+
+# Known-vulnerability and licence checks for both dependency trees. Runs when a
+# manifest or lockfile changes, and once a week so an advisory published after
+# the last change still surfaces.
+on:
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+      - src-tauri/Cargo.toml
+      - src-tauri/Cargo.lock
+      - src-tauri/deny.toml
+      - .github/workflows/audit.yml
+  push:
+    branches:
+      - main
+      - master
+      - dev
+    paths:
+      - package.json
+      - package-lock.json
+      - src-tauri/Cargo.toml
+      - src-tauri/Cargo.lock
+      - src-tauri/deny.toml
+      - .github/workflows/audit.yml
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # Reads package-lock.json only; nothing is installed or executed.
+      - run: npm audit --audit-level=high
+
+  cargo:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-deny@0.22.3
+      # Policy lives in src-tauri/deny.toml: RustSec advisories, yanked
+      # releases, licences compatible with GPL-3.0, crates.io as only source.
+      - run: cargo deny --all-features --locked check

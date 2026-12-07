@@ -22,7 +22,7 @@ secrets/
 *.pem
 *.key
 
-# Steinberg ASIO SDK (not redistributable). `bun run setup:asio`
+# Steinberg ASIO SDK (not redistributable). `npm run setup:asio`
 /vendor/asiosdk/
 # Junction to LLVM bin (libclang.dll). Created by setup:asio.
 /vendor/libclang/

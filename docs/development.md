@@ -2,25 +2,17 @@
 
 Clone, compile, and per-OS notes (including Windows ASIO / Steinberg SDK): [build-from-source.md](./build-from-source.md).
 
-Requires [Node.js](https://nodejs.org/) (for npm/pnpm) or [Bun](https://bun.sh/) / [Deno](https://deno.com/). Also needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for desktop builds (Rust stable, platform WebView).
+Requires [Node.js](https://nodejs.org/) 26 LTS and npm. Node 22 (22.22.3 or later) and Node 24 (24.15 or later) also work; Node 23 and 25 do not, because Nuxt and Vitest refuse them. Also needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for desktop builds (Rust stable, platform WebView).
 
 Source: [github.com/marcus-universe/SoundNinja](https://github.com/marcus-universe/SoundNinja)
 
-Install dependencies with any of:
+Install dependencies:
 
 ```bash
-# bun (recommended)
-bun install
-
-# npm
-npm install
-
-# pnpm
-pnpm install
-
-# deno
-deno install
+npm ci        # exact versions from package-lock.json
 ```
+
+npm is the package manager of record: `package-lock.json` is the only lockfile, and CI installs with `npm ci`. Use `npm install <pkg>` when you add or upgrade a dependency so the lockfile stays in step. Running scripts through another runner (`bun run …`) works, but do not commit a second lockfile.
 
 ## Available dependencies
 
@@ -34,8 +26,7 @@ deno install
 ## Compiles and hot-reloads for development
 
 ```bash
-bun run tauri:serve
-# or: npm run tauri:serve / pnpm tauri:serve / deno task tauri:serve
+npm run tauri:serve
 ```
 
 Stem separation (BS-RoFormer model) needs an extra build flag and a one-time model download. See [stems-model.md](./stems-model.md).
@@ -47,15 +38,13 @@ npm run tauri:serve:stems
 ## Compiles and minifies for production
 
 ```bash
-bun run tauri:build
-# or: npm run tauri:build / pnpm tauri:build / deno task tauri:build
+npm run tauri:build
 ```
 
 ## Frontend only (no Tauri shell)
 
 ```bash
-bun run dev
-# or: npm run dev / pnpm dev / deno task dev
+npm run dev
 ```
 
 ## Customize configuration

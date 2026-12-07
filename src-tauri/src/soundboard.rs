@@ -144,6 +144,7 @@ fn import_soundboard_zip_blocking(
             .by_index(i)
             .map_err(|e| e.to_string())?
             .name()
+            .map_err(|e| e.to_string())?
             .replace('\\', "/");
         if name == "project.sninja" || name.ends_with("/project.sninja") {
             has_project = true;
@@ -159,7 +160,7 @@ fn import_soundboard_zip_blocking(
 
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(|e| e.to_string())?.replace('\\', "/");
         if name.ends_with('/') {
             let dir = safe_extract_path(&dest, name.trim_end_matches('/'))?;
             fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

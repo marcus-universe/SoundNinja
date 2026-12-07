@@ -11,7 +11,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use serde::Serialize;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use sqlx::Row;
+use sqlx::{AssertSqlSafe, Row};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
@@ -245,7 +245,8 @@ fn read_blobs(project_db: &str, ids: &[&str]) -> Result<Vec<BlobRow>, String> {
         let placeholders = vec!["?"; ids.len()].join(", ");
         let sql =
             format!("SELECT id, mime, data, poster FROM gif_blobs WHERE id IN ({placeholders})");
-        let mut query = sqlx::query(&sql);
+        // Only the number of `?` placeholders varies; the ids are bound, not spliced.
+        let mut query = sqlx::query(AssertSqlSafe(sql));
         for id in ids {
             query = query.bind(*id);
         }

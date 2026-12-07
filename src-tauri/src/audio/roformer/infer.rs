@@ -214,7 +214,7 @@ fn infer_chunk(
     let f_merged = super::FREQ_BINS * 2;
     let expected = f_merged * n_frames * 2;
     let mask_has_stem = out_shape.len() >= 5;
-    let data = out_data.as_ref();
+    let data = out_data;
 
     // Normalize mask to flat [f_merged, T, 2].
     let mask_flat: Vec<f32> = if out_shape.len() == 3
@@ -324,9 +324,11 @@ fn from_stereo_441(
         Ok(planes[0][..frames].to_vec())
     } else {
         let mut out = Vec::with_capacity(frames * 2);
-        for i in 0..frames {
-            out.push(planes[0][i]);
-            out.push(planes[1][i]);
+        // Zipping stops at the shorter channel, so a length mismatch after
+        // resampling can never index out of bounds.
+        for (left, right) in planes[0].iter().zip(&planes[1]) {
+            out.push(*left);
+            out.push(*right);
         }
         Ok(out)
     }

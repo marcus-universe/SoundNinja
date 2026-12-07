@@ -13,6 +13,18 @@ pub fn cancel_download() {
     CANCEL.store(true, Ordering::SeqCst);
 }
 
+/// Lower-case hex of a digest. sha2 0.11 hands back a plain byte array that
+/// no longer formats itself with `{:x}`.
+fn to_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        // Writing to a `String` cannot fail.
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
 use super::{MODEL_FILENAME, MODEL_MIN_BYTES, MODEL_SHA256, MODEL_URL};
 
 pub fn model_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -61,7 +73,7 @@ pub(crate) fn verify_sha256(path: &Path, expected_hex: &str) -> Result<bool, Str
         }
         hasher.update(&buf[..n]);
     }
-    let got = format!("{:x}", hasher.finalize());
+    let got = to_hex(&hasher.finalize());
     Ok(got.eq_ignore_ascii_case(expected_hex))
 }
 
@@ -142,7 +154,7 @@ pub fn download_model(app: &AppHandle) -> Result<(), String> {
     }
 
     if !MODEL_SHA256.is_empty() {
-        let got = format!("{:x}", hasher.finalize());
+        let got = to_hex(&hasher.finalize());
         if !got.eq_ignore_ascii_case(MODEL_SHA256) {
             let _ = fs::remove_file(&part);
             return Err(format!(
@@ -179,7 +191,7 @@ fn emit(app: &AppHandle, stage: &str, percent: f32, message: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::verify_sha256;
+    use super::{to_hex, verify_sha256};
     use sha2::{Digest, Sha256};
     use std::io::Write;
 
@@ -189,7 +201,7 @@ mod tests {
         let path = dir.path().join("m.bin");
         let data = b"soundninja-model";
         std::fs::write(&path, data).unwrap();
-        let hex = format!("{:x}", Sha256::digest(data));
+        let hex = to_hex(&Sha256::digest(data));
         assert!(verify_sha256(&path, &hex).unwrap());
     }
 

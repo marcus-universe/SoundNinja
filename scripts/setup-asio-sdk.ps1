@@ -13,7 +13,7 @@ LIBCLANG_PATH. Cargo must not set LIBCLANG_PATH globally — that breaks
 Linux/macOS bindgen when vendor/libclang is missing.
 
 .EXAMPLE
-bun run setup:asio
+npm run setup:asio
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-asio-sdk.ps1
 #>
 $ErrorActionPreference = "Stop"
@@ -54,7 +54,7 @@ function Install-LibClang {
   } elseif (Get-Command winget -ErrorAction SilentlyContinue) {
     winget install --id LLVM.LLVM -e --accept-package-agreements --accept-source-agreements
   } else {
-    throw "Install LLVM (https://github.com/llvm/llvm-project/releases) so libclang.dll is on disk, then re-run bun run setup:asio."
+    throw "Install LLVM (https://github.com/llvm/llvm-project/releases) so libclang.dll is on disk, then re-run npm run setup:asio."
   }
 
   $dir = Find-LibClangDir
@@ -139,4 +139,4 @@ Link-LibClang $clangDir
 $env:LIBCLANG_PATH = $libclangLink
 [Environment]::SetEnvironmentVariable("LIBCLANG_PATH", $libclangLink, "User")
 Write-Host "User LIBCLANG_PATH=$libclangLink (new terminals pick this up)"
-Write-Host "Next: bun run tauri:serve"
+Write-Host "Next: npm run tauri:serve"

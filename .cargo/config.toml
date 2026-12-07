@@ -10,7 +10,7 @@
 # Windows-only: asio-sys (cpal/rodio `asio`) reads CPAL_ASIO_DIR.
 # Do not set LIBCLANG_PATH here — an empty/missing vendor/libclang path
 # breaks clang-sys/bindgen on Linux and macOS. Windows gets libclang from
-# `bun run setup:asio` (User env) or CI (install-llvm-action).
+# `npm run setup:asio` (User env) or CI (install-llvm-action).
 
 [env]
 CPAL_ASIO_DIR = { value = "vendor/asiosdk", relative = true }

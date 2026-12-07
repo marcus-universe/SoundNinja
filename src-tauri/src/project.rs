@@ -21,7 +21,13 @@ use sqlx::query::Query;
 use sqlx::sqlite::{
     SqliteArguments, SqliteConnectOptions, SqliteJournalMode, SqliteRow, SqliteSynchronous,
 };
-use sqlx::{Column, ConnectOptions, Connection, Row, Sqlite, SqliteConnection, TypeInfo, ValueRef};
+// Statements arrive as text from this app's own webview (`src/utils/db.ts`
+// builds them, values are always bound), so `AssertSqlSafe` marks a boundary
+// that is trusted by design rather than an unchecked user string.
+use sqlx::{
+    AssertSqlSafe, Column, ConnectOptions, Connection, Row, Sqlite, SqliteConnection, TypeInfo,
+    ValueRef,
+};
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -80,9 +86,9 @@ async fn connect_write(path: &str) -> Result<SqliteConnection, String> {
 }
 
 fn bind_value<'q>(
-    query: Query<'q, Sqlite, SqliteArguments<'q>>,
-    value: &'q Value,
-) -> Query<'q, Sqlite, SqliteArguments<'q>> {
+    query: Query<'q, Sqlite, SqliteArguments>,
+    value: &Value,
+) -> Query<'q, Sqlite, SqliteArguments> {
     match value {
         Value::Null => query.bind(None::<String>),
         Value::Bool(b) => query.bind(i64::from(*b)),
@@ -297,7 +303,7 @@ pub(crate) async fn query(
     params: &[Value],
 ) -> Result<Vec<Map<String, Value>>, String> {
     let mut conn = connect_write(path).await?;
-    let mut query = sqlx::query(sql);
+    let mut query = sqlx::query(AssertSqlSafe(sql));
     for p in params {
         query = bind_value(query, p);
     }
@@ -797,7 +803,7 @@ pub(crate) async fn commit_with(
         let mut tx = conn.begin().await.map_err(err)?;
         progress.begin(Phase::Board);
         for stmt in statements {
-            let mut query = sqlx::query(&stmt.sql);
+            let mut query = sqlx::query(AssertSqlSafe(stmt.sql.as_str()));
             for p in &stmt.params {
                 query = bind_value(query, p);
             }
@@ -1162,13 +1168,13 @@ pub(crate) async fn copy_project(src: &str, dst: &str) -> Result<(), String> {
     // Read-only first: the source stays byte-for-byte untouched.
     let mut done = false;
     if let Ok(mut conn) = read_options(src).connect().await {
-        done = sqlx::query(&sql).execute(&mut conn).await.is_ok();
+        done = sqlx::query(AssertSqlSafe(sql.as_str())).execute(&mut conn).await.is_ok();
         let _ = conn.close().await;
     }
     if !done {
         remove_with_sidecars(dst);
         if let Ok(mut conn) = write_options(src).create_if_missing(false).connect().await {
-            done = sqlx::query(&sql).execute(&mut conn).await.is_ok();
+            done = sqlx::query(AssertSqlSafe(sql.as_str())).execute(&mut conn).await.is_ok();
             let _ = conn.close().await;
         }
     }
@@ -1373,7 +1379,7 @@ mod tests {
 
     async fn count(path: &str, table: &str) -> i64 {
         let mut conn = connect_write(path).await.unwrap();
-        let n = sqlx::query(&format!("SELECT COUNT(*) FROM {table}"))
+        let n = sqlx::query(AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
             .fetch_one(&mut conn)
             .await
             .unwrap()

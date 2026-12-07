@@ -1,0 +1,69 @@
+# Weekly dependency updates, grouped so one review covers one kind of change.
+# Pull requests target the default branch.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # The @tauri-apps packages have to stay on the same minor as the Tauri
+      # crates below: merge this group together with the cargo "tauri" group.
+      tauri:
+        patterns:
+          - '@tauri-apps/*'
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - '@tauri-apps/*'
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      tauri:
+        patterns:
+          - tauri
+          - tauri-build
+          - tauri-plugin-*
+      # rodio and cpal must resolve to one cpal; move them as a pair.
+      audio:
+        patterns:
+          - rodio
+          - cpal
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - tauri
+          - tauri-build
+          - tauri-plugin-*
+          - rodio
+          - cpal
+    ignore:
+      # Both are held back on purpose; src-tauri/Cargo.toml says why. Each
+      # upgrade is a manual change with its own audio / stem-separation test.
+      - dependency-name: ort
+      - dependency-name: rubato
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - '*'
+    ignore:
+      # Pinned to the head of its `stable` branch, not to a release tag. A
+      # tag commit of this action wants the toolchain passed as an input, so
+      # an automatic "update" would break the workflows.
+      - dependency-name: dtolnay/rust-toolchain

@@ -1,0 +1,78 @@
+# cargo-deny policy: security advisories, licences and crate sources.
+#
+#   cargo install cargo-deny --locked
+#   cargo deny --all-features check        (run inside src-tauri/)
+#
+# CI runs the same check on every lockfile change and once a week
+# (.github/workflows/audit.yml).
+
+[graph]
+# The platforms Sound Ninja ships for. Crates that only build elsewhere
+# (Android, iOS, wasm) are left out of every check.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "armv7-unknown-linux-gnueabihf",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
+all-features = true
+
+[advisories]
+version = 2
+# Yanked releases fail the check just like advisories do.
+yanked = "deny"
+# "Unmaintained" notices count for every crate in the tree, so a new one is a
+# decision someone makes instead of something that drifts in. The entries
+# below have no release to move to; each names the crate that pulls it in.
+# Remove an entry as soon as that crate moves on. SECURITY.md carries the same
+# list.
+unmaintained = "all"
+ignore = [
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names: via zbus <- tauri-plugin-opener (Linux only), no fixed release" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant: via zbus <- tauri-plugin-opener (Linux only), no fixed release" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: via zbus <- tauri-plugin-opener (Linux only), no fixed release" },
+]
+
+[licenses]
+version = 2
+# Sound Ninja is GPL-3.0-only, so every dependency has to be GPL-3.0
+# compatible. Anything not listed here fails the check and gets a human look.
+allow = [
+    "GPL-3.0-only",
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "CC0-1.0",
+    # Weak copyleft, file-level; GPL-3.0 is a listed secondary licence.
+    # Covers symphonia (audio decoding) and Servo's CSS parser inside wry.
+    "MPL-2.0",
+    # Data licence of the Mozilla root-certificate list (webpki-roots).
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.8
+
+[bans]
+# Duplicate versions are a build-time cost, not a correctness problem, and the
+# Tauri tree always carries a few.
+multiple-versions = "allow"
+wildcards = "deny"
+# The app's own crate has no path/workspace dependencies that would trip this.
+allow-wildcard-paths = true
+
+[sources]
+# Everything comes from crates.io, with one exception: rodio is pinned to a
+# commit of its upstream repository (src-tauri/Cargo.toml says why). Any other
+# git or alternate-registry dependency has to be added here on purpose.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = ["https://github.com/RustAudio/rodio"]

@@ -20,80 +20,95 @@ default = []
 stems = ["dep:ort", "dep:rustfft", "dep:realfft", "dep:sha2"]
 
 [build-dependencies]
-tauri-build = { version = "2.6.3", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
-base64 = "0.22"
+base64 = "0.23"
 # protocol-asset backs convertFileSrc, which is how GIF/image buttons load their
 # files instead of pushing base64 through IPC.
-tauri = { version = "2.11.3", features = ["protocol-asset"] }
-tauri-plugin-fs = "2.5.1"
-tauri-plugin-dialog = "2.7.1"
-tauri-plugin-opener = "2.5.4"
-tauri-plugin-os = "2.3.2"
-tauri-plugin-sql = { version = "2.4.0", features = ["sqlite"] }
+tauri = { version = "2.13.0", features = ["protocol-asset"] }
+tauri-plugin-fs = "2.8.0"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-os = "2.4.0"
+tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
 # Same version tauri-plugin-sql already pulls — reused to read GIF blobs out of
 # a project DB without shipping them through IPC.
-sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
-# Git pin: crates.io rodio 0.22.2 still on cpal 0.17 (ALSA-only Linux).
-# Master brings cpal 0.18 + PipeWire/PulseAudio hosts so Arch/PipeWire sinks
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio"] }
+# Git pin on purpose. crates.io 0.23.0 is "0.22.2 plus cpal 0.18" and nothing
+# else; this commit is the development line the app was built and tuned on,
+# with the reworked mixer and queue, frame-complete decoders and the overflow
+# fixes for long playback that 0.23.0 does not have. Move to a crates.io
+# release once one contains that work (expected as 0.24), with a listening
+# test on every host.
+# cpal 0.18 brings the PipeWire and PulseAudio hosts so Arch/PipeWire sinks
 # (interfaces, HDMI, virtual sinks) appear in Audio Settings.
 # rodio brings its own symphonia; decoding goes through it so the tree holds a
 # single codec stack instead of two.
-rodio = { git = "https://github.com/RustAudio/rodio", rev = "c5f1e94290922fe4ee963ce6f85754ea6ba36243", default-features = false, features = ["playback", "recording", "wav", "mp3", "flac", "vorbis", "mp4", "simd"] }
+rodio = { version = "0.22", git = "https://github.com/RustAudio/rodio", rev = "c5f1e94290922fe4ee963ce6f85754ea6ba36243", default-features = false, features = ["playback", "recording", "wav", "mp3", "flac", "vorbis", "mp4", "simd"] }
 anyhow = "1.0.102"
 # Work-stealing pool for decode/resample/prefetch — keeps CPU-heavy audio prep
 # off both the main thread and the cpal callback.
-rayon = "1.11"
-# Keep in lockstep with rodio's cpal. Windows ASIO is on the target table
-# below (always on, like PipeWire on Linux). Linux sound servers too.
+rayon = "1.12"
+# Keep in lockstep with rodio's cpal so both resolve to one crate. Windows
+# ASIO is on the target table below (always on, like PipeWire on Linux). Linux
+# sound servers too.
 cpal = "0.18"
 hound = "3.5"
-nnnoiseless = "0.5"
+# Library only: the default features add a command-line tool (clap 3, atty).
+nnnoiseless = { version = "0.5", default-features = false }
+# Held at 0.16: rubato 1.0+ replaced the buffer API and the delay accounting.
+# Porting touches every non-native-rate playback, so it gets its own change
+# with a listening test rather than riding along with a dependency sweep.
 rubato = "0.16"
 # Optional stem engine (gated by `stems` feature).
 # `load-dynamic` avoids static-linking ort-sys (MSVC STL symbol mismatch on VS < 17.14).
 # `copy-dylibs` + `download-binaries` place onnxruntime next to the exe for runtime load.
-ort = { version = "2.0.0-rc.11", optional = true, default-features = false, features = ["std", "ndarray", "download-binaries", "copy-dylibs", "load-dynamic", "tls-rustls"] }
+# Pinned exactly: ort 2.0 has no stable release yet, and later release
+# candidates stopped locating the runtime library on their own (they need an
+# explicit `ort::init_from(path)` and an `Environment` per session). Move
+# forward only together with a real stem-separation run on every platform.
+ort = { version = "=2.0.0-rc.11", optional = true, default-features = false, features = ["std", "ndarray", "download-binaries", "copy-dylibs", "load-dynamic", "tls-rustls"] }
 rustfft = { version = "6.2", optional = true }
 realfft = { version = "3.4", optional = true }
 # reqwest / zip versions match what tauri and tauri-plugin-updater already pull,
 # so the build compiles one HTTP stack and one zip implementation, not two.
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
-sha2 = { version = "0.10", optional = true }
-tauri-plugin-updater = "2.10"
-tauri-plugin-process = "2.3"
-zip = { version = "4", default-features = false, features = ["deflate"] }
+sha2 = { version = "0.11", optional = true }
+tauri-plugin-updater = "2.14"
+tauri-plugin-process = "2.4"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 axum = { version = "0.8", default-features = false, features = ["ws", "json", "query", "http1", "tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time"] }
 local-ip-address = "0.6"
 # SVG QR for the web-control settings page. No `image` feature — we never rasterize.
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 # gzip + brotli for the mirrored SPA. Applied only on the asset router, not the websocket.
+# 0.6 is the line reqwest already uses, so the tree holds one tower-http.
 tower-http = { version = "0.6", default-features = false, features = ["compression-gzip", "compression-br"] }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
-tauri-plugin-global-shortcut = "2"
+tauri-plugin-global-shortcut = "2.4"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.56"
 # ASIO is Windows-only (Steinberg SDK + asio-sys). Never put `asio` on the
 # crate-wide cpal/rodio deps — that would try to build asio-sys on Linux/macOS.
 cpal = { version = "0.18", features = ["asio"] }
-rodio = { git = "https://github.com/RustAudio/rodio", rev = "c5f1e94290922fe4ee963ce6f85754ea6ba36243", default-features = false, features = ["playback", "recording", "wav", "mp3", "flac", "vorbis", "mp4", "simd", "asio"] }
+rodio = { version = "0.22", git = "https://github.com/RustAudio/rodio", rev = "c5f1e94290922fe4ee963ce6f85754ea6ba36243", default-features = false, features = ["playback", "recording", "wav", "mp3", "flac", "vorbis", "mp4", "simd", "asio"] }
 
 # PipeWire / PulseAudio hosts only exist on Linux; declaring them globally made
 # every platform build the libspa bindings.
 [target.'cfg(target_os = "linux")'.dependencies]
 cpal = { version = "0.18", features = ["pipewire", "pulseaudio"] }
-rodio = { git = "https://github.com/RustAudio/rodio", rev = "c5f1e94290922fe4ee963ce6f85754ea6ba36243", default-features = false, features = ["playback", "recording", "wav", "mp3", "flac", "vorbis", "mp4", "simd", "pipewire", "pulseaudio"] }
+rodio = { version = "0.22", git = "https://github.com/RustAudio/rodio", rev = "c5f1e94290922fe4ee963ce6f85754ea6ba36243", default-features = false, features = ["playback", "recording", "wav", "mp3", "flac", "vorbis", "mp4", "simd", "pipewire", "pulseaudio"] }
 
 # Core Audio only. No `asio` feature — the Steinberg SDK does not apply here.
 [target.'cfg(target_os = "macos")'.dependencies]
 cpal = { version = "0.18" }
-rodio = { git = "https://github.com/RustAudio/rodio", rev = "c5f1e94290922fe4ee963ce6f85754ea6ba36243", default-features = false, features = ["playback", "recording", "wav", "mp3", "flac", "vorbis", "mp4", "simd"] }
+rodio = { version = "0.22", git = "https://github.com/RustAudio/rodio", rev = "c5f1e94290922fe4ee963ce6f85754ea6ba36243", default-features = false, features = ["playback", "recording", "wav", "mp3", "flac", "vorbis", "mp4", "simd"] }
 
 [dev-dependencies]
 tempfile = "3"
