@@ -27,6 +27,14 @@ secrets/
 # Junction to LLVM bin (libclang.dll). Created by setup:asio.
 /vendor/libclang/
 
+# Scratch space and local debug output
+/tmp/
+debug-*.log
+
+# Python bytecode from the helper scripts
+__pycache__/
+*.pyc
+
 # Log files
 npm-debug.log*
 yarn-debug.log*
