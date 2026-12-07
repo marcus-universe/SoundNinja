@@ -1092,7 +1092,8 @@ mod tests {
         close_stream, ensure_stream, prewarm_allowed, resolve_play_format, stream_format_for,
         stream_matches, StreamIdent,
     };
-    use rodio::{ChannelCount, SampleRate};
+    use rodio::{ChannelCount, Player, SampleRate};
+    use std::time::{Duration, Instant};
 
     fn ident(device: &str, host: Option<&str>, mapped: bool) -> StreamIdent {
         StreamIdent {
@@ -1166,6 +1167,37 @@ mod tests {
 
         close_stream(&mut stream);
         assert_eq!(stream_format_for("default", None), None);
+    }
+
+    /// End to end through the real output device: decoder, mixer, device
+    /// callback. The file is digital silence, so the run is inaudible. Needs
+    /// audio hardware, hence `RUN_SLOW_TESTS`.
+    #[test]
+    fn a_decoded_file_plays_to_its_end_on_the_default_device() {
+        if std::env::var("RUN_SLOW_TESTS").is_err() {
+            return;
+        }
+        let mut stream = None;
+        if let Err(e) = ensure_stream(&mut stream, "default", None) {
+            eprintln!("skip: no usable output device ({e})");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("silence.wav");
+        crate::audio::decode::test_support::write_wav(&path, 44_100, 2, 8_820, |_, _| 0.0);
+        let decoder = crate::audio::decode::open_decoder(&path.to_string_lossy()).unwrap();
+
+        let player = Player::connect_new(stream.as_ref().unwrap().device_sink.mixer());
+        player.append(decoder);
+        // 0.2 s of audio; a device that never pulls samples would hang here.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !player.empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(player.empty(), "the output device never consumed the queued audio");
+
+        drop(player);
+        close_stream(&mut stream);
     }
 
     #[test]

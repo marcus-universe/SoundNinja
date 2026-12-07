@@ -242,4 +242,22 @@ mod tests {
         let secs = decoder.total_duration().map(|d| d.as_secs_f64()).unwrap_or(0.0);
         assert!((secs - 1.0).abs() < 0.01, "duration {secs}");
     }
+
+    /// One fixture per compressed format the codec features in Cargo.toml
+    /// promise (WAV is covered above). A dependency upgrade that drops a codec
+    /// fails here instead of on a user's machine.
+    #[test]
+    fn every_compressed_format_decodes_to_a_one_second_tone() {
+        for name in ["tone-1s.mp3", "tone-1s.ogg", "tone-1s.flac", "tone-1s.m4a"] {
+            let decoder = open_decoder(&fixture(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let rate = decoder.sample_rate().get() as f64;
+            let channels = decoder.channels().get() as usize;
+            let samples: Vec<f32> = decoder.collect();
+            let secs = (samples.len() / channels) as f64 / rate;
+            let peak = samples.iter().fold(0.0f32, |peak, s| peak.max(s.abs()));
+            // Lossy codecs pad the stream by a few frames; the tone itself is 1 s.
+            assert!((0.95..1.15).contains(&secs), "{name}: decoded {secs} s");
+            assert!(peak > 0.05, "{name}: decoded silence (peak {peak})");
+        }
+    }
 }
