@@ -73,6 +73,24 @@ export function onProjectOp(listener: (kind: ProjectOpKind | null) => void): () 
   return () => { listeners.delete(listener) }
 }
 
+const phaseListeners = new Set<(phase: string) => void>()
+
+/**
+ * Says which step the running operation has reached, for whoever shows it.
+ * The names are the operation's own; nothing here depends on them.
+ */
+export function reportProjectPhase(phase: string): void {
+  for (const listener of phaseListeners) {
+    try { listener(phase) } catch (e) { console.error('Project phase listener failed', e) }
+  }
+}
+
+/** Calls `listener` with every step reported by {@link reportProjectPhase}. */
+export function onProjectPhase(listener: (phase: string) => void): () => void {
+  phaseListeners.add(listener)
+  return () => { phaseListeners.delete(listener) }
+}
+
 /**
  * Single-flight wrapper for saving.
  *

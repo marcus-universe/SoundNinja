@@ -2,7 +2,7 @@
   <div v-if="showCustomBar" class="titlebar-wrapper">
     <!-- Top row: app title + window controls -->
     <div class="titlebar" data-tauri-drag-region>
-      <span class="titlebar__title" data-tauri-drag-region>{{ windowTitle }}</span>
+      <span class="titlebar__title" data-tauri-drag-region>{{ shownTitle }}</span>
       <div class="titlebar__controls">
         <button class="titlebar__btn titlebar__btn--min" @click="minimize" :aria-label="$t('titlebar.minimize')">
           <svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -94,12 +94,15 @@
 import { platform } from '@tauri-apps/plugin-os'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { emit } from '@tauri-apps/api/event'
+import { currentWindowTitle } from '~/utils/projectActivity'
 
 const appSettings = useAppSettingsStore()
 
 const isDesktopChrome = ref(false)
 const isMainWindow = ref(true)
 const windowTitle = ref('Sound Ninja')
+/** The main window is named after its project; a tool window keeps its own title. */
+const shownTitle = computed(() => (isMainWindow.value ? currentWindowTitle() : windowTitle.value))
 const openMenu = ref<string | null>(null)
 const recentOpen = ref(false)
 const isMaximized = ref(false)

@@ -93,6 +93,9 @@
         />
       </template>
 
+      <!-- Saving is the desktop's business: the phone UI has no project file. -->
+      <ProjectStatus v-if="!isRemote" :tooltips="tooltipsOn" :side="tipSide" />
+
       <QuickInfo
         v-if="tooltipsOn"
         class="nav-tip nav-tip--multiselect"

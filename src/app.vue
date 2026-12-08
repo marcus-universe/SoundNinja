@@ -80,43 +80,8 @@
         </div>
       </DialogField>
       <LazyRelinkDialog v-if="appStore.relinkActive" />
-      <DialogField
-        v-if="savePopup"
-        :title="savePopup === 'saved' ? $t('common.savedTitle') : $t('common.saving')"
-        @close="savePopup = null"
-      >
-        <div v-if="savePopup === 'saving'" class="save-progress">
-          <div class="save-progress__head">
-            <span class="save-progress__phase">{{ $t('saveProgress.' + saveProgress.phase) }}</span>
-            <span class="save-progress__pct">{{ saveProgress.percent }}%</span>
-          </div>
-          <div
-            class="save-progress__bar"
-            role="progressbar"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-valuenow="saveProgress.percent"
-            :aria-valuetext="$t('saveProgress.' + saveProgress.phase)"
-          >
-            <div class="save-progress__fill" :style="{ transform: `scaleX(${saveProgress.percent / 100})` }" />
-          </div>
-        </div>
-        <div v-else class="flex_c_v align_c gap1 save-popup-body">
-          <p class="dialog-text">{{ $t('common.saved') }}</p>
-        </div>
-      </DialogField>
-      <DialogField
-        v-if="transferPopup"
-        :title="transferPopup.title"
-        @close="() => {}"
-      >
-        <div class="stems-progress">
-          <p class="dialog-text">{{ transferPopup.label }}</p>
-          <div class="stems-progress__bar">
-            <div class="stems-progress__fill" :style="{ width: transferPopup.percent + '%' }" />
-          </div>
-        </div>
-      </DialogField>
+      <!-- At startup the splash screen stands for the project being opened. -->
+      <ProjectProgress v-if="projectActivity.dialog && !booting" :dialog="projectActivity.dialog" />
     </template>
     <NuxtPage v-if="isMain" v-slot="{ Component }">
       <transition name="fade" mode="out-in">
@@ -181,7 +146,8 @@ import { publishRemoteState } from '~/utils/remote'
 import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
 import { createSoundErrorGate, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
 import { bootRemoteSession, publishThemeFromDom, startWebuiHost } from '~/utils/webuiHost'
-import { applySaveProgress, initialSaveProgress } from '~/utils/saveProgress'
+import { startProjectActivity } from '~/utils/projectActivity'
+import { RESOLVE_CONFLICT_EVENT } from '~/composables/useProjectStatus'
 import { applyPlatformEffects, sameFilePath } from '~/utils/osName'
 import { initPerf } from '~/utils/perf'
 
@@ -215,11 +181,8 @@ const settingsEverOpened = ref(false)
 watch(() => appStore.activeOverlay, (val) => {
   if (val === 'settings') settingsEverOpened.value = true
 })
-const savePopup = ref(null)
-let savePopupTimer = null
-/** Progress of the manual save shown in the popup; fed by `project_save_progress`. */
-const saveProgress = ref(initialSaveProgress())
-const transferPopup = ref(null)
+/** What happens to the project right now; shown by the status button and the progress dialog. */
+const projectActivity = useProjectActivityStore()
 
 // Secondary windows (e.g. the Theme Creator) reuse the same SPA bundle. Only the
 // main window owns the project/menu lifecycle; others just render their page.
@@ -491,20 +454,15 @@ watch(() => appStore.saveOptionsPrompt, (prompt) => {
 
 const choiceHints = computed(() => (appStore.choicePrompt?.choices ?? []).filter((c) => c.hint))
 
-async function withSavePopup(work) {
-  if (savePopupTimer) {
-    clearTimeout(savePopupTimer)
-    savePopupTimer = null
-  }
-  saveProgress.value = initialSaveProgress()
-  savePopup.value = 'saving'
+/**
+ * Runs a save the user asked for and reports how it went. `blocking`: the
+ * user waits for it in a dialog; otherwise the status button shows it.
+ */
+async function saveAndReport(work, { blocking = false } = {}) {
   try {
-    await work()
-    savePopup.value = 'saved'
-    savePopupTimer = setTimeout(() => { savePopup.value = null }, 1000)
+    await projectActivity.manualSave(work, { blocking })
     return true
   } catch (e) {
-    savePopup.value = null
     console.error('Failed to save project', e)
     // The file changed underneath: the store counts the refusal and the
     // question about it (overwrite, copy, reload) is asked from there.
@@ -516,7 +474,7 @@ async function withSavePopup(work) {
 }
 
 async function persistOrReport() {
-  return withSavePopup(() => jsonStore.persistNow({ progress: true }))
+  return saveAndReport(() => jsonStore.persistNow({ progress: true }))
 }
 
 /** After a manual save: say so if audio meant to be stored in the project was missing. */
@@ -576,10 +534,10 @@ async function handleMenuSaveAs() {
   if (!picked) return
   const dbPath = await pickSaveProjectFile()
   if (!dbPath) return
-  const saved = await withSavePopup(async () => {
+  const saved = await saveAndReport(async () => {
     await jsonStore.saveAs(dbPath, picked, { progress: true })
     await appSettings.touchRecent(dbPath, projectNameFromDbPath(dbPath))
-  })
+  }, { blocking: true })
   if (saved) reportSaveIssues()
 }
 
@@ -599,11 +557,11 @@ async function handleMenuExportSoundboard() {
     defaultPath: `${projectNameFromDbPath(jsonStore.currentProjectPath || 'soundboard')}.zip`,
   })
   if (!zipPath) return
-  transferPopup.value = { title: t('soundboard.exportTitle'), label: t('soundboard.exporting'), percent: 0 }
   const unlisten = await listen('soundboard_export_progress', (e) => {
-    const pct = Number(e?.payload?.percent)
-    if (Number.isFinite(pct)) transferPopup.value = { ...transferPopup.value, percent: pct }
+    projectActivity.transferProgressed(e?.payload?.percent)
   })
+  // Only now: from here on the `finally` below takes the dialog down again.
+  projectActivity.beginTransfer(t('soundboard.exportTitle'), t('soundboard.exporting'))
   let tempDir = null
   const livePath = jsonStore.currentProjectPath
   try {
@@ -630,7 +588,7 @@ async function handleMenuExportSoundboard() {
     appStore.setErrorActive(`${t('soundboard.exportFailed')}\n\n${formatError(e)}`)
   } finally {
     unlisten()
-    transferPopup.value = null
+    projectActivity.endTransfer()
     if (tempDir) {
       try { await invoke('delete_dir_abs', { path: tempDir }) } catch { /* ignore */ }
     }
@@ -648,11 +606,10 @@ async function handleMenuImportSoundboard() {
   const zipPath = Array.isArray(selected) ? selected[0] : selected
   if (!zipPath) return
 
-  transferPopup.value = { title: t('soundboard.importTitle'), label: t('soundboard.importing'), percent: 0 }
   const unlisten = await listen('soundboard_import_progress', (e) => {
-    const pct = Number(e?.payload?.percent)
-    if (Number.isFinite(pct)) transferPopup.value = { ...transferPopup.value, percent: pct }
+    projectActivity.transferProgressed(e?.payload?.percent)
   })
+  projectActivity.beginTransfer(t('soundboard.importTitle'), t('soundboard.importing'))
   try {
     const zipBase = String(zipPath).replace(/^.*[\\/]/, '').replace(/\.zip$/i, '')
     const existing = await listProjects(appSettings.projectsPath)
@@ -675,7 +632,7 @@ async function handleMenuImportSoundboard() {
     appStore.setErrorActive(`${t('soundboard.importFailed')}\n\n${formatError(e)}`)
   } finally {
     unlisten()
-    transferPopup.value = null
+    projectActivity.endTransfer()
   }
 }
 
@@ -800,6 +757,10 @@ onMounted(async () => {
     return
   }
 
+  // From here on every save and open is followed, the project opened below
+  // included.
+  teardown.push(startProjectActivity())
+
   if (appSettings.locale) {
     await applyBootLocale(appSettings.locale)
   } else {
@@ -867,10 +828,6 @@ onMounted(async () => {
       appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${formatError(err)}`)
     }
   })
-  listen('project_save_progress', (e) => {
-    if (savePopup.value !== 'saving') return
-    saveProgress.value = applySaveProgress(saveProgress.value, e?.payload)
-  })
   listen('menu_save', handleMenuSave)
   listen('menu_save_as', handleMenuSaveAs)
   listen('menu_import_audio', handleMenuImportAudio)
@@ -929,6 +886,11 @@ onMounted(async () => {
     if (await resolveSaveConflict()) await applyPersistedTheme(jsonStore.configFile)
   }
   teardown.push(watch(() => jsonStore.conflictCount, askAboutConflict))
+  // The status button stays on "changed elsewhere" for as long as the
+  // question is open, and a click on it puts the question again.
+  const askAgain = () => { if (jsonStore.saveConflict) void askAboutConflict() }
+  window.addEventListener(RESOLVE_CONFLICT_EVENT, askAgain)
+  teardown.push(() => window.removeEventListener(RESOLVE_CONFLICT_EVENT, askAgain))
   // Both can already have happened while the project was opened at startup,
   // before anything was watching.
   if (jsonStore.saveError) {
@@ -1079,8 +1041,6 @@ onUnmounted(() => {
   for (const release of teardown.splice(0)) {
     try { release() } catch { /* already gone */ }
   }
-  clearTimeout(savePopupTimer)
-  savePopupTimer = null
   clearTimeout(remotePublishTimer)
   remotePublishTimer = null
 })

@@ -751,6 +751,25 @@
     "embedGifsHint": "按钮背景随项目文件一起移动。关闭后仅保留在此电脑上。",
     "embedMissing": "有 {count} 个音效文件未找到，无法保存到项目中："
   },
+  "projectStatus": {
+    "upToDate": "保存项目",
+    "unsaved": "有未保存的更改 – 点击保存",
+    "saving": "正在保存…",
+    "savingPercent": "正在保存… {count}%",
+    "saved": "项目已保存",
+    "error": "保存失败 – 点击重试",
+    "conflict": "项目文件已在别处被更改 – 点击处理",
+    "warning": "已保存，但有提示 – 点击查看",
+    "backupFailed": "项目已保存，但无法写入上一版本的备份。",
+    "oversized": "有 {count} 个音效文件过大，未保存到项目中。它们仍会从原位置播放："
+  },
+  "openProgress": {
+    "title": "正在打开项目",
+    "reading": "正在读取项目…",
+    "locating": "正在查找已移动的音效…",
+    "unpacking": "正在解包已保存的音效…",
+    "finishing": "正在完成…"
+  },
   "saveProgress": {
     "preparing": "正在准备…",
     "backup": "正在创建备份…",

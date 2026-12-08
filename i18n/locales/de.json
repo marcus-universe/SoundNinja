@@ -751,6 +751,25 @@
     "embedGifsHint": "Button-Hintergründe wandern mit der Projektdatei mit. Wenn aus, bleiben sie nur auf diesem Computer.",
     "embedMissing": "{count} Sounddateien konnten nicht im Projekt gespeichert werden, weil sie nicht gefunden wurden:"
   },
+  "projectStatus": {
+    "upToDate": "Projekt speichern",
+    "unsaved": "Ungespeicherte Änderungen – zum Speichern klicken",
+    "saving": "Speichern…",
+    "savingPercent": "Speichern… {count} %",
+    "saved": "Projekt gespeichert",
+    "error": "Speichern fehlgeschlagen – zum Wiederholen klicken",
+    "conflict": "Die Projektdatei wurde anderswo geändert – zum Entscheiden klicken",
+    "warning": "Gespeichert, mit Hinweis – zum Lesen klicken",
+    "backupFailed": "Das Projekt wurde gespeichert, aber die Sicherung der vorherigen Version konnte nicht geschrieben werden.",
+    "oversized": "{count} Sounddateien sind zu groß für das Projekt und wurden nicht darin gespeichert. Sie werden weiter von ihrem Speicherort abgespielt:"
+  },
+  "openProgress": {
+    "title": "Projekt wird geöffnet",
+    "reading": "Projekt wird gelesen…",
+    "locating": "Verschobene Sounds werden gesucht…",
+    "unpacking": "Gespeicherte Sounds werden entpackt…",
+    "finishing": "Wird abgeschlossen…"
+  },
   "saveProgress": {
     "preparing": "Wird vorbereitet…",
     "backup": "Sicherungskopie wird erstellt…",

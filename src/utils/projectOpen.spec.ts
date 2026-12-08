@@ -5,6 +5,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+/** Saves the user asked for, with what they said about waiting. */
+const shown = vi.hoisted(() => ({
+  manualSave: vi.fn(<T>(work: () => Promise<T>, _opts?: { blocking?: boolean }) => work()),
+}))
+
 const fake = vi.hoisted(() => {
   const json = {
     dirty: false,
@@ -40,6 +45,8 @@ vi.mock('~/utils/tt', () => ({
 }))
 vi.mock('~/stores/app', () => ({ useAppStore: () => fake.app }))
 vi.mock('~/stores/appSettings', () => ({ useAppSettingsStore: () => fake.settings }))
+// Showing a save is not what these tests are about: it just runs.
+vi.mock('~/stores/projectActivity', () => ({ useProjectActivityStore: () => ({ manualSave: shown.manualSave }) }))
 vi.mock('~/stores/jsonHandeling', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/stores/jsonHandeling')>()),
   useJsonHandelingStore: () => fake.json,
@@ -109,6 +116,8 @@ describe('opening a project while the open one is edited', () => {
     editedDuringFirstLoad()
     expect(await openProjectFlow(OTHER)).toBe(true)
     expect(fake.json.persistNow).toHaveBeenCalledTimes(1)
+    // The open comes after this save, so the user waits for it.
+    expect(shown.manualSave.mock.calls[0]?.[1]).toEqual({ blocking: true })
     expect(fake.json.openProject).toHaveBeenCalledTimes(2)
     // The edit was saved before the attempt that replaced the board.
     expect(fake.json.persistNow.mock.invocationCallOrder[0])
@@ -349,6 +358,9 @@ describe('a save refused because the file changed elsewhere', () => {
     expect(await resolveSaveConflict()).toBe(true)
     expect(fake.json.persistNow).toHaveBeenCalledWith({ force: true })
     expect(fake.json.openProject).not.toHaveBeenCalled()
+    // A save the user asked for, shown as one; nothing to wait for.
+    expect(shown.manualSave).toHaveBeenCalledTimes(1)
+    expect(shown.manualSave.mock.calls[0]?.[1]?.blocking).toBeFalsy()
   })
 
   it('saves this version as a copy next to the project', async () => {
@@ -358,6 +370,9 @@ describe('a save refused because the file changed elsewhere', () => {
     // A project in its own folder gets a folder of its own.
     expect(fake.json.saveAs.mock.calls[0]?.[0]).toBe('C:/board_copy/project.sninja')
     expect(fake.json.persistNow).not.toHaveBeenCalled()
+    // Copying a project can take long: the user waits for it in a dialog.
+    expect(shown.manualSave).toHaveBeenCalledTimes(1)
+    expect(shown.manualSave.mock.calls[0]?.[1]).toEqual({ blocking: true })
   })
 
   /**

@@ -11,7 +11,7 @@ import {
   type ProjectConfig, type ProjectMeta, type SoundFile, type Separator, type Settings,
   type ButtonAlign, type SoundTag, type SortMode, type CommitReport, normalizeSortMode,
 } from '~/utils/db'
-import { createSaveGate, runProjectOp } from '~/utils/projectSession'
+import { createSaveGate, reportProjectPhase, runProjectOp } from '~/utils/projectSession'
 import {
   applyBoardLayout, boardTabNames, captureBoardLayout, mergeHiddenIntoLayout,
   setSoundOrderOnTab, soundOrderOnTab, type BoardLayout,
@@ -265,6 +265,8 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
     saveError: null as string | null,
     /** Result of the last save (embedded audio counts, files that were missing). */
     lastSaveReport: null as CommitReport | null,
+    /** Counts the saves of this window that went through. */
+    savesDone: 0,
     /** What the last `openProject` had to do (recover, relink, unpack). */
     lastOpenReport: emptyOpenReport() as OpenReport,
     /** Undo/redo stacks as of the last save — what Discard goes back to. */
@@ -433,10 +435,12 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
 
       if (!isRemote) {
         try {
+          reportProjectPhase('locating')
           const moved = await locateMovedSounds(config, dbAbsPath)
           remapPaths(moved, config, [...undo, ...redo], stored)
           report.relinked = moved.size
           if (meta.embedAudio) {
+            reportProjectPhase('unpacking')
             // Sounds found by path are not unpacked a second time.
             const located = new Set(moved.values())
             const unpacked = await unpackEmbeddedSounds(
@@ -461,6 +465,7 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
         throw new Error(EDITED_DURING_OPEN)
       }
 
+      reportProjectPhase('finishing')
       // ── The swap: one synchronous block, so nothing ever sees half of it. ──
       // From here on saves are checked against the file as it was just read.
       adoptLoadedProject(dbAbsPath, loaded)
@@ -893,6 +898,7 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
         storedHistory = sizes
         this._sessionSaved = true
         this.lastSaveReport = report
+        this.savesDone++
         // Exactly what the file holds now.
         this.openingSnapshot = markRaw(board)
         this._savedUndo = undo

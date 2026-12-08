@@ -751,6 +751,25 @@
     "embedGifsHint": "Les arrière-plans des boutons suivent le fichier du projet. Si désactivé, ils restent uniquement sur cet ordinateur.",
     "embedMissing": "{count} fichiers audio n’ont pas pu être stockés dans le projet car ils sont introuvables :"
   },
+  "projectStatus": {
+    "upToDate": "Enregistrer le projet",
+    "unsaved": "Modifications non enregistrées – cliquez pour enregistrer",
+    "saving": "Enregistrement…",
+    "savingPercent": "Enregistrement… {count} %",
+    "saved": "Projet enregistré",
+    "error": "Échec de l’enregistrement – cliquez pour réessayer",
+    "conflict": "Le fichier du projet a été modifié ailleurs – cliquez pour décider",
+    "warning": "Enregistré, avec une remarque – cliquez pour la lire",
+    "backupFailed": "Le projet a été enregistré, mais la sauvegarde de la version précédente n’a pas pu être écrite.",
+    "oversized": "{count} fichiers audio sont trop volumineux pour être stockés dans le projet et ont été laissés de côté. Ils restent lus depuis leur emplacement :"
+  },
+  "openProgress": {
+    "title": "Ouverture du projet",
+    "reading": "Lecture du projet…",
+    "locating": "Recherche des sons déplacés…",
+    "unpacking": "Extraction des sons stockés…",
+    "finishing": "Finalisation…"
+  },
   "saveProgress": {
     "preparing": "Préparation…",
     "backup": "Création de la copie de sauvegarde…",

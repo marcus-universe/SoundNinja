@@ -229,6 +229,27 @@ describe('jsonHandeling persistence', () => {
     expect(store.dirty).toBe(false)
     expect(store.saveError).toBeNull()
   })
+
+  // What the status display goes by: a count that moves once per save that
+  // is on disk, and never for one that failed.
+  it('counts the saves that went through', async () => {
+    const store = boot()
+    store.configFile.files = [sound('/a.wav', { name: 'A' })]
+    const before = store.savesDone
+    store.renameSound(0, 'B')
+    await flushPersist(store)
+    expect(store.savesDone).toBe(before + 1)
+
+    vi.mocked(commitProject).mockRejectedValueOnce(new Error('disk full'))
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    store.renameSound(0, 'C')
+    await expect(store.persistNow()).rejects.toThrow('disk full')
+    quiet.mockRestore()
+    expect(store.savesDone).toBe(before + 1)
+
+    await store.persistNow()
+    expect(store.savesDone).toBe(before + 2)
+  })
 })
 
 describe('jsonHandeling opening a project', () => {

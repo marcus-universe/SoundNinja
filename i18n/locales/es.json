@@ -751,6 +751,25 @@
     "embedGifsHint": "Los fondos de los botones viajan con el archivo del proyecto. Si está desactivado, se quedan solo en este equipo.",
     "embedMissing": "No se pudieron guardar {count} archivos de sonido en el proyecto porque no se encontraron:"
   },
+  "projectStatus": {
+    "upToDate": "Guardar proyecto",
+    "unsaved": "Cambios sin guardar: haz clic para guardar",
+    "saving": "Guardando…",
+    "savingPercent": "Guardando… {count} %",
+    "saved": "Proyecto guardado",
+    "error": "No se pudo guardar: haz clic para reintentar",
+    "conflict": "El archivo del proyecto se modificó en otro lugar: haz clic para decidir",
+    "warning": "Guardado, con un aviso: haz clic para leerlo",
+    "backupFailed": "El proyecto se guardó, pero no se pudo escribir la copia de seguridad de la versión anterior.",
+    "oversized": "{count} archivos de sonido son demasiado grandes para guardarse en el proyecto y se omitieron. Se siguen reproduciendo desde su ubicación:"
+  },
+  "openProgress": {
+    "title": "Abriendo proyecto",
+    "reading": "Leyendo el proyecto…",
+    "locating": "Buscando sonidos movidos…",
+    "unpacking": "Extrayendo los sonidos guardados…",
+    "finishing": "Finalizando…"
+  },
   "saveProgress": {
     "preparing": "Preparando…",
     "backup": "Creando copia de seguridad…",

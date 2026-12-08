@@ -11,6 +11,7 @@ import { tt } from '~/utils/tt'
 import { useAppStore } from '~/stores/app'
 import { useAppSettingsStore } from '~/stores/appSettings'
 import { isEditedDuringOpen, useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectActivityStore } from '~/stores/projectActivity'
 
 function isFolderLayout(dbPath: string): boolean {
   return /^project\.(sninja|db)$/i.test(pathSegments(dbPath).pop() ?? '')
@@ -66,7 +67,8 @@ export async function settleUnsavedChanges(): Promise<boolean> {
     return true
   }
   try {
-    await jsonStore.persistNow()
+    // The user waits for this save: what they asked for comes after it.
+    await useProjectActivityStore().manualSave(() => jsonStore.persistNow(), { blocking: true })
     return true
   } catch (e) {
     // The file changed underneath: that has its own question.
@@ -119,13 +121,15 @@ async function askAboutConflict(): Promise<boolean> {
     ],
   })
   try {
+    // Both are saves the user just asked for, and the copy is one to wait for.
+    const activity = useProjectActivityStore()
     if (choice === 'overwrite') {
-      await jsonStore.persistNow({ force: true })
+      await activity.manualSave(() => jsonStore.persistNow({ force: true }))
       return true
     }
     if (choice === 'copy') {
       const target = await siblingCopyPath(path, 'copy')
-      await jsonStore.saveAs(target)
+      await activity.manualSave(() => jsonStore.saveAs(target), { blocking: true })
       await useAppSettingsStore().touchRecent(target, projectNameFromDbPath(target)).catch(() => {})
       return true
     }
@@ -321,7 +325,7 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
     if (choice !== 'backup') {
       // Written over the backup that was just put in place; that one stays
       // available as the project's `.bak`.
-      await jsonStore.persistNow({ force: true })
+      await useProjectActivityStore().manualSave(() => jsonStore.persistNow({ force: true }))
       return true
     }
     discard = true

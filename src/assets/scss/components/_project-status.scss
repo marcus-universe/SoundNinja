@@ -1,0 +1,273 @@
+@use '../abstracts/variables' as *;
+
+// State of the open project: the button in the navbar, and the dialog that
+// is up while the user has to wait for a save, an open or an archive.
+
+// Read out by screen readers, not shown.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.project-status-tip {
+  display: inline-flex;
+}
+
+.project-status {
+  // Colours of the states that are not the theme's: trouble and a note.
+  --status-trouble: #ff8a80;
+  --status-note: #ffd166;
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--icon_size);
+  height: var(--icon_size);
+  padding: 0;
+  border: 0;
+  border-radius: 0.56rem;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 0.24rem solid var(--primary_color);
+    outline-offset: 0.16rem;
+  }
+
+  // A save cannot be asked for while one runs.
+  &[aria-disabled='true'] {
+    cursor: progress;
+  }
+
+  // The disk is quiet while there is nothing to do.
+  &.is-idle .project-status__glyph {
+    opacity: 0.55;
+  }
+
+  // Unsaved: the disk, marked with a dot.
+  &.is-unsaved::after {
+    content: '';
+    position: absolute;
+    top: 14%;
+    right: 14%;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 50%;
+    background: var(--primary_color);
+    box-shadow: 0 0 0 0.24rem var(--color-bg, #{$color-bg});
+    pointer-events: none;
+  }
+}
+
+// Above the navbar's rule for its icons, which sets the theme colour.
+.navbar .iconContainer .project-status {
+  &.is-error .project-status__glyph {
+    fill: var(--status-trouble);
+  }
+
+  &.is-conflict .project-status__glyph,
+  &.is-warning .project-status__glyph {
+    fill: var(--status-note);
+  }
+
+  &.is-error:hover .project-status__glyph,
+  &.is-conflict:hover .project-status__glyph,
+  &.is-warning:hover .project-status__glyph {
+    fill: var(--color-bg, #{$color-bg});
+  }
+
+  &.is-error:hover .project-status__glyph {
+    background: var(--status-trouble);
+  }
+
+  &.is-conflict:hover .project-status__glyph,
+  &.is-warning:hover .project-status__glyph {
+    background: var(--status-note);
+  }
+}
+
+// ── Spinner: a <progress> without a value, drawn as a ring. ──
+
+// The native bar is hidden part by part. One rule each: a selector list
+// with a pseudo-element the browser does not know is dropped as a whole.
+progress.project-status__spinner:indeterminate::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.project-status__spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+
+progress.project-status__spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.project-status__spinner:indeterminate {
+  --size: calc(var(--icon_size) * 0.62);
+  --thickness: 0.36rem;
+  --spinner-color: var(--primary_color);
+  --track-color: color-mix(in srgb, var(--primary_color) 22%, transparent);
+  --spinner-duration: 1.2s;
+
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  background:
+    conic-gradient(from 90deg, var(--spinner-color) 158deg, transparent 0)
+    var(--track-color);
+  animation: project-status-spin var(--spinner-duration) linear infinite;
+
+  @supports (background-clip: border-area) {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+
+  // Where the border area cannot be painted on its own, a mask cuts the
+  // middle out of the disc.
+  @supports not (background-clip: border-area) {
+    --clip-boundary: calc(100% - var(--thickness));
+    border: 0;
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+  }
+
+  // Forced colours drop gradients, and the ring with them.
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+
+  // Slower, not stopped: it still has to say that work is going on.
+  @media (prefers-reduced-motion: reduce) {
+    --spinner-duration: 6s;
+  }
+}
+
+@keyframes project-status-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+// ── The progress dialog. ──
+
+.project-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: min(30rem, calc(100dvw - 8rem));
+}
+
+.project-progress__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.2rem;
+  font-family: $fontRegular;
+  font-size: var(--font-size-sm);
+  color: var(--color-text, #{$white});
+}
+
+.project-progress__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-progress__pct {
+  flex-shrink: 0;
+  // Digits of equal width, so the number does not jitter while it counts.
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 60%, transparent);
+}
+
+progress.project-progress__bar {
+  --progress-bar-radius: 999px;
+  // Length of the moving piece while there is no value, and its pace.
+  --progress-bar-indeterminate-size: 30%;
+  --progress-bar-indeterminate-animation-duration: 1.5s;
+
+  display: block;
+  width: 100%;
+  height: 0.6rem;
+  // `appearance: none` is what makes the rest of this take effect.
+  appearance: none;
+  border: 0 solid;
+  border-radius: var(--progress-bar-radius);
+  // Clips the fill to the rounded track.
+  overflow: clip;
+  background: color-mix(in srgb, var(--color-text, #{$white}) 12%, transparent);
+  // The moving piece is placed in units of the track's width.
+  container-type: inline-size;
+
+  @media (prefers-reduced-motion: reduce) {
+    --progress-bar-indeterminate-animation-duration: 10s;
+  }
+}
+
+progress.project-progress__bar:indeterminate {
+  --progress-bar-animation:
+    project-progress-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear;
+}
+
+progress.project-progress__bar:dir(rtl) {
+  --progress-bar-indeterminate-animation-direction: reverse;
+}
+
+progress.project-progress__bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+// Never grouped with the rule below: a browser drops a whole rule when it
+// does not know one of its pseudo-elements.
+progress.project-progress__bar::-webkit-progress-value {
+  background: var(--primary_color);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.12s linear;
+  animation: var(--progress-bar-animation, revert-rule);
+  animation-direction: var(--progress-bar-indeterminate-animation-direction, normal);
+}
+
+progress.project-progress__bar::-moz-progress-bar {
+  background: var(--primary_color);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.12s linear;
+  animation: var(--progress-bar-animation, revert-rule);
+  animation-direction: var(--progress-bar-indeterminate-animation-direction, normal);
+}
+
+@keyframes project-progress-indeterminate {
+  from,
+  to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    // Pinned to the physical left, where the browser would otherwise put
+    // the piece at the start of the line.
+    margin-right: auto;
+  }
+
+  from {
+    translate: -100%;
+  }
+
+  to {
+    translate: 100cqi;
+  }
+}

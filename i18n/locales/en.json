@@ -751,6 +751,25 @@
     "embedGifsHint": "Button backgrounds travel with the project file. If off, they stay on this computer only.",
     "embedMissing": "{count} sound files could not be stored in the project because they were not found:"
   },
+  "projectStatus": {
+    "upToDate": "Save project",
+    "unsaved": "Unsaved changes – click to save",
+    "saving": "Saving…",
+    "savingPercent": "Saving… {count}%",
+    "saved": "Project saved",
+    "error": "Saving failed – click to try again",
+    "conflict": "The project file was changed elsewhere – click to decide",
+    "warning": "Saved, with a note – click to read it",
+    "backupFailed": "The project was saved, but the backup of the previous version could not be written.",
+    "oversized": "{count} sound files are too large to store in the project and were left out. They are still played from where they are:"
+  },
+  "openProgress": {
+    "title": "Opening project",
+    "reading": "Reading the project…",
+    "locating": "Looking for moved sounds…",
+    "unpacking": "Unpacking stored sounds…",
+    "finishing": "Finishing…"
+  },
   "saveProgress": {
     "preparing": "Preparing…",
     "backup": "Backing up the previous version…",

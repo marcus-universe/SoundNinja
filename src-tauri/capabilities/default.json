@@ -25,6 +25,7 @@
         "core:window:allow-maximize",
         "core:window:allow-unminimize",
         "core:window:allow-set-always-on-top",
+        "core:window:allow-set-title",
         "fs:default",
         "fs:allow-read-dir",
         "fs:allow-appdata-read-recursive",
