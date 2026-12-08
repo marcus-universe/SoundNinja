@@ -1,14 +1,17 @@
 import { defineStore } from 'pinia'
 import { markRaw } from 'vue'
 import {
-  ensureSchema, withProjectDb, commitProject, copyProject, forgetProject, loadProject,
+  readProject, commitProject, copyProject, loadProject, isProjectChanged,
+  adoptLoadedProject, expectNewProject, forgetProject, projectFileExists, upsertGifBlob,
+  withProjectDb, type GifBlobRow,
   extractProjectMedia, saveConfig, saveMeta, saveHistory, saveSnapshot, loadLatestSnapshot,
   emptyConfig, defaultMeta, gcOrphanGifs, sanitizeConfig,
   healFolderTabMembership, mergeTabsFromUsage, mergeSoundInto, dedupeSoundsByPath,
   ensurePerSoundVolume, shouldRestoreClearedBoard, PROJECT_FORMAT_VERSION,
   type ProjectConfig, type ProjectMeta, type SoundFile, type Separator, type Settings,
-  type ButtonAlign, type SoundTag, type SortMode, type CommitReport, type LoadedProject, normalizeSortMode,
+  type ButtonAlign, type SoundTag, type SortMode, type CommitReport, normalizeSortMode,
 } from '~/utils/db'
+import { createSaveGate, runProjectOp } from '~/utils/projectSession'
 import {
   applyBoardLayout, boardTabNames, captureBoardLayout, mergeHiddenIntoLayout,
   setSoundOrderOnTab, soundOrderOnTab, type BoardLayout,
@@ -16,6 +19,7 @@ import {
 import { dirOf, resolveMovedPaths, toRelativePath } from '~/utils/pathPortability'
 import { ensureSoundIds, newSoundId } from '~/utils/soundId'
 import { isRemote } from '~/utils/runtime'
+import { sameFilePath } from '~/utils/osName'
 import { revokeAllGifUrls } from '~/utils/gifCache'
 import {
   NEW_TAB_DEST,
@@ -89,6 +93,142 @@ function newProjectId(): string {
   }
 }
 
+/** How a save was asked for. */
+export interface SaveRequest {
+  /**
+   * The board is written into a file it was not read from or copied into:
+   * recovery snapshots found there belong to another board and are removed.
+   */
+  fresh?: boolean
+  /** Have the backend report progress (manual saves show a bar). */
+  progress?: boolean
+  /** Write even though the file was changed outside the app. */
+  force?: boolean
+  /** An autosave: skipped when nothing changed since the last save. */
+  background?: boolean
+}
+
+/**
+ * Error of an open that was called off because the board of the project
+ * still open was changed while the other one was loading. Nothing was
+ * replaced; the caller settles the change (save, ask) and opens again.
+ */
+/**
+ * Source of `_sessionId`. A number is never handed out twice, also not after
+ * a project switch was taken back: work started for the project that did not
+ * come to be must not pass for work of a later one.
+ */
+let sessionCounter = 0
+
+export const EDITED_DURING_OPEN = 'EDITED_DURING_OPEN'
+
+export function isEditedDuringOpen(e: unknown): boolean {
+  return (e instanceof Error ? e.message : String(e ?? '')).startsWith(EDITED_DURING_OPEN)
+}
+
+
+
+/** Several requests folded into one save: it must satisfy each of them. */
+function mergeSaveRequests(a: SaveRequest, b: SaveRequest): SaveRequest {
+  return {
+    fresh: !!(a.fresh || b.fresh),
+    progress: !!(a.progress || b.progress),
+    force: !!(a.force || b.force),
+    background: !!(a.background && b.background),
+  }
+}
+
+type SaveGate = ReturnType<typeof createSaveGate<SaveRequest>>
+const saveGates = new WeakMap<object, SaveGate>()
+
+/** The single-flight save of one store instance (see `projectSession`). */
+function saveGateFor(store: { saveNow(opts: SaveRequest): Promise<void> }): SaveGate {
+  let gate = saveGates.get(store)
+  if (!gate) {
+    gate = createSaveGate<SaveRequest>(
+      (opts) => runProjectOp('save', () => store.saveNow(opts)),
+      mergeSaveRequests,
+    )
+    saveGates.set(store, gate)
+  }
+  return gate
+}
+
+/**
+ * Rewrite sound paths in a board and in history entries. An entry that
+ * changed differs from its stored copy, so it is dropped from `stored` and
+ * sent again with the next save.
+ */
+function remapPaths(
+  map: Map<string, string>,
+  board: ProjectConfig,
+  history: ProjectConfig[],
+  stored: Map<number, number>,
+): void {
+  if (!map.size) return
+  const apply = (config: ProjectConfig): boolean => {
+    let changed = false
+    for (const f of config.files ?? []) {
+      const to = map.get(f.path)
+      if (to) { f.path = to; changed = true }
+    }
+    return changed
+  }
+  apply(board)
+  for (const snap of history) {
+    if (apply(snap) && snap._hid != null) stored.delete(snap._hid)
+  }
+  dedupeSoundsByPath(board)
+}
+
+/**
+ * Sounds whose absolute path does not exist here (project moved, other
+ * computer, other OS) are looked up relative to the project file.
+ * Returns stored path → path found.
+ */
+async function locateMovedSounds(board: ProjectConfig, projectPath: string): Promise<Map<string, string>> {
+  const files = board.files
+  if (!files.length) return new Map()
+  const { invoke } = await import('@tauri-apps/api/core')
+  const exists = (paths: string[]) => invoke<boolean[]>('paths_exist_abs', { paths })
+  const flags = await exists(files.map((f) => f.path))
+  const missing = files.filter((_, i) => !flags[i])
+  if (!missing.length) return new Map()
+  const present = files.filter((_, i) => flags[i]).map((f) => f.path)
+  return resolveMovedPaths(
+    missing.map((f) => ({ path: f.path, relPath: f.relPath })),
+    dirOf(projectPath),
+    present,
+    exists,
+  )
+}
+
+/**
+ * Unpack audio stored in the project for sounds still missing on disk.
+ * `located` lists sound ids that were found elsewhere and need no copy.
+ * Returns stored path → unpacked path.
+ */
+async function unpackEmbeddedSounds(
+  board: ProjectConfig,
+  projectPath: string,
+  projectId: string,
+  located: string[],
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>()
+  const extracted = await extractProjectMedia(projectPath, projectId || 'project', located)
+  if (!extracted.length) return map
+  const skip = new Set(located)
+  const byId = new Map(extracted.map((e) => [e.soundId, e.path]))
+  const taken = new Set(board.files.map((f) => f.path))
+  for (const f of board.files) {
+    const to = f.id && !skip.has(f.id) ? byId.get(f.id) : undefined
+    if (!to || to === f.path || taken.has(to)) continue
+    taken.add(to)
+    map.set(f.path, to)
+  }
+  return map
+}
+
 /** Lowercase + strip spaces/punctuation so "alf" matches "A L F". */
 function compactSearch(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/gi, '')
@@ -132,8 +272,21 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
     _savedRedo: [] as ProjectConfig[],
     /** Source of undo/redo entry ids. */
     _hidSeq: 0,
+    /**
+     * The last save was refused because the project file was changed by
+     * something else. Autosave pauses until the user decided what to do.
+     */
+    saveConflict: false,
+    /** Counts refused saves. The app asks what to do every time it moves. */
+    conflictCount: 0,
     /** Bumped by every change; tells a finishing save whether it is already stale. */
     _changeSeq: 0,
+    /** `_changeSeq` of the last change the user made (housekeeping excluded). */
+    _dirtySeq: 0,
+    /** `_changeSeq` the file on disk corresponds to. */
+    _savedSeq: 0,
+    /** Bumped when another project becomes the open one. */
+    _sessionId: 0,
     /** First save of a session writes a `.bak` and an in-file snapshot. */
     _sessionSaved: false,
   }),
@@ -214,93 +367,153 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
 
     // ── Project lifecycle ─────────────────────────────────────────────────────
     /**
-     * Opens a project file and loads it into state.
+     * Opens a project file and makes it the board on screen.
      *
-     * Order matters: read (recovering from a backup if the file is unreadable
-     * or its board was lost), normalise, then make the project work on THIS
-     * machine — find moved sounds next to the project file and unpack embedded
-     * audio — and finally write back whatever had to be repaired.
+     * Waits for operations already under way (a save of the previous project
+     * finishes first). Nothing in the store changes until the project has been
+     * read completely: a file that cannot be opened leaves the current project
+     * exactly as it was. Throws when the file cannot be read; it is never
+     * replaced by a backup here (see `openProjectFlow` for that decision).
+     *
+     * `create`: a new project is being made at this path, so no file being
+     * there is expected. Otherwise a missing file is an error.
+     *
+     * Unsaved changes are the caller's business (`settleUnsavedChanges`).
+     * The board stays usable while they are saved and while the other
+     * project loads, though. When it holds unsaved changes at the moment it
+     * would be replaced, the open stops with `EDITED_DURING_OPEN` instead of
+     * dropping them. `discardEdits` says dropping them is what the user
+     * asked for (reloading the project from disk).
      */
-    async openProject(dbAbsPath: string) {
-      revokeAllGifUrls()
-      this._allowEmptyPersist = false
-      if (this._persistTimer) {
-        clearTimeout(this._persistTimer)
-        this._persistTimer = null
-      }
-      const report = emptyOpenReport()
+    openProject(
+      dbAbsPath: string,
+      opts: { create?: boolean; discardEdits?: boolean } = {},
+    ): Promise<void> {
+      const edits = this._dirtySeq
+      return runProjectOp('open', () => this.openNow(dbAbsPath, { ...opts, edits }))
+    },
 
-      let loaded: LoadedProject
-      try {
-        loaded = await loadProject(dbAbsPath)
-      } catch (e) {
-        loaded = await this.recoverUnreadable(dbAbsPath, e)
-        report.recovered = 'backup'
-      }
+    /**
+     * `openProject` without the queue. Order matters: read without writing,
+     * make the project work on THIS machine (find moved sounds next to the
+     * project file, unpack embedded audio), swap everything in at once, and
+     * only then write back what had to be repaired, in a single save.
+     */
+    async openNow(
+      dbAbsPath: string,
+      opts: { create?: boolean; discardEdits?: boolean; edits?: number } = {},
+    ) {
+      const report = emptyOpenReport()
+      const previous = this.currentProjectPath
+      const edits = opts.edits ?? this._dirtySeq
+      const loaded = await loadProject(dbAbsPath, { create: opts.create })
 
       let config = loaded.config
-      if (shouldRestoreClearedBoard(config.files.length, loaded.marker)) {
+      if (!loaded.isNew && shouldRestoreClearedBoard(config.files.length, loaded.marker)) {
         const restored = await this.recoverEmptyBoard(dbAbsPath)
         if (restored) {
           config = restored.config
           report.recovered = restored.source
         }
       }
-
-      this.configFile = config
-      if (!this.configFile.tags) this.configFile.tags = []
+      if (!config.tags) config.tags = []
       // The board as found on disk. The first save of the session stores it
       // as a recovery snapshot (and, for an old file, as its pre-upgrade state).
-      this.openingSnapshot = frozenCopy(config)
-      this.projectMeta = { ...defaultMeta(), ...loaded.meta }
-      this.currentProjectPath = dbAbsPath
-      this.missingPaths = []
-      this.saveError = null
-      this.lastSaveReport = null
-      // After a recovery the file on disk is the damaged one. Copying it over
-      // `.bak` would destroy the very backup the board was just read from.
-      this._sessionSaved = !!report.recovered
+      const found = frozenCopy(config)
+      const meta: ProjectMeta = { ...defaultMeta(), ...loaded.meta }
 
       // Undo/redo come back with the project. After a recovery the stored
       // history describes a different board, so it is dropped.
-      const history = report.recovered ? { undo: [], redo: [], sizes: new Map<number, number>() } : loaded.history
-      this.undoStack = history.undo.slice(-MAX_HISTORY).map((snap) => markRaw(snap))
-      this.redoStack = history.redo.slice(-MAX_HISTORY).map((snap) => markRaw(snap))
-      storedHistory = new Map(history.sizes)
-      this._hidSeq = Math.max(0, ...history.sizes.keys())
+      const history = report.recovered
+        ? { undo: [], redo: [], sizes: new Map<number, number>() }
+        : loaded.history
+      const undo = history.undo.slice(-MAX_HISTORY).map((snap) => markRaw(snap))
+      const redo = history.redo.slice(-MAX_HISTORY).map((snap) => markRaw(snap))
+      const stored = new Map(history.sizes)
 
+      if (!isRemote) {
+        try {
+          const moved = await locateMovedSounds(config, dbAbsPath)
+          remapPaths(moved, config, [...undo, ...redo], stored)
+          report.relinked = moved.size
+          if (meta.embedAudio) {
+            // Sounds found by path are not unpacked a second time.
+            const located = new Set(moved.values())
+            const unpacked = await unpackEmbeddedSounds(
+              config,
+              dbAbsPath,
+              meta.projectId,
+              config.files.filter((f) => f.id && located.has(f.path)).map((f) => f.id),
+            )
+            remapPaths(unpacked, config, [...undo, ...redo], stored)
+            report.extracted = unpacked.size
+          }
+        } catch (e) {
+          console.error('Failed to resolve sound locations', e)
+        }
+      }
+
+      // The board of the project still open stays usable all along: while
+      // the caller saved it, and while this one loaded. The swap would drop a
+      // change made in that time, unsaved and unasked. Nothing was replaced
+      // so far: stop here.
+      if (previous && !opts.discardEdits && (this.dirty || this._dirtySeq !== edits)) {
+        throw new Error(EDITED_DURING_OPEN)
+      }
+
+      // ── The swap: one synchronous block, so nothing ever sees half of it. ──
+      // From here on saves are checked against the file as it was just read.
+      adoptLoadedProject(dbAbsPath, loaded)
+      revokeAllGifUrls()
+      this.cancelPersistTimer()
+      this._sessionId = ++sessionCounter
+      this.configFile = config
+      this.projectMeta = meta
+      this.currentProjectPath = dbAbsPath
+      this.openingSnapshot = found
+      this.undoStack = undo
+      this.redoStack = redo
+      storedHistory = stored
+      this._hidSeq = Math.max(0, ...history.sizes.keys())
+      this.missingPaths = []
+      this.saveError = null
+      this.saveConflict = false
+      this.lastSaveReport = null
+      // A project that does not exist yet has no sounds an empty board could
+      // wipe out.
+      this._allowEmptyPersist = loaded.isNew
+      // After a recovery the file on disk holds the lost board. Copying it
+      // over `.bak` would destroy the very backup the board was read from.
+      this._sessionSaved = !!report.recovered
       this.normalizeIndexes()
       const idsChanged = ensureSoundIds(this.configFile.files)
       const volumeMigrated = ensurePerSoundVolume(this.configFile)
-      const needsStamp = loaded.formatVersion !== PROJECT_FORMAT_VERSION || !this.projectMeta.projectId
-      report.upgraded = loaded.formatVersion !== PROJECT_FORMAT_VERSION && config.files.length > 0
-
       this.syncFilterSessionFromSettings()
       this.applyBoardFilter()
-
-      try {
-        report.relinked = await this.relinkMovedSounds()
-        if (this.projectMeta.embedAudio) {
-          // Unpacking reads paths from the file, so relinked ones go in first.
-          if (report.relinked) await this.persistNow()
-          report.extracted = await this.extractEmbeddedSounds()
-        }
-      } catch (e) {
-        console.error('Failed to resolve sound locations', e)
-      }
-
-      const repaired = !!report.recovered || report.relinked > 0 || report.extracted > 0
-      if (repaired || needsStamp || idsChanged || volumeMigrated) {
-        try {
-          await this.persistNow()
-        } catch (e) {
-          console.error('Failed to write back the opened project', e)
-        }
-      }
-      this.openingSnapshot = frozenCopy(this.configFile)
-      this._savedUndo = [...this.undoStack]
-      this._savedRedo = [...this.redoStack]
+      this._savedUndo = [...undo]
+      this._savedRedo = [...redo]
+      this._savedSeq = this._changeSeq
+      this._dirtySeq = this._changeSeq
       this.dirty = false
+      // ── End of the swap. ──
+
+      const outdated = !loaded.isNew && loaded.formatVersion !== PROJECT_FORMAT_VERSION
+      report.upgraded = outdated && config.files.length > 0
+      const repaired = !!report.recovered || report.relinked > 0 || report.extracted > 0
+      if (repaired || outdated || idsChanged || volumeMigrated) {
+        try {
+          await this.saveNow()
+        } catch (e) {
+          // The project is open and usable; what is on screen differs from
+          // the file until a save goes through. Counted as a change, so the
+          // next save writes it and autosave tries again.
+          console.error('Failed to write back the opened project', e)
+          if (!isProjectChanged(e)) this.saveError = e instanceof Error ? e.message : String(e)
+          this.schedulePersist()
+        }
+      } else {
+        this.openingSnapshot = frozenCopy(this.configFile)
+      }
       this.lastOpenReport = report
 
       void this.warmSoundMeta()
@@ -310,46 +523,16 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
     },
 
     /**
-     * The project file itself cannot be read (truncated copy, disk error).
-     * Put the damaged file aside and continue from `<file>.bak`.
-     */
-    async recoverUnreadable(dbAbsPath: string, cause: unknown): Promise<LoadedProject> {
-      const bak = dbAbsPath + '.bak'
-      const { invoke } = await import('@tauri-apps/api/core')
-      const hasBak = await invoke<boolean>('path_exists_abs', { path: bak }).catch(() => false)
-      if (!hasBak) throw cause
-      let fromBak: LoadedProject
-      try {
-        fromBak = await loadProject(bak)
-      } catch {
-        throw cause
-      }
-      console.error('Project unreadable, restoring from backup', cause)
-      try {
-        await invoke('copy_file_to_abs', { src: dbAbsPath, dst: `${dbAbsPath}.damaged` })
-      } catch { /* keeping the damaged copy is best effort */ }
-      for (const suffix of ['', '-wal', '-shm', '-journal']) {
-        try { await invoke('delete_file_abs', { path: dbAbsPath + suffix }) } catch { /* ignore */ }
-      }
-      forgetProject(dbAbsPath)
-      await copyProject(bak, dbAbsPath)
-      try {
-        return await loadProject(dbAbsPath)
-      } catch {
-        return fromBak
-      }
-    },
-
-    /**
      * The file opens but holds no sounds although the last save expected some
      * (an interrupted save by a build without atomic saves). Look for the board
      * in the in-file snapshots, then in the backup files next to the project.
+     * Every source is only read.
      */
     async recoverEmptyBoard(
       dbAbsPath: string,
     ): Promise<{ config: ProjectConfig; source: 'snapshot' | 'backup' } | null> {
       try {
-        const snap = await withProjectDb(dbAbsPath, (d) => loadLatestSnapshot(d))
+        const snap = await readProject(dbAbsPath, (d) => loadLatestSnapshot(d))
         if (snap?.files.length) return { config: snap, source: 'snapshot' }
       } catch (e) {
         console.error('Failed to read project snapshots', e)
@@ -373,69 +556,6 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
       return null
     },
 
-    /** Rewrite sound paths in the live board and in every history entry. */
-    remapSoundPaths(map: Map<string, string>) {
-      if (!map.size) return
-      const apply = (config: ProjectConfig): boolean => {
-        let changed = false
-        for (const f of config.files ?? []) {
-          const to = map.get(f.path)
-          if (to) { f.path = to; changed = true }
-        }
-        return changed
-      }
-      apply(this.configFile)
-      for (const snap of [...this.undoStack, ...this.redoStack]) {
-        // A rewritten entry differs from its stored copy: send it again.
-        if (apply(snap) && snap._hid != null) storedHistory.delete(snap._hid)
-      }
-      dedupeSoundsByPath(this.configFile)
-    },
-
-    /**
-     * Sounds whose absolute path does not exist here (project moved, other
-     * computer, other OS) are looked up relative to the project file.
-     * Returns how many were found.
-     */
-    async relinkMovedSounds(): Promise<number> {
-      const path = this.currentProjectPath
-      const files = this.configFile.files
-      if (isRemote || !path || !files.length) return 0
-      const { invoke } = await import('@tauri-apps/api/core')
-      const exists = (paths: string[]) => invoke<boolean[]>('paths_exist_abs', { paths })
-      const flags = await exists(files.map((f) => f.path))
-      const missing = files.filter((_, i) => !flags[i])
-      if (!missing.length) return 0
-      const present = files.filter((_, i) => flags[i]).map((f) => f.path)
-      const map = await resolveMovedPaths(
-        missing.map((f) => ({ path: f.path, relPath: f.relPath })),
-        dirOf(path),
-        present,
-        exists,
-      )
-      this.remapSoundPaths(map)
-      return map.size
-    },
-
-    /** Unpack audio stored in the project for sounds still missing on disk. */
-    async extractEmbeddedSounds(): Promise<number> {
-      const path = this.currentProjectPath
-      if (isRemote || !path) return 0
-      const extracted = await extractProjectMedia(path, this.projectMeta.projectId || 'project')
-      if (!extracted.length) return 0
-      const byId = new Map(extracted.map((e) => [e.soundId, e.path]))
-      const taken = new Set(this.configFile.files.map((f) => f.path))
-      const map = new Map<string, string>()
-      for (const f of this.configFile.files) {
-        const to = f.id ? byId.get(f.id) : undefined
-        if (!to || to === f.path || taken.has(to)) continue
-        taken.add(to)
-        map.set(f.path, to)
-      }
-      this.remapSoundPaths(map)
-      return map.size
-    },
-
     async validateSoundPaths() {
       const paths = this.configFile.files.map((f) => f.path).filter(Boolean)
       this.missingPaths = []
@@ -445,13 +565,61 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
       this.missingPaths = paths.filter((_, i) => !exists[i])
     },
 
-    /** Loads config into a project file (used by JSON import/migration). */
-    async importConfig(config: ProjectConfig, dbAbsPath?: string) {
+    /**
+     * Loads config into a project file (used by JSON import/migration). With
+     * `dbAbsPath` the board becomes a new project there; the save is refused
+     * if a project already exists at that path.
+     */
+    importConfig(config: ProjectConfig, dbAbsPath?: string): Promise<void> {
+      return runProjectOp('import', () => this.importNow(config, dbAbsPath))
+    },
+
+    /**
+     * `importConfig` without the queue. `replace`: the user picked the path
+     * to save to, and whatever is there may be written over.
+     *
+     * When the new project cannot be written, the one that was open stays
+     * open as it was. Otherwise the board would sit on a path it was never
+     * saved to, possibly that of someone else's project.
+     */
+    async importNow(config: ProjectConfig, dbAbsPath?: string, opts: { replace?: boolean } = {}) {
+      this.cancelPersistTimer()
+      const before = dbAbsPath
+        ? {
+            path: this.currentProjectPath,
+            meta: this.projectMeta,
+            config: this.configFile,
+            snapshot: this.openingSnapshot,
+            undo: this.undoStack,
+            redo: this.redoStack,
+            savedUndo: this._savedUndo,
+            savedRedo: this._savedRedo,
+            stored: storedHistory,
+            sessionSaved: this._sessionSaved,
+            conflict: this.saveConflict,
+            allowEmpty: this._allowEmptyPersist,
+            lastSaveReport: this.lastSaveReport,
+            dirty: this.dirty,
+            session: this._sessionId,
+            // Housekeeping (cached durations, sizes) waiting for the next save.
+            silentPending: this._changeSeq !== this._savedSeq,
+          }
+        : null
       if (dbAbsPath) {
-        await ensureSchema(dbAbsPath)
+        if (opts.replace) forgetProject(dbAbsPath)
+        else expectNewProject(dbAbsPath)
+        this._sessionId = ++sessionCounter
         this.currentProjectPath = dbAbsPath
         this.projectMeta = defaultMeta()
         this._sessionSaved = false
+        this.saveConflict = false
+        // Nothing of the project that was open belongs to this one: not its
+        // board (it would be stored as this file's recovery snapshot and be
+        // what Discard returns to), not its history.
+        this.openingSnapshot = null
+        this._savedUndo = []
+        this._savedRedo = []
+        this.lastSaveReport = null
       }
       this.configFile = {
         settings: config.settings,
@@ -472,27 +640,64 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
       this.clearHistory()
       storedHistory = new Map()
       this.noteIntentionalEmpty()
-      await this.persistNow()
+      this.markUnsaved()
+      try {
+        await this.saveNow({ fresh: !!dbAbsPath })
+      } catch (e) {
+        if (before && dbAbsPath) {
+          forgetProject(dbAbsPath)
+          // The same project as before, so what was under way for it goes on.
+          this._sessionId = before.session
+          this.currentProjectPath = before.path
+          this.projectMeta = before.meta
+          this.configFile = before.config
+          this.openingSnapshot = before.snapshot
+          this.undoStack = before.undo
+          this.redoStack = before.redo
+          this._savedUndo = before.savedUndo
+          this._savedRedo = before.savedRedo
+          storedHistory = before.stored
+          this._sessionSaved = before.sessionSaved
+          this.saveConflict = before.conflict
+          this._allowEmptyPersist = before.allowEmpty
+          this.lastSaveReport = before.lastSaveReport
+          this.syncFilterSessionFromSettings()
+          this.applyBoardFilter()
+          this._savedSeq = before.silentPending ? this._changeSeq - 1 : this._changeSeq
+          this._dirtySeq = this._changeSeq
+          this.dirty = false
+          // What was unsaved before is unsaved still, and autosave owes it a save.
+          if (before.dirty) this.schedulePersist()
+        }
+        throw e
+      }
     },
 
-    /** Reverts in-memory state to the last opened snapshot. No disk write is
-     *  needed because the snapshot always mirrors what is already on disk, so
-     *  we simply clear the dirty flag (avoids a costly, freeze-inducing save). */
-    async discardChanges() {
-      if (!this.openingSnapshot) return
-      this.configFile = clone(this.openingSnapshot)
-      this.normalizeIndexes()
-      this.syncFilterSessionFromSettings()
-      this.applyBoardFilter()
-      this.dirty = false
-      // Back to the history that belongs to the saved board, so undo/redo
-      // keep matching what is on disk.
-      this.undoStack = [...this._savedUndo]
-      this.redoStack = [...this._savedRedo]
-      if (this._persistTimer) {
-        clearTimeout(this._persistTimer)
-        this._persistTimer = null
-      }
+    /**
+     * Goes back to the board of the last save (or, before the first one, the
+     * board as opened). Nothing is written: that board is what the file holds.
+     * A save that is still running finishes first, and its board is the one
+     * this returns to.
+     *
+     * After a refused save (`saveConflict`) the file holds another program's
+     * version instead. The conflict stays open, and the next save asks.
+     */
+    discardChanges(): Promise<void> {
+      return runProjectOp('discard', async () => {
+        if (!this.openingSnapshot) return
+        this.cancelPersistTimer()
+        this.configFile = clone(this.openingSnapshot)
+        this.normalizeIndexes()
+        this.syncFilterSessionFromSettings()
+        this.applyBoardFilter()
+        // Back to the history that belongs to the saved board, so undo/redo
+        // keep matching what is on disk.
+        this.undoStack = [...this._savedUndo]
+        this.redoStack = [...this._savedRedo]
+        this._savedSeq = this._changeSeq
+        this._dirtySeq = this._changeSeq
+        this.dirty = false
+      })
     },
 
     setCurrentProjectPath(p: string | null) {
@@ -531,27 +736,45 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
       if ((this.configFile.files?.length ?? 0) === 0) this._allowEmptyPersist = true
     },
 
+    cancelPersistTimer() {
+      if (!this._persistTimer) return
+      clearTimeout(this._persistTimer)
+      this._persistTimer = null
+    },
+
+    /** The board differs from the file, without a change the user made. */
+    markUnsaved() {
+      this._changeSeq++
+      this._dirtySeq = this._changeSeq
+      this.dirty = true
+    },
+
     /**
      * Note a change. With autosave on this schedules a save: right away
      * (debounced) or, with an interval, at most once per interval. With
      * autosave off the project just becomes "unsaved".
      *
      * `silent` is for housekeeping the user did not do (cached durations, file
-     * sizes): it is written with the next save but never asks to be saved.
+     * sizes): it is written with the next save but never causes one, so a
+     * project that is only opened and looked at stays untouched on disk.
      */
     schedulePersist(opts?: { silent?: boolean }) {
       this._changeSeq++
-      if (!opts?.silent) this.dirty = true
-      if (!this.autosave) return
+      if (opts?.silent) return
+      this._dirtySeq = this._changeSeq
+      this.dirty = true
+      // A save that was refused because the file changed elsewhere would be
+      // refused again: wait for the user's decision instead of asking twice.
+      if (!this.autosave || this.saveConflict) return
       const interval = this.autosaveIntervalSec > 0
       // Interval mode: the first change starts the clock, later ones ride along.
       if (interval && this._persistTimer) return
-      if (this._persistTimer) clearTimeout(this._persistTimer)
+      this.cancelPersistTimer()
       this._persistTimer = setTimeout(() => {
         this._persistTimer = null
-        this.persistNow().catch((e) => {
+        this.persistNow({ background: true }).catch((e) => {
           console.error('Failed to persist project', e)
-          this.saveError = e instanceof Error ? e.message : String(e)
+          if (!isProjectChanged(e)) this.saveError = e instanceof Error ? e.message : String(e)
         })
       }, interval ? this.autosaveIntervalSec * 1000 : AUTOSAVE_DEBOUNCE_MS)
     },
@@ -563,81 +786,132 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
     },
 
     /**
-     * Writes the project to disk now, as one atomic transaction: board,
-     * project options, undo/redo history and (first save of a session) a
-     * recovery snapshot. On failure the file is left exactly as it was.
+     * Saves the project. Resolves when a save that contains the board as it
+     * is at the time of this call has reached the disk.
+     *
+     * Only one save runs at a time. Calls made while one runs share a single
+     * follow-up save. Saves also wait for other project operations, so a save
+     * asked for while another project is being opened writes that project,
+     * to its own file.
+     *
+     * - `progress`: have the backend report progress (manual saves show a bar).
+     * - `force`: write even though the file was changed outside the app.
+     * - `background`: an autosave; skipped when there is nothing new to write.
      */
-    /** `progress`: have the backend report save progress (manual saves show a bar). */
-    async persistNow(opts: { progress?: boolean } = {}) {
+    async persistNow(opts: SaveRequest = {}): Promise<void> {
       if (isRemote) {
         this.dirty = false
         return
       }
-      if (this._persistTimer) {
-        clearTimeout(this._persistTimer)
-        this._persistTimer = null
-      }
+      this.cancelPersistTimer()
       if (!this.currentProjectPath) {
         throw new Error('No project database is open.')
       }
-      const path = this.currentProjectPath
-      const seq = this._changeSeq
-      const version = await appVersion()
-      const allowEmpty = this._allowEmptyPersist && (this.configFile.files?.length ?? 0) === 0
+      return saveGateFor(this).request(opts)
+    },
 
+    /**
+     * Writes the project to disk now, as one atomic transaction: board,
+     * project options, undo/redo history and (first save of a session) a
+     * recovery snapshot. On failure the file is left exactly as it was.
+     *
+     * Not queued: call it from inside a project operation, `persistNow`
+     * from everywhere else.
+     *
+     * Everything that gets written is copied in one synchronous step. The
+     * board on screen is not touched and may keep changing while the save
+     * runs; those changes stay "unsaved" and go out with the next save.
+     */
+    async saveNow(opts: SaveRequest = {}): Promise<void> {
+      if (isRemote) {
+        this.dirty = false
+        return
+      }
+      const version = await appVersion()
+      const path = this.currentProjectPath
+      if (!path) throw new Error('No project database is open.')
+      if (opts.background && (this.saveConflict || this._changeSeq === this._savedSeq)) return
+      this.cancelPersistTimer()
+
+      // ── The snapshot: no `await` until the end of this block. ──
+      const session = this._sessionId
+      const seq = this._changeSeq
+      const board = clone(this.configFile)
+      delete board._hid
+      sanitizeConfig(board)
       // Remember where each sound sits relative to the project file, so the
       // project still finds it after moving to another machine.
       const dir = dirOf(path)
-      for (const f of this.configFile.files) {
+      for (const f of board.files) {
         const rel = toRelativePath(f.path, dir)
-        if (rel) {
-          if (f.relPath !== rel) f.relPath = rel
-        } else if (f.relPath != null) {
-          delete f.relPath
-        }
+        if (rel) f.relPath = rel
+        else delete f.relPath
       }
       if (!this.projectMeta.projectId) {
         this.projectMeta = { ...this.projectMeta, projectId: newProjectId() }
       }
+      const meta: ProjectMeta = { ...this.projectMeta }
       for (const snap of [...this.undoStack, ...this.redoStack]) {
         if (snap._hid == null) snap._hid = ++this._hidSeq
       }
-
+      const undo = [...this.undoStack]
+      const redo = [...this.redoStack]
+      // After a conflict the file is someone else's version: what it holds of
+      // the undo history is unknown, so every entry is sent again.
+      const stored = this.saveConflict || opts.force ? new Map<number, number>() : storedHistory
+      const allowEmpty = this._allowEmptyPersist && board.files.length === 0
       const firstOfSession = !this._sessionSaved
       const before = firstOfSession && this.openingSnapshot?.files?.length ? this.openingSnapshot : null
-      const meta = this.projectMeta
+      // ── End of the snapshot. ──
+
       this.saving = true
       try {
-        let sizes = storedHistory
+        let sizes = stored
         const { report } = await commitProject(path, async (d) => {
-          await saveConfig(d, this.configFile, { ...(allowEmpty ? { allowEmpty: true } : {}), appVersion: version })
+          if (opts.fresh) await d.execute('DELETE FROM snapshots')
+          await saveConfig(d, board, { ...(allowEmpty ? { allowEmpty: true } : {}), appVersion: version })
           // History entries may bring a button background back on undo: keep those images.
           const keep = new Set<string>()
-          for (const config of [this.configFile, ...this.undoStack, ...this.redoStack]) {
+          for (const config of [board, ...undo, ...redo]) {
             for (const f of config.files ?? []) if (f.gifId) keep.add(f.gifId)
           }
           await gcOrphanGifs(d, [...keep])
           await saveMeta(d, meta)
-          sizes = await saveHistory(d, this.undoStack, this.redoStack, storedHistory)
+          sizes = await saveHistory(d, undo, redo, stored)
           if (before) await saveSnapshot(d, before, 'session', version)
         }, {
           embedAudio: meta.embedAudio,
           embedGifs: meta.embedGifs,
-          backup: firstOfSession,
+          // Overwriting another program's version keeps a copy of that one.
+          backup: firstOfSession || !!opts.force,
           ...(opts.progress ? { progress: true } : {}),
+          ...(opts.force ? { force: true } : {}),
         })
+        // Another project took over while this was written: nothing here
+        // describes it.
+        if (this._sessionId !== session) return
         storedHistory = sizes
         this._sessionSaved = true
         this.lastSaveReport = report
-        this.openingSnapshot = frozenCopy(this.configFile)
-        this._savedUndo = [...this.undoStack]
-        this._savedRedo = [...this.redoStack]
+        // Exactly what the file holds now.
+        this.openingSnapshot = markRaw(board)
+        this._savedUndo = undo
+        this._savedRedo = redo
+        this._savedSeq = seq
         // A change that arrived while the save ran is still unsaved.
-        this.dirty = this._changeSeq !== seq
-        this._allowEmptyPersist = false
+        this.dirty = this._dirtySeq > seq
+        if (this._changeSeq === seq) this._allowEmptyPersist = false
         this.saveError = null
+        this.saveConflict = false
       } catch (e) {
         console.error('Failed to persist project', e)
+        // A save that was to create the file is refused when a project turned
+        // up at its path. That is no change to this board's file for the user
+        // to decide about; the caller goes back to where it was.
+        if (this._sessionId === session && isProjectChanged(e) && !opts.fresh) {
+          this.saveConflict = true
+          this.conflictCount++
+        }
         throw e
       } finally {
         this.saving = false
@@ -648,35 +922,82 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
      * Save As: copy the project file (images, stored audio and history come
      * along), switch to the copy, then write the current board into it. The
      * original keeps the state of its last save.
+     *
+     * When the copy cannot be written, the project that was open stays the
+     * open one: later saves must not go to a file the user never got. When
+     * the original is gone from disk, the board is written into the new file
+     * as it is in memory.
      */
-    async saveAs(
+    saveAs(
       dbAbsPath: string,
       options?: { embedAudio: boolean; embedGifs: boolean },
       opts: { progress?: boolean } = {},
-    ) {
-      const { ensureProjectParentDir, removeInvalidProjectPlaceholder } = await import('~/utils/projects')
-      await ensureProjectParentDir(dbAbsPath)
-      await removeInvalidProjectPlaceholder(dbAbsPath)
+    ): Promise<void> {
+      return runProjectOp('saveAs', async () => {
+        const { ensureProjectParentDir, removeInvalidProjectPlaceholder } = await import('~/utils/projects')
+        await ensureProjectParentDir(dbAbsPath)
+        await removeInvalidProjectPlaceholder(dbAbsPath)
 
-      const src = this.currentProjectPath
-      if (!src) {
-        await this.importConfig(clone(this.configFile), dbAbsPath)
-        if (options) {
-          this.setSaveOptions(options)
-          await this.persistNow(opts)
+        const src = this.currentProjectPath
+        if (!src) {
+          await this.importNow(clone(this.configFile), dbAbsPath, { replace: true })
+          if (options) {
+            this.setSaveOptions(options)
+            await this.saveNow(opts)
+          }
+          return
         }
-        return
-      }
 
-      const same = src.replace(/\\/g, '/').toLowerCase() === dbAbsPath.replace(/\\/g, '/').toLowerCase()
-      if (!same) {
-        await copyProject(src, dbAbsPath)
+        if (sameFilePath(src, dbAbsPath)) {
+          if (options) this.setSaveOptions(options)
+          await this.saveNow(opts)
+          return
+        }
+
+        let copied = true
+        try {
+          await copyProject(src, dbAbsPath)
+        } catch (e) {
+          // Deleted, moved or never saved: there is nothing to copy, but the
+          // board in memory is complete. A source that is there and cannot be
+          // copied (locked, damaged) is an error.
+          if (await projectFileExists(src).catch(() => true)) throw e
+          copied = false
+          forgetProject(dbAbsPath)
+        }
+        const before = {
+          meta: this.projectMeta,
+          sessionSaved: this._sessionSaved,
+          stored: storedHistory,
+          conflict: this.saveConflict,
+          allowEmpty: this._allowEmptyPersist,
+        }
         this.currentProjectPath = dbAbsPath
-        // The copy is new: no backup of "its previous state" to take.
-        this._sessionSaved = true
-      }
-      if (options) this.setSaveOptions(options)
-      await this.persistNow(opts)
+        // A copy is new: it has no earlier state to back up. A file written
+        // from scratch may replace one that was there, which is backed up.
+        this._sessionSaved = copied
+        // Another program may have saved the original since it was read
+        // here, so what the new file holds of the undo history is not known:
+        // all of it is sent again.
+        storedHistory = new Map()
+        this.saveConflict = false
+        if (!copied && this.configFile.files.length === 0) this._allowEmptyPersist = true
+        if (options) this.setSaveOptions(options)
+        try {
+          await this.saveNow({ ...opts, fresh: !copied })
+        } catch (e) {
+          this.currentProjectPath = src
+          this.projectMeta = before.meta
+          this._sessionSaved = before.sessionSaved
+          storedHistory = before.stored
+          this.saveConflict = before.conflict
+          this._allowEmptyPersist = before.allowEmpty
+          forgetProject(dbAbsPath)
+          // Still unsaved, and the save that failed took the autosave timer.
+          if (this.dirty && this.autosave && !this.saveConflict) this.schedulePersist()
+          throw e
+        }
+      })
     },
 
     updateConfigFile(contents: ProjectConfig) {
@@ -1090,6 +1411,43 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
         delete file.gifPosY
       }
       this.writeConfig()
+    },
+
+    /**
+     * Stores an image in the project file and puts it on a sound, as one
+     * project operation. A save removes images no sound refers to; one that
+     * ran between the two steps would remove the image just stored.
+     *
+     * The operation may have to wait for a save or even for another project
+     * to open. The sound is therefore named by its path, not its position,
+     * and nothing is written when the project is no longer the same.
+     */
+    attachSoundGif(soundPath: string, row: GifBlobRow, gifPosX = 50, gifPosY = 50): Promise<void> {
+      const session = this._sessionId
+      return runProjectOp('media', async () => {
+        const path = this.currentProjectPath
+        if (!path) throw new Error('No project database is open.')
+        if (this._sessionId !== session) throw new Error('Another project was opened in the meantime.')
+        const position = () => {
+          const index = this.configFile.files.findIndex((f) => f.path === soundPath)
+          if (index < 0) throw new Error('The sound is no longer on the board.')
+          return index
+        }
+        position()
+        try {
+          await withProjectDb(path, (d) => upsertGifBlob(d, row))
+        } catch (e) {
+          // The file was changed elsewhere: the same question a refused save
+          // raises, asked now and not at some later save.
+          if (isProjectChanged(e)) {
+            this.saveConflict = true
+            this.conflictCount++
+          }
+          throw e
+        }
+        // Looked up again: the board can be rearranged while the image is written.
+        this.setSoundGif(position(), row.id, gifPosX, gifPosY)
+      })
     },
 
     setSoundTabs(soundFileIndex: number, tabs: string[]) {
@@ -1536,8 +1894,8 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
     },
 
     async warmSoundMeta() {
-      const files = this.configFile.files
-      const need = files.filter((f) => f.path && (f.fileSize == null || f.addedAt == null))
+      const session = this._sessionId
+      const need = this.configFile.files.filter((f) => f.path && (f.fileSize == null || f.addedAt == null))
       if (!need.length) return
       try {
         const { invoke } = await import('@tauri-apps/api/core')
@@ -1545,10 +1903,12 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
           'get_sound_file_meta',
           { paths: need.map((f) => f.path) },
         )
+        // Another project was opened meanwhile: these numbers are not its.
+        if (this._sessionId !== session) return
         const byPath = new Map(metas.map((m) => [m.path, m]))
         const fallback = Date.now()
         let changed = false
-        for (const f of files) {
+        for (const f of this.configFile.files) {
           const m = byPath.get(f.path)
           if (f.fileSize == null) {
             f.fileSize = m?.size ?? 0
@@ -1566,18 +1926,27 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
     },
 
     async warmDurations() {
-      const files = this.configFile.files.filter((f) => f.path && (f.durationSecs == null || f.durationSecs <= 0))
-      if (!files.length) return
+      const session = this._sessionId
+      const paths = this.configFile.files
+        .filter((f) => f.path && (f.durationSecs == null || f.durationSecs <= 0))
+        .map((f) => f.path)
+      if (!paths.length) return
       const { invoke } = await import('@tauri-apps/api/core')
       let changed = false
-      for (const f of files) {
+      for (const path of paths) {
+        let dur: number | null = null
         try {
-          const dur = await invoke<number>('get_sound_duration', { soundPath: f.path })
-          if (typeof dur === 'number' && dur > 0) {
-            f.durationSecs = dur
-            changed = true
-          }
+          dur = await invoke<number>('get_sound_duration', { soundPath: path })
         } catch { /* missing / undecodable */ }
+        // Another project was opened meanwhile: stop measuring the old one.
+        if (this._sessionId !== session) return
+        if (typeof dur !== 'number' || dur <= 0) continue
+        // Looked up again: undo or discard may have replaced the board's objects.
+        const file = this.configFile.files.find((f) => f.path === path)
+        if (file) {
+          file.durationSecs = dur
+          changed = true
+        }
       }
       if (changed) this.writeConfig({ silent: true })
     },

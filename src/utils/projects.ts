@@ -139,7 +139,8 @@ export async function ensureProjectParentDir(absPath: string): Promise<void> {
 export async function removeInvalidProjectPlaceholder(absPath: string): Promise<void> {
   try {
     const info = await inspectProject(absPath)
-    if (info.exists && info.sizeBytes === 0) {
+    // `status` matters: a file that could not be looked at reports size 0 too.
+    if (info.status === 'new' && info.exists && info.sizeBytes === 0) {
       await invoke('delete_file_abs', { path: absPath })
     }
   } catch { /* ignore */ }

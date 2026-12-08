@@ -1,11 +1,16 @@
 import { invoke } from '@tauri-apps/api/core'
-import { copyProject, inspectProject, PROJECT_FORMAT_VERSION, type ProjectInspect } from '~/utils/db'
+import {
+  copyProject, inspectProject, isProjectChanged, restoreProjectBackup,
+  PROJECT_FORMAT_VERSION, type ProjectInspect,
+} from '~/utils/db'
+import { runProjectOp } from '~/utils/projectSession'
 import { dirOf, joinOsPath, pathSegments } from '~/utils/pathPortability'
 import { projectNameFromDbPath } from '~/utils/projects'
+import { sameFilePath } from '~/utils/osName'
 import { tt } from '~/utils/tt'
 import { useAppStore } from '~/stores/app'
 import { useAppSettingsStore } from '~/stores/appSettings'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { isEditedDuringOpen, useJsonHandelingStore } from '~/stores/jsonHandeling'
 
 function isFolderLayout(dbPath: string): boolean {
   return /^project\.(sninja|db)$/i.test(pathSegments(dbPath).pop() ?? '')
@@ -64,6 +69,8 @@ export async function settleUnsavedChanges(): Promise<boolean> {
     await jsonStore.persistNow()
     return true
   } catch (e) {
+    // The file changed underneath: that has its own question.
+    if (isProjectChanged(e)) return resolveSaveConflict()
     // Never trap the user behind a save that keeps failing: offer a way on.
     const next = await appStore.askChoice({
       title: tt('common.failedSaveProject'),
@@ -74,8 +81,125 @@ export async function settleUnsavedChanges(): Promise<boolean> {
         { id: 'cancel', label: tt('dialog.cancel') },
       ],
     })
-    return next === 'discard'
+    if (next !== 'discard') return false
+    await jsonStore.discardChanges()
+    return true
   }
+}
+
+let conflictFlow: Promise<boolean> | null = null
+
+/**
+ * A save was refused because the project file was changed by something else
+ * (a second window, a sync tool, a restored backup). Ask what should happen
+ * and do it. Resolves true when file and board agree again, false when the
+ * user put the decision off; the board then stays unsaved.
+ *
+ * Several callers during one conflict share one question.
+ */
+export function resolveSaveConflict(): Promise<boolean> {
+  conflictFlow ??= askAboutConflict().finally(() => { conflictFlow = null })
+  return conflictFlow
+}
+
+async function askAboutConflict(): Promise<boolean> {
+  const jsonStore = useJsonHandelingStore()
+  const appStore = useAppStore()
+  const path = jsonStore.currentProjectPath
+  if (!path) return false
+  const choice = await appStore.askChoice({
+    title: tt('project.conflictTitle'),
+    message: tt('project.conflictMessage'),
+    cancelId: 'cancel',
+    choices: [
+      { id: 'copy', label: tt('project.conflictCopy'), hint: tt('project.conflictCopyHint') },
+      { id: 'overwrite', label: tt('project.conflictOverwrite'), hint: tt('project.conflictOverwriteHint') },
+      { id: 'reload', label: tt('project.conflictReload'), hint: tt('project.conflictReloadHint') },
+      { id: 'cancel', label: tt('dialog.cancel') },
+    ],
+  })
+  try {
+    if (choice === 'overwrite') {
+      await jsonStore.persistNow({ force: true })
+      return true
+    }
+    if (choice === 'copy') {
+      const target = await siblingCopyPath(path, 'copy')
+      await jsonStore.saveAs(target)
+      await useAppSettingsStore().touchRecent(target, projectNameFromDbPath(target)).catch(() => {})
+      return true
+    }
+    if (choice === 'reload') {
+      return await openProjectFlow(path, { discardEdits: true })
+    }
+  } catch (e) {
+    console.error('Failed to resolve the save conflict', e)
+    appStore.setErrorActive(`${tt('common.failedSaveProject')}\n\n${e instanceof Error ? e.message : String(e)}`)
+  }
+  return false
+}
+
+/**
+ * Deal with a project file that is not simply there and readable.
+ *
+ * Only a file that is positively damaged may be replaced by its backup, and
+ * only after asking. One that is locked or unreadable right now says nothing
+ * about its content: it is reported and left exactly as it is.
+ *
+ * Returns the state of the file to open, with `restored` naming where the
+ * damaged file was put when the backup took its place. Null: the user
+ * cancelled.
+ */
+async function settleFileStatus(
+  dbPath: string,
+  info: ProjectInspect,
+  create: boolean,
+): Promise<{ info: ProjectInspect; restored: string | null } | null> {
+  const appStore = useAppStore()
+  switch (info.status) {
+    case 'missing':
+      if (create) break
+      throw new Error(tt('project.missingMessage', { path: dbPath }))
+    case 'locked':
+      throw new Error(tt('project.lockedMessage'))
+    case 'unreadable':
+      throw new Error(tt('project.unreadableMessage', { error: info.error ?? '' }).trim())
+    case 'damaged': {
+      if (!info.hasBackup) throw new Error(tt('project.damagedNoBackup'))
+      const choice = await appStore.askChoice({
+        title: tt('project.damagedTitle'),
+        message: tt('project.damagedMessage'),
+        cancelId: 'cancel',
+        choices: [
+          { id: 'restore', label: tt('project.damagedRestore') },
+          { id: 'cancel', label: tt('dialog.cancel') },
+        ],
+      })
+      if (choice !== 'restore') return null
+      let damagedPath: string
+      try {
+        // Queued with saves: nothing may write the file while it is swapped.
+        damagedPath = (await runProjectOp('restore', () => restoreProjectBackup(dbPath))).damagedPath
+      } catch (e) {
+        throw new Error(
+          `${tt('project.restoreFailed')}\n\n${e instanceof Error ? e.message : String(e)}`,
+          { cause: e },
+        )
+      }
+      // The backup is in place by now and the damaged file was moved: from
+      // here on every way out has to say so, and where the damaged file is.
+      const after = await inspectProject(dbPath).catch((e: unknown) => {
+        throw new Error(tt('project.restoredUnusable', { path: damagedPath }), { cause: e })
+      })
+      if (after.status !== 'ok' && after.status !== 'new') {
+        throw new Error(tt('project.restoredUnusable', { path: damagedPath }))
+      }
+      return { info: after, restored: damagedPath }
+    }
+    default:
+      break
+  }
+  return { info, restored: null }
 }
 
 /**
@@ -90,9 +214,8 @@ export async function settleUnsavedChanges(): Promise<boolean> {
  */
 async function resolveOpenTarget(dbPath: string, info: ProjectInspect): Promise<string | null> {
   const appStore = useAppStore()
-  // New file, or one that cannot be read: nothing to convert. An unreadable
-  // file goes straight to the store, which recovers it from its backup.
-  if (!info.ok || !info.exists || info.isNew) return dbPath
+  // Nothing stored yet: nothing to convert.
+  if (!info.exists || info.isNew) return dbPath
 
   const version = info.formatVersion
   if (version != null && version > PROJECT_FORMAT_VERSION) {
@@ -139,31 +262,115 @@ async function resolveOpenTarget(dbPath: string, info: ProjectInspect): Promise<
   return dbPath
 }
 
+/** How often an open starts over because the open project was edited meanwhile. */
+const OPEN_ATTEMPTS = 3
+
 export interface OpenFlowOptions {
-  /** Save / ask about unsaved changes of the current project first. Default true. */
+  /**
+   * Save / ask about unsaved changes of the current project before anything
+   * else. Default true; false when the caller just did. Changes made after
+   * that are settled before the project is replaced either way.
+   */
   settleUnsaved?: boolean
+  /**
+   * Unsaved changes of the current project are to be dropped, without
+   * asking: the user chose to reload the project from disk.
+   */
+  discardEdits?: boolean
+  /** The path is that of a new project: no file there is expected, not an error. */
+  create?: boolean
 }
 
 /**
  * The one way a project gets opened from the UI: settle unsaved changes,
- * convert old formats on request, load, remember it as recent, and point out
- * anything that needs attention (recovered board, missing sound files).
+ * check what state the file is in, convert old formats on request, load,
+ * remember it as recent, and point out anything that needs attention
+ * (restored backup, recovered board, missing sound files).
  *
  * Returns false when the user cancelled. Throws when the project cannot be
- * opened at all.
+ * opened; the project that was open before then stays open, unchanged.
  */
 export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}): Promise<boolean> {
   const jsonStore = useJsonHandelingStore()
   const appStore = useAppStore()
   const appSettings = useAppSettingsStore()
 
-  if (opts.settleUnsaved !== false && !(await settleUnsavedChanges())) return false
+  let discard = !!opts.discardEdits
+  if (!discard && opts.settleUnsaved !== false && !(await settleUnsavedChanges())) return false
 
-  const info = await inspectProject(dbPath)
-  const target = await resolveOpenTarget(dbPath, info)
-  if (!target) return false
+  const settled = await settleFileStatus(dbPath, await inspectProject(dbPath), !!opts.create)
+  if (!settled) return false
+  // Set once the user was told that the backup took the file's place.
+  let restoreTold = false
+  // The project that is open was itself damaged on disk and has just been
+  // replaced by its backup. This window still holds it as it was before the
+  // damage, which is often the newer of the two: the user says which one
+  // goes on. Putting the question off keeps what is on screen.
+  const open = jsonStore.currentProjectPath
+  if (settled.restored != null && open && sameFilePath(open, dbPath)) {
+    restoreTold = true
+    const choice = await appStore.askChoice({
+      title: tt('project.recoveredTitle'),
+      message: tt('project.restoredOpenMessage', { path: settled.restored }),
+      cancelId: 'keep',
+      choices: [
+        { id: 'keep', label: tt('project.restoredKeepWindow'), hint: tt('project.restoredKeepWindowHint') },
+        { id: 'backup', label: tt('project.restoredLoadBackup'), hint: tt('project.restoredLoadBackupHint') },
+      ],
+    })
+    if (choice !== 'backup') {
+      // Written over the backup that was just put in place; that one stays
+      // available as the project's `.bak`.
+      await jsonStore.persistNow({ force: true })
+      return true
+    }
+    discard = true
+  }
+  // A backup that was put in place stays in place, whatever happens next:
+  // the user must hear about it, and where the damaged file went.
+  const tellAboutRestore = async () => {
+    if (settled.restored == null || restoreTold) return
+    restoreTold = true
+    await appStore.askChoice({
+      title: tt('project.recoveredTitle'),
+      message: tt('project.restoredBackup', {
+        count: settled.info.soundCount ?? 0,
+        path: settled.restored,
+      }).trim(),
+      cancelId: 'ok',
+      choices: [{ id: 'ok', label: tt('dialog.ok') }],
+    })
+  }
+  let target: string | null
+  try {
+    target = await resolveOpenTarget(dbPath, settled.info)
+  } catch (e) {
+    await tellAboutRestore()
+    throw e
+  }
+  if (!target) {
+    await tellAboutRestore()
+    return false
+  }
 
-  await jsonStore.openProject(target)
+  // The questions above and the loading below take time, and the board of
+  // the project still open stays usable. A change made to it in that time is
+  // settled like any other before the project is replaced.
+  for (let attempt = 1; ; attempt++) {
+    if (!discard && !(await settleUnsavedChanges())) {
+      await tellAboutRestore()
+      return false
+    }
+    try {
+      await jsonStore.openProject(target, { create: !!opts.create, discardEdits: discard })
+      break
+    } catch (e) {
+      if (isEditedDuringOpen(e) && attempt < OPEN_ATTEMPTS) continue
+      await tellAboutRestore()
+      if (isEditedDuringOpen(e)) throw new Error(tt('project.editedWhileOpening'), { cause: e })
+      throw e
+    }
+  }
   try {
     await appSettings.touchRecent(target, projectNameFromDbPath(target))
   } catch (e) {
@@ -172,6 +379,26 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
   }
 
   const report = jsonStore.lastOpenReport
+  if (settled.restored != null) {
+    if (!restoreTold) {
+      await appStore.askChoice({
+        title: tt('project.recoveredTitle'),
+        message: tt('project.restoredBackup', {
+          count: jsonStore.configFile.files.length,
+          path: settled.restored,
+        }).trim(),
+        cancelId: 'ok',
+        choices: [{ id: 'ok', label: tt('dialog.ok') }],
+      })
+    }
+  } else if (settled.info.journalRecovered) {
+    await appStore.askChoice({
+      title: tt('project.recoveredTitle'),
+      message: tt('project.journalRecovered'),
+      cancelId: 'ok',
+      choices: [{ id: 'ok', label: tt('dialog.ok') }],
+    })
+  }
   if (report.recovered) {
     await appStore.askChoice({
       title: tt('project.recoveredTitle'),

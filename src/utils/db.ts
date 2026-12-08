@@ -399,17 +399,57 @@ export interface CommitOptions {
   backup?: boolean
   /** Report progress through `project_save_progress` events (manual saves). */
   progress?: boolean
+  /**
+   * Write even when the file was changed by something else since this app
+   * last read or wrote it. Only set after the user chose to overwrite.
+   */
+  force?: boolean
 }
+
+/**
+ * Identifies the content of a project file. Two stamps with the same `size`,
+ * `changeCounter` and `saveId` describe the same committed content; `mtimeMs`
+ * is informational (sync tools and network shares rewrite it).
+ */
+export interface ProjectStamp {
+  size: number
+  mtimeMs: number
+  /** SQLite's own counter: goes up with every save, by any program. */
+  changeCounter: number
+  /** Random number written by each save of this app. 0: none yet. */
+  saveId: number
+}
+
+/** What happened to the `.bak` copy of a save. */
+export type BackupOutcome = 'notRequested' | 'skippedNew' | 'skippedLarge' | 'written' | 'failed'
 
 export interface CommitReport {
   embeddedAudio: number
   embeddedBytes: number
   /** Sounds that could not be embedded (file missing, no stored copy). */
   missingAudio: string[]
+  /** Sounds left out of the file because they exceed the embed size limit. */
+  oversizedAudio?: string[]
   backupWritten: boolean
+  backup?: BackupOutcome
+  /** Why the backup failed. The save itself went through. */
+  backupError?: string | null
+  /** The file after this save. */
+  stamp?: ProjectStamp | null
 }
 
+/**
+ * What a project file is, as far as opening it goes. Only `damaged` may be
+ * answered by restoring the backup: a file that is merely locked or
+ * unreadable right now must never be replaced by an older copy.
+ */
+export type ProjectStatus = 'ok' | 'new' | 'missing' | 'damaged' | 'locked' | 'unreadable'
+
 export interface ProjectInspect {
+  status: ProjectStatus
+  /** A half-written save left by a crash was rolled back. */
+  journalRecovered: boolean
+  stamp: ProjectStamp | null
   exists: boolean
   sizeBytes: number
   ok: boolean
@@ -423,6 +463,50 @@ export interface ProjectInspect {
   hasBackup: boolean
 }
 
+/** What the backend knows about a path without opening it as a database. */
+interface ProjectStat {
+  exists: boolean
+  size: number
+  stamp: ProjectStamp | null
+}
+
+/** Restoring `<path>.bak` over a damaged project. */
+export interface RestoreReport {
+  /** Where the damaged file was moved to. Empty when there was none. */
+  damagedPath: string
+  stamp: ProjectStamp | null
+}
+
+/** Prefix of the error a save fails with when the file changed underneath it. */
+export const PROJECT_CHANGED = 'PROJECT_CHANGED'
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e ?? '')
+}
+
+/** True for the error of a save that was refused because the file changed. */
+export function isProjectChanged(e: unknown): boolean {
+  return errorText(e).startsWith(PROJECT_CHANGED)
+}
+
+function sameStamp(a: ProjectStamp | null, b: ProjectStamp | null): boolean {
+  if (!a || !b) return a === b
+  return a.size === b.size && a.changeCounter === b.changeCounter && a.saveId === b.saveId
+}
+
+/** Reads only. A project that is merely looked at must not change on disk. */
+class ProjectReader implements Db {
+  constructor(readonly path: string) {}
+
+  select<T = unknown>(sql: string, params?: unknown[]): Promise<T> {
+    return invoke<T>('project_query', { path: this.path, sql, params: params ?? [] })
+  }
+
+  async execute(_sql: string, _params?: unknown[]): Promise<void> {
+    throw new Error('This project access is read-only.')
+  }
+}
+
 /**
  * Collects writes so they reach the file as ONE transaction.
  *
@@ -432,15 +516,10 @@ export interface ProjectInspect {
  * tabs without sounds, groups without members. Now nothing is visible in the
  * file until the whole batch committed.
  */
-class ProjectBatch implements Db {
+class ProjectBatch extends ProjectReader {
   readonly statements: Statement[] = []
-  constructor(readonly path: string) {}
 
-  select<T = unknown>(sql: string, params?: unknown[]): Promise<T> {
-    return invoke<T>('project_query', { path: this.path, sql, params: params ?? [] })
-  }
-
-  async execute(sql: string, params?: unknown[]): Promise<void> {
+  override async execute(sql: string, params?: unknown[]): Promise<void> {
     this.statements.push({ sql, params: params ?? [] })
   }
 }
@@ -467,30 +546,110 @@ export function whenDbIdle(): Promise<void> {
 /** Files whose schema was brought up to date in this session. */
 const schemaReady = new Set<string>()
 
-function commit(path: string, statements: Statement[], options?: CommitOptions): Promise<CommitReport> {
-  return invoke<CommitReport>('project_commit', { path, statements, options: options ?? null })
+/**
+ * Each project file as this session last read or wrote it. A save hands the
+ * stamp to the backend, which refuses to write when the file on disk no
+ * longer matches: a second instance, a sync tool or the user replaced it.
+ *
+ * `'new'` stands for "nothing was there when it was loaded". The first save
+ * of such a project is refused when a project is there after all: the file
+ * was only out of reach for a moment, and an empty board must not replace it.
+ *
+ * `'replaced'` stands for "this app put another file there" (a restored
+ * backup). Whatever is in memory for that path describes the file before,
+ * so a save is refused until the path has been loaded again.
+ *
+ * No entry at all means the save is not checked. That is the case for a file
+ * this session did not load (a copy just made, an export) and for one an
+ * older build left in WAL mode, whose header says nothing reliable.
+ */
+const knownStamps = new Map<string, ProjectStamp | 'new' | 'replaced'>()
+
+/** A stamp no file has: a save that expects it is always refused. */
+const NO_SUCH_STAMP: ProjectStamp = { size: 0, mtimeMs: 0, changeCounter: 0, saveId: 0 }
+
+function rememberStamp(path: string, stamp: ProjectStamp | null | undefined): void {
+  if (stamp) knownStamps.set(path, stamp)
+  else knownStamps.delete(path)
 }
 
-async function ensureSchemaUnlocked(path: string): Promise<void> {
-  if (schemaReady.has(path)) return
-  await commit(path, schemaStatements())
+/** The stamp a save of `path` has to find, null when it is not checked by stamp. */
+function expectedStamp(path: string): ProjectStamp | null {
+  const known = knownStamps.get(path)
+  if (known === 'replaced') return NO_SUCH_STAMP
+  return known && known !== 'new' ? known : null
+}
+
+/**
+ * Makes a loaded project the one this session works on at `path`: its saves
+ * are checked against the file as it was when it was read.
+ *
+ * Separate from `loadProject` on purpose. A load that is thrown away (the
+ * open was called off, or only a backup was looked at) must not change what
+ * the project still open is checked against.
+ */
+export function adoptLoadedProject(dbAbsPath: string, loaded: Pick<LoadedProject, 'stamp'>): void {
+  const known = knownStamps.get(dbAbsPath)
+  const unchanged = typeof known === 'object' && typeof loaded.stamp === 'object'
+    && sameStamp(known, loaded.stamp)
+  // Not the file this session last saved: its tables are unknown again.
+  if (!unchanged) schemaReady.delete(dbAbsPath)
+  if (loaded.stamp) knownStamps.set(dbAbsPath, loaded.stamp)
+  else knownStamps.delete(dbAbsPath)
+}
+
+/**
+ * Declares that a project is about to be created at `path`. Its first save
+ * is refused if a project is already there.
+ */
+export function expectNewProject(dbAbsPath: string): void {
+  schemaReady.delete(dbAbsPath)
+  knownStamps.set(dbAbsPath, 'new')
+}
+
+/**
+ * The one place a project file is written from. A file that has not been
+ * written in this session gets its missing tables and columns in the same
+ * transaction, so opening a project never has to write to it.
+ */
+async function commit(path: string, statements: Statement[], options?: CommitOptions): Promise<CommitReport> {
+  const { force, ...rest } = options ?? {}
+  // A forced save writes over whatever is at `path` by now, which may be a
+  // file of another build that lacks tables.
+  const all = schemaReady.has(path) && !force ? statements : [...schemaStatements(), ...statements]
+  const report = await invoke<CommitReport>('project_commit', {
+    path,
+    statements: all,
+    options: {
+      ...rest,
+      expectedStamp: force ? null : expectedStamp(path),
+      expectNew: !force && knownStamps.get(path) === 'new',
+    },
+  })
   schemaReady.add(path)
+  rememberStamp(path, report?.stamp)
+  return report
 }
 
-/** Creates missing tables/columns. Safe to call on any project, any number of times. */
-export function ensureSchema(dbAbsPath: string): Promise<void> {
-  return withDbLock(() => ensureSchemaUnlocked(dbAbsPath))
+
+/** Whether a file is at `path`. Throws when that cannot be told. */
+export async function projectFileExists(dbAbsPath: string): Promise<boolean> {
+  const stat = await invoke<ProjectStat>('project_stat', { path: dbAbsPath })
+  return !!stat?.exists
 }
 
-/** Forget cached schema state (the file at `path` was replaced). */
+/** Forget everything cached about `path` (the file was replaced or removed). */
 export function forgetProject(dbAbsPath: string): void {
   schemaReady.delete(dbAbsPath)
+  knownStamps.delete(dbAbsPath)
 }
 
 /**
  * Runs `fn` against the project. Reads inside `fn` see the file as it is
  * before the batch; every `execute` is queued and committed atomically after
- * `fn` returns. If `fn` throws, nothing is written.
+ * `fn` returns. If `fn` throws, nothing is written. Nothing is written
+ * either when `fn` queued no statement and no option asks for media or a
+ * backup to be synced.
  */
 export async function commitProject<T>(
   dbAbsPath: string,
@@ -498,7 +657,6 @@ export async function commitProject<T>(
   options?: CommitOptions,
 ): Promise<{ value: T; report: CommitReport | null }> {
   return withDbLock(async () => {
-    await ensureSchemaUnlocked(dbAbsPath)
     const batch = new ProjectBatch(dbAbsPath)
     const value = await fn(batch)
     const wantsSync = options?.embedAudio != null || options?.embedGifs != null || options?.backup
@@ -517,6 +675,11 @@ export async function withProjectDb<T>(
   return (await commitProject(dbAbsPath, fn, options)).value
 }
 
+/** Runs `fn` with read-only access. Any `execute` inside it throws. */
+export function readProject<T>(dbAbsPath: string, fn: (d: Db) => Promise<T>): Promise<T> {
+  return withDbLock(() => fn(new ProjectReader(dbAbsPath)))
+}
+
 /** Looks at a project file without touching it. */
 export function inspectProject(dbAbsPath: string): Promise<ProjectInspect> {
   return withDbLock(() => invoke<ProjectInspect>('project_inspect', { path: dbAbsPath }))
@@ -529,16 +692,34 @@ export function inspectProject(dbAbsPath: string): Promise<ProjectInspect> {
 export function copyProject(src: string, dst: string): Promise<void> {
   return withDbLock(async () => {
     await invoke('project_copy', { src, dst })
-    schemaReady.delete(dst)
+    forgetProject(dst)
   })
 }
 
-/** Unpacks embedded audio for sounds whose file is missing here. */
+/**
+ * Puts `<path>.bak` in place of a damaged project. The damaged file is kept
+ * next to it under a `.damaged-<time>` name; the backup itself is only read.
+ */
+export function restoreProjectBackup(dbAbsPath: string): Promise<RestoreReport> {
+  return withDbLock(async () => {
+    const report = await invoke<RestoreReport>('project_restore_backup', { path: dbAbsPath })
+    schemaReady.delete(dbAbsPath)
+    knownStamps.set(dbAbsPath, 'replaced')
+    return report
+  })
+}
+
+/**
+ * Unpacks embedded audio for sounds whose file is missing here. `located`
+ * names sounds (by id) that were found somewhere else than the path stored
+ * in the file, so they are not unpacked a second time.
+ */
 export function extractProjectMedia(
   dbAbsPath: string,
   projectId: string,
+  located: string[] = [],
 ): Promise<{ soundId: string; path: string }[]> {
-  return withDbLock(() => invoke('project_extract_media', { path: dbAbsPath, projectId }))
+  return withDbLock(() => invoke('project_extract_media', { path: dbAbsPath, projectId, located }))
 }
 
 function schemaStatements(): Statement[] {
@@ -639,13 +820,43 @@ function schemaStatements(): Statement[] {
   ]
 }
 
-async function tableColumns(d: Db, table: string): Promise<Set<string>> {
-  try {
-    const rows = await d.select<{ name: string }[]>(`PRAGMA table_info(${table})`)
-    return new Set((rows ?? []).map((r) => r.name))
-  } catch {
-    return new Set()
+/**
+ * Tables of a project file and the columns each one has.
+ *
+ * Loading asks this first and then only reads what exists. The alternative,
+ * trying a query and treating any failure as "that table is missing", would
+ * turn a file that is locked or unreadable right now into an empty board,
+ * which the next save would write over the real one.
+ */
+export type ProjectSchema = Map<string, Set<string>>
+
+export async function readSchema(d: Db): Promise<ProjectSchema> {
+  const rows = await d.select<{ tbl: string; col: string }[]>(
+    `SELECT m.name AS tbl, p.name AS col
+       FROM sqlite_master AS m, pragma_table_info(m.name) AS p
+      WHERE m.type = 'table'`,
+  )
+  const schema: ProjectSchema = new Map()
+  for (const { tbl, col } of rows ?? []) {
+    let columns = schema.get(tbl)
+    if (!columns) schema.set(tbl, (columns = new Set()))
+    columns.add(col)
   }
+  return schema
+}
+
+/** `column` when `table` has it, otherwise SQL `NULL` (files of older builds). */
+function columnOrNull(schema: ProjectSchema, table: string, column: string): string {
+  return schema.get(table)?.has(column) ? column : 'NULL'
+}
+
+function isMissingTable(e: unknown): boolean {
+  return /no such table/i.test(errorText(e))
+}
+
+/** The backend's answer to a read of a path where no file is. */
+function isMissingFile(e: unknown): boolean {
+  return errorText(e).startsWith('Project not found')
 }
 
 interface SoundRow {
@@ -667,24 +878,20 @@ interface SoundRow {
 }
 
 /** Load sounds without requiring a specific column set (old files lack most). */
-async function loadSoundRows(d: Db): Promise<SoundRow[]> {
-  const cols = await tableColumns(d, 'sounds')
-  const pick = (name: string) => (cols.has(name) ? name : 'NULL')
+async function loadSoundRows(d: Db, schema: ProjectSchema): Promise<SoundRow[]> {
+  const cols = schema.get('sounds')
+  if (!cols) return []
+  const pick = (name: string) => columnOrNull(schema, 'sounds', name)
   const idSql = cols.has('sound_id') ? 'sound_id' : cols.has('id') ? 'id' : 'NULL'
-  try {
-    return await d.select<SoundRow[]>(
-      `SELECT path, ${idSql} AS sound_id, name, volume, color, global_index, active,
-        ${pick('gif_id')} AS gif_id, ${pick('gif_pos_x')} AS gif_pos_x, ${pick('gif_pos_y')} AS gif_pos_y,
-        ${pick('added_at')} AS added_at, ${pick('file_size')} AS file_size,
-        ${pick('duration_secs')} AS duration_secs, ${pick('looping')} AS looping,
-        ${pick('rel_path')} AS rel_path
-       FROM sounds ORDER BY global_index ASC, rowid ASC`,
-    )
-  } catch {
-    return await d.select<SoundRow[]>(
-      'SELECT path, name, volume, color, global_index, active FROM sounds ORDER BY global_index ASC',
-    )
-  }
+  return d.select<SoundRow[]>(
+    `SELECT path, ${idSql} AS sound_id, ${pick('name')} AS name, ${pick('volume')} AS volume,
+      ${pick('color')} AS color, ${pick('global_index')} AS global_index, ${pick('active')} AS active,
+      ${pick('gif_id')} AS gif_id, ${pick('gif_pos_x')} AS gif_pos_x, ${pick('gif_pos_y')} AS gif_pos_y,
+      ${pick('added_at')} AS added_at, ${pick('file_size')} AS file_size,
+      ${pick('duration_secs')} AS duration_secs, ${pick('looping')} AS looping,
+      ${pick('rel_path')} AS rel_path
+     FROM sounds ORDER BY global_index ASC, rowid ASC`,
+  )
 }
 
 /** Unused default before per-sound volume was applied in playback. */
@@ -932,14 +1139,20 @@ export interface LoadedConfig {
   marker: number | null
 }
 
-export async function loadConfigDetailed(d: Db): Promise<LoadedConfig> {
+/**
+ * Reads the board. `schema` says which tables and columns the file has; what
+ * is missing reads as empty, any other failure is thrown.
+ */
+export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise<LoadedConfig> {
+  const known = schema ?? await readSchema(d)
+  const has = (table: string) => known.has(table)
   const settings = defaultSettings()
   const extraSettings: Record<string, string> = {}
   let formatVersion: number | null = null
   let marker: number | null = null
-  const sRows = await d.select<{ key: string; value: string | null }[]>(
-    'SELECT key, value FROM settings'
-  )
+  const sRows = has('settings')
+    ? await d.select<{ key: string; value: string | null }[]>('SELECT key, value FROM settings')
+    : []
   for (const row of sRows ?? []) {
     const key = row.key
     const value = row.value ?? ''
@@ -974,31 +1187,27 @@ export async function loadConfigDetailed(d: Db): Promise<LoadedConfig> {
   }
 
   type TabRow = { name: string; color: string | null; position: number; button_align?: string | null }
-  let tabRows: TabRow[]
-  try {
-    tabRows = await d.select<TabRow[]>(
-      'SELECT name, color, position, button_align FROM tabs ORDER BY position ASC, rowid ASC',
+  const tabRows = has('tabs')
+    ? await d.select<TabRow[]>(
+      `SELECT name, color, position, ${columnOrNull(known, 'tabs', 'button_align')} AS button_align
+         FROM tabs ORDER BY position ASC, rowid ASC`,
     )
-  } catch {
-    tabRows = await d.select<TabRow[]>('SELECT name, color, position FROM tabs ORDER BY position ASC')
-  }
+    : []
   const tabList: TabEntry[] = (tabRows ?? []).map((t) => ({
     name: t.name,
     ...(t.color ? { color: t.color } : {}),
     ...(alignOf(t.button_align) ? { buttonAlign: alignOf(t.button_align) } : {}),
   }))
 
-  const soundRows = await loadSoundRows(d)
+  const soundRows = await loadSoundRows(d, known)
 
   type LinkRow = { sound_path: string; tab: string; tab_index: number | null; group_id?: string | null }
-  let tabLinks: LinkRow[]
-  try {
-    tabLinks = await d.select<LinkRow[]>(
-      'SELECT sound_path, tab, tab_index, group_id FROM sound_tabs',
+  const tabLinks = has('sound_tabs')
+    ? await d.select<LinkRow[]>(
+      `SELECT sound_path, tab, tab_index, ${columnOrNull(known, 'sound_tabs', 'group_id')} AS group_id
+         FROM sound_tabs`,
     )
-  } catch {
-    tabLinks = await d.select<LinkRow[]>('SELECT sound_path, tab, tab_index FROM sound_tabs')
-  }
+    : []
   const linksByPath = new Map<string, LinkRow[]>()
   /** tab → sound path → separator id */
   const groupByTab = new Map<string, Map<string, string>>()
@@ -1058,14 +1267,14 @@ export async function loadConfigDetailed(d: Db): Promise<LoadedConfig> {
     bg_color?: string | null
     button_align?: string | null
   }
-  let sepRows: SepRow[]
-  try {
-    sepRows = await d.select<SepRow[]>(
-      'SELECT id, tab, position, name, border_color, name_color, bg_color, button_align FROM separators ORDER BY position ASC, rowid ASC',
+  const sepColumn = (name: string) => `${columnOrNull(known, 'separators', name)} AS ${name}`
+  const sepRows = has('separators')
+    ? await d.select<SepRow[]>(
+      `SELECT id, tab, position, ${sepColumn('name')}, ${sepColumn('border_color')},
+        ${sepColumn('name_color')}, ${sepColumn('bg_color')}, ${sepColumn('button_align')}
+         FROM separators ORDER BY position ASC, rowid ASC`,
     )
-  } catch {
-    sepRows = await d.select<SepRow[]>('SELECT id, tab, position FROM separators ORDER BY position ASC')
-  }
+    : []
   const separators: Separator[] = (sepRows ?? []).map((r) => ({
     id: r.id,
     tab: r.tab,
@@ -1077,28 +1286,23 @@ export async function loadConfigDetailed(d: Db): Promise<LoadedConfig> {
     ...(alignOf(r.button_align) ? { buttonAlign: alignOf(r.button_align) } : {}),
   }))
 
-  let tags: SoundTag[]
-  try {
-    const tagRows = await d.select<{ id: string; name: string; color: string }[]>(
-      'SELECT id, name, color FROM tags',
-    )
-    tags = (tagRows ?? []).map((t) => ({
-      id: t.id,
-      name: t.name ?? '',
-      color: t.color || '#00d4ff',
-    }))
-    const soundTagRows = await d.select<{ sound_path: string; tag_id: string }[]>(
-      'SELECT sound_path, tag_id FROM sound_tags',
-    )
-    const byPath = new Map(files.map((f) => [f.path, f]))
-    for (const row of soundTagRows ?? []) {
-      const file = byPath.get(row.sound_path)
-      if (!file || !row.tag_id) continue
-      if (!file.tagIds) file.tagIds = []
-      if (!file.tagIds.includes(row.tag_id)) file.tagIds.push(row.tag_id)
-    }
-  } catch {
-    tags = []
+  const tagRows = has('tags')
+    ? await d.select<{ id: string; name: string; color: string }[]>('SELECT id, name, color FROM tags')
+    : []
+  const tags: SoundTag[] = (tagRows ?? []).map((t) => ({
+    id: t.id,
+    name: t.name ?? '',
+    color: t.color || '#00d4ff',
+  }))
+  const soundTagRows = has('tags') && has('sound_tags')
+    ? await d.select<{ sound_path: string; tag_id: string }[]>('SELECT sound_path, tag_id FROM sound_tags')
+    : []
+  const byPath = new Map(files.map((f) => [f.path, f]))
+  for (const row of soundTagRows ?? []) {
+    const file = byPath.get(row.sound_path)
+    if (!file || !row.tag_id) continue
+    if (!file.tagIds) file.tagIds = []
+    if (!file.tagIds.includes(row.tag_id)) file.tagIds.push(row.tag_id)
   }
 
   const config: ProjectConfig = { settings, tabList, files, separators, tags }
@@ -1195,14 +1399,18 @@ export async function saveConfig(
   sanitizeConfig(config)
   const incoming = config.files?.length ?? 0
   if (incoming === 0 && !opts?.allowEmpty) {
+    let existing = 0
     try {
       const rows = await d.select<{ c: number }[]>('SELECT COUNT(*) AS c FROM sounds')
-      const existing = Number(rows?.[0]?.c ?? 0)
-      if (existing > 0) {
-        throw new Error(`Refusing to persist 0 sounds over ${existing} existing rows`)
-      }
+      existing = Number(rows?.[0]?.c ?? 0)
     } catch (e) {
-      if (String(e).includes('Refusing to persist')) throw e
+      // No file yet, or one without a `sounds` table: no sounds to protect.
+      // Anything else (file locked, unreadable) says nothing about its
+      // content: do not guess.
+      if (!isMissingTable(e) && !isMissingFile(e)) throw e
+    }
+    if (existing > 0) {
+      throw new Error(`Refusing to persist 0 sounds over ${existing} existing rows`)
     }
   }
   await d.execute('DELETE FROM settings')
@@ -1352,17 +1560,17 @@ export async function saveConfig(
 }
 
 // ── Project meta ──────────────────────────────────────────────────────────────
-export async function loadMeta(d: Db): Promise<ProjectMeta> {
+export async function loadMeta(d: Db, schema?: ProjectSchema): Promise<ProjectMeta> {
   const meta = defaultMeta()
-  try {
-    const rows = await d.select<{ key: string; value: string | null }[]>('SELECT key, value FROM meta')
-    for (const { key, value } of rows ?? []) {
-      if (key === 'projectId') meta.projectId = value ?? ''
-      else if (key === 'embedAudio') meta.embedAudio = value === '1'
-      else if (key === 'embedGifs') meta.embedGifs = value !== '0'
-      else if (key === 'saveOptionsSet') meta.saveOptionsSet = value === '1'
-    }
-  } catch { /* table missing on a file no build of this format has touched */ }
+  // Missing on a file no build of this format has touched.
+  if (!(schema ?? await readSchema(d)).has('meta')) return meta
+  const rows = await d.select<{ key: string; value: string | null }[]>('SELECT key, value FROM meta')
+  for (const { key, value } of rows ?? []) {
+    if (key === 'projectId') meta.projectId = value ?? ''
+    else if (key === 'embedAudio') meta.embedAudio = value === '1'
+    else if (key === 'embedGifs') meta.embedGifs = value !== '0'
+    else if (key === 'saveOptionsSet') meta.saveOptionsSet = value === '1'
+  }
   return meta
 }
 
@@ -1414,21 +1622,20 @@ export interface LoadedHistory {
   sizes: Map<number, number>
 }
 
-export async function loadHistory(d: Db): Promise<LoadedHistory> {
+export async function loadHistory(d: Db, schema?: ProjectSchema): Promise<LoadedHistory> {
   const out: LoadedHistory = { undo: [], redo: [], sizes: new Map() }
-  try {
-    const rows = await d.select<{ id: number; stack: string; pos: number; data: string }[]>(
-      'SELECT id, stack, pos, data FROM history ORDER BY pos ASC, id ASC',
-    )
-    for (const row of rows ?? []) {
-      const snap = snapshotFromJson(row.data)
-      if (!snap) continue
-      snap._hid = Number(row.id)
-      out.sizes.set(snap._hid, row.data.length)
-      if (row.stack === 'redo') out.redo.push(snap)
-      else out.undo.push(snap)
-    }
-  } catch { /* no history table yet */ }
+  if (!(schema ?? await readSchema(d)).has('history')) return out
+  const rows = await d.select<{ id: number; stack: string; pos: number; data: string }[]>(
+    'SELECT id, stack, pos, data FROM history ORDER BY pos ASC, id ASC',
+  )
+  for (const row of rows ?? []) {
+    const snap = snapshotFromJson(row.data)
+    if (!snap) continue
+    snap._hid = Number(row.id)
+    out.sizes.set(snap._hid, row.data.length)
+    if (row.stack === 'redo') out.redo.push(snap)
+    else out.undo.push(snap)
+  }
   return out
 }
 
@@ -1509,16 +1716,15 @@ export async function saveSnapshot(
 }
 
 /** Newest stored board copy that still has sounds, or null. */
-export async function loadLatestSnapshot(d: Db): Promise<ProjectConfig | null> {
-  try {
-    const rows = await d.select<{ data: string }[]>(
-      'SELECT data FROM snapshots WHERE sound_count > 0 ORDER BY id DESC LIMIT 3',
-    )
-    for (const row of rows ?? []) {
-      const snap = snapshotFromJson(row.data)
-      if (snap?.files.length) return snap
-    }
-  } catch { /* no snapshots table */ }
+export async function loadLatestSnapshot(d: Db, schema?: ProjectSchema): Promise<ProjectConfig | null> {
+  if (!(schema ?? await readSchema(d)).has('snapshots')) return null
+  const rows = await d.select<{ data: string }[]>(
+    'SELECT data FROM snapshots WHERE sound_count > 0 ORDER BY id DESC LIMIT 3',
+  )
+  for (const row of rows ?? []) {
+    const snap = snapshotFromJson(row.data)
+    if (snap?.files.length) return snap
+  }
   return null
 }
 
@@ -1526,15 +1732,71 @@ export async function loadLatestSnapshot(d: Db): Promise<ProjectConfig | null> {
 export interface LoadedProject extends LoadedConfig {
   meta: ProjectMeta
   history: LoadedHistory
+  /** Nothing is stored at this path yet: no file, an empty file, or no tables. */
+  isNew: boolean
+  /**
+   * The file as it was read, for `adoptLoadedProject`. `'new'`: nothing was
+   * there. Null: the file has no usable stamp (WAL mode of an older build).
+   */
+  stamp: ProjectStamp | 'new' | null
 }
 
-/** Reads everything a project holds. Throws when the file cannot be read. */
-export async function loadProject(dbAbsPath: string): Promise<LoadedProject> {
-  return withProjectDb(dbAbsPath, async (d) => {
-    const detail = await loadConfigDetailed(d)
-    const meta = await loadMeta(d)
-    const history = await loadHistory(d)
-    return { ...detail, meta, history }
+/** How often a load starts over when the file changes while it is being read. */
+const LOAD_ATTEMPTS = 3
+
+/**
+ * Reads everything a project holds, without writing to it. Throws when the
+ * file cannot be read.
+ *
+ * A missing file is an error unless `create` says a new project is being
+ * made at that path: a file that is out of reach for a moment (a sync tool
+ * replacing it, a network drive) must not open as an empty board. With
+ * `create`, and for a file that exists but is empty, the result is an empty
+ * project whose file the first save creates.
+ *
+ * The board is spread over several tables and read with several queries. A
+ * save by another program in between would mix two states, so the file's
+ * stamp is taken before and after and the read repeated when they differ.
+ *
+ * Loading alone changes nothing about how saves are checked; the caller that
+ * goes on to work with the result says so with `adoptLoadedProject`.
+ */
+export async function loadProject(
+  dbAbsPath: string,
+  opts: { create?: boolean } = {},
+): Promise<LoadedProject> {
+  return withDbLock(async () => {
+    for (let attempt = 1; ; attempt++) {
+      const before = await invoke<ProjectStat>('project_stat', { path: dbAbsPath })
+      if (!before?.exists && !opts.create) throw new Error(`Project not found: ${dbAbsPath}`)
+      if (!before?.exists || !before.size) {
+        return {
+          config: emptyConfig(),
+          formatVersion: null,
+          marker: 0,
+          meta: defaultMeta(),
+          history: { undo: [], redo: [], sizes: new Map() },
+          isNew: true,
+          stamp: 'new',
+        }
+      }
+      const d = new ProjectReader(dbAbsPath)
+      const schema = await readSchema(d)
+      const detail = await loadConfigDetailed(d, schema)
+      const meta = await loadMeta(d, schema)
+      const history = await loadHistory(d, schema)
+      const after = await invoke<ProjectStat>('project_stat', { path: dbAbsPath })
+      if (after?.exists && sameStamp(before.stamp, after.stamp)) {
+        const isNew = schema.size === 0
+        return {
+          ...detail, ...(isNew ? { marker: 0 } : {}), meta, history, isNew,
+          stamp: after.stamp ?? null,
+        }
+      }
+      if (attempt >= LOAD_ATTEMPTS) {
+        throw new Error(`The project file keeps changing while it is being read: ${dbAbsPath}`)
+      }
+    }
   })
 }
 

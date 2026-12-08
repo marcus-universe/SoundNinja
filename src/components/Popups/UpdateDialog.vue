@@ -63,6 +63,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { whenDbIdle } from '~/utils/db'
+import { whenProjectOpsIdle } from '~/utils/projectSession'
 import { settleUnsavedChanges } from '~/utils/projectOpen'
 import type { Update } from '~/utils/updater'
 import {
@@ -177,6 +178,11 @@ async function runCheck(opts: { forceUi: boolean }) {
  */
 async function saveBeforeInstall(): Promise<boolean> {
   if (!(await settleUnsavedChanges())) return false
+  await whenProjectOpsIdle()
+  // What ran until now (an open, a save that was under way) may have left
+  // something unsaved after all.
+  if (!(await settleUnsavedChanges())) return false
+  await whenProjectOpsIdle()
   await whenDbIdle()
   return true
 }

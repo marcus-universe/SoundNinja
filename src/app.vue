@@ -144,8 +144,12 @@ import { emit, listen as tauriListen } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openPath } from '@tauri-apps/plugin-opener'
-import { defaultSettings, defaultMeta, saveConfig, saveMeta, loadGifBlobsByIds, upsertGifBlob, withProjectDb } from '~/utils/db'
-import { openProjectFlow, settleUnsavedChanges } from '~/utils/projectOpen'
+import {
+  defaultSettings, defaultMeta, inspectProject, isProjectChanged, loadGifBlobsByIds, readProject,
+  saveConfig, saveMeta, upsertGifBlob, withProjectDb,
+} from '~/utils/db'
+import { openProjectFlow, resolveSaveConflict, settleUnsavedChanges } from '~/utils/projectOpen'
+import { projectOpsBusy, whenProjectOpsIdle } from '~/utils/projectSession'
 import { eventToCombo } from '~/utils/hotkeys'
 import {
   buildPortableExport,
@@ -177,7 +181,7 @@ import { publishRemoteState } from '~/utils/remote'
 import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
 import { bootRemoteSession, publishThemeFromDom, startWebuiHost } from '~/utils/webuiHost'
 import { applySaveProgress, initialSaveProgress } from '~/utils/saveProgress'
-import { applyPlatformEffects } from '~/utils/osName'
+import { applyPlatformEffects, sameFilePath } from '~/utils/osName'
 import { initPerf } from '~/utils/perf'
 
 const jsonStore = useJsonHandelingStore()
@@ -377,29 +381,66 @@ function openProjectPath(dbPath, opts) {
   return openProjectFlow(dbPath, opts)
 }
 
-async function createFreshProject() {
+/** `base`, or `base 2`, `base 3`… : the first name no project folder has yet. */
+async function freeProjectName(base) {
   const existing = await listProjects(appSettings.projectsPath)
   const names = new Set(existing.map((p) => safeProjectName(p.name).toLowerCase()))
-  let name = t('common.newProject')
+  let name = base
   let n = 2
-  while (names.has(safeProjectName(name).toLowerCase())) name = `${t('common.newProject')} ${n++}`
+  while (names.has(safeProjectName(name).toLowerCase())) name = `${base} ${n++}`
+  return name
+}
+
+async function createFreshProject() {
+  const name = await freeProjectName(t('common.newProject'))
   const dbPath = await createProjectFolder(appSettings.projectsPath, name)
-  await openProjectPath(dbPath, { settleUnsaved: false })
+  await openProjectPath(dbPath, { settleUnsaved: false, create: true })
 }
 
 async function bootstrapProject() {
   // 1. Re-open the last project when it still exists.
   const last = appSettings.lastProjectPath
+  // In use by another program, unreadable, damaged without a backup: say so
+  // and go on, so the app does not run without a project to save to.
+  const report = (e) => {
+    console.error('Failed to open a project at startup', e)
+    appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${formatError(e)}`)
+  }
+  let tried = false
   if (last) {
-    const exists = await invoke('path_exists_abs', { path: last })
-    if (exists && await openProjectPath(last, { settleUnsaved: false })) return
+    try {
+      if (await invoke('path_exists_abs', { path: last })) {
+        tried = true
+        if (await openProjectPath(last, { settleUnsaved: false })) return
+      }
+    } catch (e) {
+      report(e)
+    }
   }
   // 2. First launch after upgrade — migrate the old AppData config.json.
   if (!last && await tryMigrateOldConfig()) return
   // 3. Otherwise open/create the Default project.
   const dbPath = await createProjectFolder(appSettings.projectsPath, 'Default')
-  if (dbPath !== last && await openProjectPath(dbPath, { settleUnsaved: false })) return
-  // 4. The user declined to convert what was found: start with an empty board.
+  let defaultUnavailable = tried && sameFilePath(dbPath, last)
+  if (!defaultUnavailable) {
+    try {
+      if (await openProjectPath(dbPath, { settleUnsaved: false, create: true })) return
+    } catch (e) {
+      defaultUnavailable = true
+      report(e)
+    }
+  }
+  // 4. The Default project itself did not open. Use one fixed stand-in, so a
+  //    file that stays out of reach does not add a project at every start.
+  if (defaultUnavailable) {
+    try {
+      const standIn = await createProjectFolder(appSettings.projectsPath, t('common.newProject'))
+      if (await openProjectPath(standIn, { settleUnsaved: false, create: true })) return
+    } catch (e) {
+      report(e)
+    }
+  }
+  // 5. The user declined to convert what was found: start with an empty board.
   await createFreshProject()
 }
 
@@ -407,8 +448,23 @@ async function tryMigrateOldConfig() {
   try {
     const txt = await readTextFile('config.json', { baseDir: BaseDirectory.AppData })
     const old = migrateConfig(JSON.parse(txt))
-    const dbPath = await createProjectFolder(appSettings.projectsPath, 'Default')
-    await jsonStore.importConfig(toProjectConfig(old), dbPath)
+    // Into the Default project when that is still free, never over a project
+    // that is there: the old config stays what it was, an import.
+    let dbPath = await createProjectFolder(appSettings.projectsPath, 'Default')
+    const there = await inspectProject(dbPath)
+    if (there.exists && !there.isNew) {
+      dbPath = await createProjectFolder(appSettings.projectsPath, await freeProjectName('Default'))
+    }
+    try {
+      await jsonStore.importConfig(toProjectConfig(old), dbPath)
+    } catch (e) {
+      // Nothing was switched over and the old file is untouched. Startup goes
+      // on with an empty project, so this has to be said: it is not tried
+      // again once that project is the last one opened.
+      console.error('Failed to bring over the old config', e)
+      appStore.setErrorActive(`${t('project.legacyImportFailed')}\n\n${formatError(e)}`)
+      return false
+    }
     await appSettings.touchRecent(dbPath, projectNameFromDbPath(dbPath))
     // Prevent re-migration on future launches.
     try {
@@ -449,7 +505,11 @@ async function withSavePopup(work) {
   } catch (e) {
     savePopup.value = null
     console.error('Failed to save project', e)
-    appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${formatError(e)}`)
+    // The file changed underneath: the store counts the refusal and the
+    // question about it (overwrite, copy, reload) is asked from there.
+    if (!isProjectChanged(e)) {
+      appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${formatError(e)}`)
+    }
     return false
   }
 }
@@ -554,7 +614,7 @@ async function handleMenuExportSoundboard() {
     const gifIds = [...new Set(portable.files.map((f) => f.gifId).filter(Boolean))]
     let blobs = []
     if (livePath && gifIds.length) {
-      blobs = await withProjectDb(livePath, (d) => loadGifBlobsByIds(d, gifIds))
+      blobs = await readProject(livePath, (d) => loadGifBlobsByIds(d, gifIds))
     }
     // An exported board always carries its images, wherever this project keeps them.
     await withProjectDb(tempDb, async (d) => {
@@ -853,6 +913,18 @@ onMounted(async () => {
       if (message) appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${message}`)
     },
   ))
+  // A save refused because the file was changed elsewhere: ask what to do.
+  // Every refusal asks, also the next Save after the question was put off.
+  const askAboutConflict = async () => {
+    if (await resolveSaveConflict()) await applyPersistedTheme(jsonStore.configFile)
+  }
+  teardown.push(watch(() => jsonStore.conflictCount, askAboutConflict))
+  // Both can already have happened while the project was opened at startup,
+  // before anything was watching.
+  if (jsonStore.saveError) {
+    appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${jsonStore.saveError}`)
+  }
+  if (jsonStore.saveConflict) void askAboutConflict()
   // Created after an await, so Vue no longer binds them to this instance —
   // their stop handles have to be collected by hand.
   teardown.push(watch(
@@ -888,13 +960,24 @@ onMounted(async () => {
   // Prompt to save unsaved changes before the window closes.
   const mainWindow = getCurrentWindow()
   let allowClose = false
+  let closing = false
   mainWindow.onCloseRequested(async (event) => {
-    if (allowClose || !jsonStore.dirty) return
+    // Nothing unsaved and nothing being written: let the window go.
+    if (allowClose || (!jsonStore.dirty && !projectOpsBusy())) return
     event.preventDefault()
-    // Autosave on: flush quietly. Off: Save / Discard / Cancel.
-    if (!(await settleUnsavedChanges())) return
-    allowClose = true
-    await mainWindow.destroy()
+    if (closing) return
+    closing = true
+    try {
+      // Autosave on: flush quietly. Off: Save / Discard / Cancel.
+      if (!(await settleUnsavedChanges())) return
+      // A save or a project switch still under way finishes first.
+      await whenProjectOpsIdle()
+      if (jsonStore.dirty && !(await settleUnsavedChanges())) return
+      allowClose = true
+      await mainWindow.destroy()
+    } finally {
+      closing = false
+    }
   })
 
   // Live theme preview coming from the Theme Creator window.

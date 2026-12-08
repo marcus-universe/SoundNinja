@@ -229,11 +229,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import { searchKlipy, trendingKlipy } from '~/utils/klipy'
 import { searchGifsnap, trendingGifsnap } from '~/utils/gifsnap'
-import {
-  MAX_GIF_BYTES,
-  upsertGifBlob,
-  withProjectDb,
-} from '~/utils/db'
+import { isProjectChanged, MAX_GIF_BYTES } from '~/utils/db'
 import {
   bytesToB64,
   b64ToBytes,
@@ -302,7 +298,18 @@ const canLoadMore = computed(() => {
   if (browseTab.value === 'klipy') return klipy.hasMore
   return false
 })
-const targetIndex = computed(() => appStore.gifPickerIndex)
+// The sound the picker was opened for. Its position on the board can change
+// while the picker is open (the phone UI, a hotkey, another window); its
+// path does not, so that is what is remembered.
+const targetPath = ref('')
+watch(
+  () => appStore.gifPickerIndex,
+  (i) => { targetPath.value = (i == null ? undefined : jsonStore.configFile.files[i]?.path) ?? '' },
+  { immediate: true },
+)
+const targetIndex = computed(() =>
+  targetPath.value ? jsonStore.configFile.files.findIndex((f) => f.path === targetPath.value) : -1,
+)
 const existingGif = computed(() => {
   const i = targetIndex.value
   if (i == null || i < 0) return false
@@ -823,10 +830,10 @@ function backToBrowse() {
 }
 
 async function applyGif() {
-  const i = targetIndex.value
   const bytes = pendingBytes
   const path = jsonStore.currentProjectPath
-  if (i == null || i < 0 || !bytes || !path) return
+  const soundPath = targetPath.value
+  if (!soundPath || targetIndex.value < 0 || !bytes || !path) return
   error.value = ''
   loading.value = true
   try {
@@ -846,12 +853,15 @@ async function applyGif() {
       poster: posterB64,
       byteLen: bytes.length,
     }
-    await withProjectDb(path, (d) => upsertGifBlob(d, row))
     await cacheGifRow(row)
-    jsonStore.setSoundGif(i, id, posX.value, posY.value)
+    await jsonStore.attachSoundGif(soundPath, row, posX.value, posY.value)
     close()
   } catch (e) {
-    error.value = t('gifPicker.saveFailed') + ' ' + String(e)
+    // A project file that was changed elsewhere has its own question, which
+    // the store has raised by now; the raw refusal explains nothing.
+    error.value = isProjectChanged(e)
+      ? t('gifPicker.saveFailed')
+      : t('gifPicker.saveFailed') + ' ' + String(e)
   } finally {
     loading.value = false
   }

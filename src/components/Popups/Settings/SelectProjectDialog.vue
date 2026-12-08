@@ -146,7 +146,7 @@ async function createProject() {
       return
     }
     const createdPath = await createProjectFolder(appSettings.projectsPath, name)
-    if (!(await openProjectFlow(createdPath))) return
+    if (!(await openProjectFlow(createdPath, { create: true }))) return
     errorMessage.value = ''
     newProjectName.value = ''
     closeDialog()

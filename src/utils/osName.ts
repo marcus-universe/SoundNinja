@@ -19,6 +19,17 @@ function detectOsSync(): string {
 
 export const osName = ref(detectOsSync())
 
+/**
+ * Whether two paths name the same file. Upper and lower case only differ
+ * where the file system tells them apart: on Linux, but not on Windows and
+ * not on a Mac as it comes.
+ */
+export function sameFilePath(a: string, b: string): boolean {
+  const norm = (p: string) => p.replace(/\\/g, '/')
+  const caseMatters = osName.value === 'linux' && !/^[a-z]:\//i.test(norm(a))
+  return caseMatters ? norm(a) === norm(b) : norm(a).toLowerCase() === norm(b).toLowerCase()
+}
+
 let started = false
 
 export function ensureOs() {
