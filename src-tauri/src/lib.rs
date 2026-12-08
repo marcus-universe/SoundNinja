@@ -306,6 +306,8 @@ pub fn run() {
             project::project_query,
             project::project_commit,
             project::project_copy,
+            project::project_restore_backup,
+            project::project_stat,
             project::project_extract_media,
             soundboard::make_temp_dir,
             soundboard::export_soundboard_zip,
