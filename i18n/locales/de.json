@@ -708,8 +708,16 @@
     "importSessionNow": "Aktuelle Session importieren",
     "unsavedTitle": "Aufnahme verwerfen?",
     "unsavedHint": "Du hast ungespeicherte Aufnahmen, Änderungen oder Clips in der Warteliste. Trotzdem schließen?",
+    "deviceLost": "Das Eingabegerät wurde getrennt. Die Aufnahme wurde beendet; alles bis dahin Aufgenommene bleibt erhalten.",
+    "audioLost": "In dieser Aufnahme fehlen etwa {count} s, weil der Computer nicht mithalten konnte.",
     "discard": "Verwerfen",
     "cancel": "Abbrechen"
+  },
+  "audioAlert": {
+    "outputLost": "Das Ausgabegerät „{name}“ wurde getrennt, die Wiedergabe ist gestoppt. Beim nächsten Sound wird versucht, es wieder zu öffnen.",
+    "outputLostDefault": "Das Ausgabegerät wurde getrennt, die Wiedergabe ist gestoppt. Beim nächsten Sound wird versucht, es wieder zu öffnen.",
+    "outputUnavailable": "Das Ausgabegerät „{name}“ konnte nicht geöffnet werden. Prüfe, ob es angeschlossen ist und nicht von einem anderen Programm belegt wird, oder wähle unter Einstellungen → Audio ein anderes.",
+    "outputUnavailableDefault": "Das Standard-Ausgabegerät konnte nicht geöffnet werden. Prüfe, ob ein Audiogerät angeschlossen ist, oder wähle unter Einstellungen → Audio eines aus."
   },
   "soundboard": {
     "exportTitle": "Soundboard exportieren",

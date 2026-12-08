@@ -708,8 +708,16 @@
     "importSessionNow": "Import current session",
     "unsavedTitle": "Discard recording?",
     "unsavedHint": "You have unsaved recordings, edits, or staged clips. Close anyway?",
+    "deviceLost": "The input device was disconnected. Recording has stopped; what was recorded until then is kept.",
+    "audioLost": "About {count} s are missing from this recording because the computer could not keep up.",
     "discard": "Discard",
     "cancel": "Cancel"
+  },
+  "audioAlert": {
+    "outputLost": "The output device \"{name}\" was disconnected and playback has stopped. The next sound you play tries to open it again.",
+    "outputLostDefault": "The output device was disconnected and playback has stopped. The next sound you play tries to open it again.",
+    "outputUnavailable": "The output device \"{name}\" could not be opened. Check that it is connected and not in use by another program, or choose another one in Settings → Audio.",
+    "outputUnavailableDefault": "The default output device could not be opened. Check that an audio device is connected, or choose one in Settings → Audio."
   },
   "soundboard": {
     "exportTitle": "Export Soundboard",

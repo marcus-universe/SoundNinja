@@ -72,39 +72,14 @@ pub fn scatter_interleaved(
     out
 }
 
-/// Pick two channels from an interleaved N-channel buffer and emit stereo.
-pub fn extract_stereo(interleaved: &[f32], src_ch: u16) -> Vec<f32> {
-    extract_stereo_at(
-        interleaved,
-        src_ch,
-        IN_LEFT.load(Ordering::Relaxed),
-        IN_RIGHT.load(Ordering::Relaxed),
+/// The two device channels the user picked to record from, as positions in
+/// one frame of the device. Read by the capture callback for every buffer, so
+/// a change in the settings takes effect while a recording runs.
+pub fn input_picks() -> (usize, usize) {
+    (
+        IN_LEFT.load(Ordering::Relaxed) as usize,
+        IN_RIGHT.load(Ordering::Relaxed) as usize,
     )
-}
-
-pub fn extract_stereo_at(interleaved: &[f32], src_ch: u16, left: u16, right: u16) -> Vec<f32> {
-    let ch = src_ch.max(1) as usize;
-    if ch == 1 {
-        let mut out = Vec::with_capacity(interleaved.len() * 2);
-        for &s in interleaved {
-            out.push(s);
-            out.push(s);
-        }
-        return out;
-    }
-    if ch == 2 && left == 0 && right == 1 {
-        return interleaved.to_vec();
-    }
-    let frames = interleaved.len() / ch;
-    let li = (left as usize).min(ch - 1);
-    let ri = (right as usize).min(ch - 1);
-    let mut out = Vec::with_capacity(frames * 2);
-    for i in 0..frames {
-        let base = i * ch;
-        out.push(interleaved[base + li]);
-        out.push(interleaved[base + ri]);
-    }
-    out
 }
 
 /// Expands a stereo (or mono) [`Source`] to `dst_ch` channels.
@@ -200,7 +175,7 @@ impl<S: Source> Source for ChannelScatter<S> {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_stereo_at, scatter_interleaved};
+    use super::scatter_interleaved;
 
     #[test]
     fn scatter_stereo_into_8ch_slots_2_and_5() {
@@ -215,19 +190,5 @@ mod tests {
             let slot = i % 8;
             slot == 2 || slot == 5 || *s == 0.0
         }));
-    }
-
-    #[test]
-    fn extract_stereo_picks_indices() {
-        // frames of 4ch: [0,1,2,3] then [4,5,6,7]; pick ch 0 and 2
-        let src = vec![0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
-        let out = extract_stereo_at(&src, 4, 0, 2);
-        assert_eq!(out, vec![0.1, 0.3, 0.5, 0.7]);
-    }
-
-    #[test]
-    fn extract_mono_duplicates() {
-        let src = vec![0.2, -0.4];
-        assert_eq!(extract_stereo_at(&src, 1, 0, 0), vec![0.2, 0.2, -0.4, -0.4]);
     }
 }

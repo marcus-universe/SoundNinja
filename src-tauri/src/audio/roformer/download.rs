@@ -25,7 +25,7 @@ fn to_hex(bytes: &[u8]) -> String {
     out
 }
 
-use super::{MODEL_FILENAME, MODEL_MIN_BYTES, MODEL_SHA256, MODEL_URL};
+use super::{MODEL_BYTES, MODEL_FILENAME, MODEL_SHA256, MODEL_URL};
 
 pub fn model_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
@@ -49,32 +49,51 @@ pub fn model_ready(app: &AppHandle) -> bool {
     file_looks_ready(&path)
 }
 
+/// Whether a file of the model's size is there. Asked often (the settings
+/// page, every split), so it does not read the file; see [`verify_model`].
 fn file_looks_ready(path: &Path) -> bool {
-    let Ok(meta) = fs::metadata(path) else {
-        return false;
-    };
-    if !meta.is_file() || meta.len() < MODEL_MIN_BYTES {
-        return false;
-    }
-    if MODEL_SHA256.is_empty() {
-        return true;
-    }
-    verify_sha256(path, MODEL_SHA256).unwrap_or(false)
+    has_size(path, MODEL_BYTES)
 }
 
-pub(crate) fn verify_sha256(path: &Path, expected_hex: &str) -> Result<bool, String> {
-    let mut file = File::open(path).map_err(|e| e.to_string())?;
-    let mut hasher = Sha256::new();
-    let mut buf = [0u8; 1024 * 256];
-    loop {
-        let n = file.read(&mut buf).map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
+fn has_size(path: &Path, bytes: u64) -> bool {
+    fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() == bytes)
+}
+
+/// Reads the installed model for ONNX Runtime and makes sure it is the
+/// published one. A file that is not (cut short, damaged on disk, put there
+/// by something else) is removed, so the next split downloads it again.
+///
+/// The bytes that were checked are the bytes that get loaded: checking the
+/// file and then having the runtime open it again would leave a moment in
+/// which it can be swapped.
+///
+/// Reads the whole file, about half a second. The model is loaded once per
+/// run of the app, so that is paid once.
+pub fn read_verified_model(path: &Path) -> Result<Vec<u8>, String> {
+    read_verified(path, MODEL_SHA256)
+}
+
+fn read_verified(path: &Path, expected_hex: &str) -> Result<Vec<u8>, String> {
+    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    if to_hex(&Sha256::digest(&bytes)).eq_ignore_ascii_case(expected_hex) {
+        return Ok(bytes);
     }
-    let got = to_hex(&hasher.finalize());
-    Ok(got.eq_ignore_ascii_case(expected_hex))
+    let _ = fs::remove_file(path);
+    Err("The stem separation model on disk is damaged. It was removed; start again to download it."
+        .into())
+}
+
+/// What a finished download has to be before it becomes the model file.
+fn check_download(bytes: u64, sha256_hex: &str) -> Result<(), String> {
+    if bytes != MODEL_BYTES {
+        return Err(format!(
+            "The download is incomplete ({bytes} of {MODEL_BYTES} bytes). Check the network and try again."
+        ));
+    }
+    if !sha256_hex.eq_ignore_ascii_case(MODEL_SHA256) {
+        return Err("The downloaded file is not the published model (checksum mismatch).".into());
+    }
+    Ok(())
 }
 
 /// Stream-download model to `.part`, verify, rename into place.
@@ -144,23 +163,14 @@ pub fn download_model(app: &AppHandle) -> Result<(), String> {
         let _ = app.emit("stems_model_progress", pct);
     }
     file.flush().map_err(|e| e.to_string())?;
+    // On disk before it takes the model's name: a file of the right size with
+    // holes in it would only be found out when the model is loaded.
+    file.sync_all().map_err(|e| e.to_string())?;
     drop(file);
 
-    if downloaded < MODEL_MIN_BYTES {
+    if let Err(e) = check_download(downloaded, &to_hex(&hasher.finalize())) {
         let _ = fs::remove_file(&part);
-        return Err(format!(
-            "Downloaded file too small ({downloaded} bytes). Check network and retry."
-        ));
-    }
-
-    if !MODEL_SHA256.is_empty() {
-        let got = to_hex(&hasher.finalize());
-        if !got.eq_ignore_ascii_case(MODEL_SHA256) {
-            let _ = fs::remove_file(&part);
-            return Err(format!(
-                "SHA-256 mismatch (got {got}, expected {MODEL_SHA256})"
-            ));
-        }
+        return Err(e);
     }
 
     if dest.exists() {
@@ -191,25 +201,54 @@ fn emit(app: &AppHandle, stage: &str, percent: f32, message: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{to_hex, verify_sha256};
+    use super::{check_download, has_size, read_verified, to_hex};
+    use crate::audio::roformer::{MODEL_BYTES, MODEL_SHA256, MODEL_URL};
     use sha2::{Digest, Sha256};
-    use std::io::Write;
 
     #[test]
-    fn verify_sha256_accepts_matching_digest() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("m.bin");
-        let data = b"soundninja-model";
-        std::fs::write(&path, data).unwrap();
-        let hex = to_hex(&Sha256::digest(data));
-        assert!(verify_sha256(&path, &hex).unwrap());
+    fn the_model_is_pinned_to_one_revision_and_one_checksum() {
+        assert_eq!(MODEL_SHA256.len(), 64);
+        assert!(MODEL_SHA256.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
+        // A branch name can be pointed at another file; a commit cannot.
+        let revision = MODEL_URL.split("/resolve/").nth(1).and_then(|rest| rest.split('/').next());
+        let revision = revision.expect("a resolve URL");
+        assert_eq!(revision.len(), 40, "{revision}");
+        assert!(revision.bytes().all(|b| b.is_ascii_hexdigit()), "{revision}");
     }
 
     #[test]
-    fn verify_sha256_rejects_mismatch() {
+    fn a_download_must_have_the_exact_size_and_checksum() {
+        assert_eq!(check_download(MODEL_BYTES, MODEL_SHA256), Ok(()));
+        assert_eq!(check_download(MODEL_BYTES, &MODEL_SHA256.to_uppercase()), Ok(()));
+        assert!(check_download(MODEL_BYTES - 1, MODEL_SHA256).is_err());
+        assert!(check_download(MODEL_BYTES, &"0".repeat(64)).is_err());
+        assert!(check_download(MODEL_BYTES, "").is_err());
+    }
+
+    #[test]
+    fn installed_means_a_file_of_exactly_the_models_size() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("m.bin");
-        std::fs::File::create(&path).unwrap().write_all(b"x").unwrap();
-        assert!(!verify_sha256(&path, &"0".repeat(64)).unwrap());
+        assert!(!has_size(&path, 4));
+        std::fs::write(&path, b"abc").unwrap();
+        assert!(!has_size(&path, 4));
+        std::fs::write(&path, b"abcd").unwrap();
+        assert!(has_size(&path, 4));
+        assert!(!has_size(dir.path(), 4));
+    }
+
+    #[test]
+    fn a_model_file_that_is_not_the_published_one_is_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.bin");
+        std::fs::write(&path, b"soundninja-model").unwrap();
+        let hex = to_hex(&Sha256::digest(b"soundninja-model"));
+        // What is handed on is what was checked.
+        assert_eq!(read_verified(&path, &hex), Ok(b"soundninja-model".to_vec()));
+        assert!(path.exists());
+
+        std::fs::write(&path, b"soundninja-mOdel").unwrap();
+        assert!(read_verified(&path, &hex).is_err());
+        assert!(!path.exists(), "the damaged file would be loaded on the next try");
     }
 }

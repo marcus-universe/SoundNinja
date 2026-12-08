@@ -1002,6 +1002,16 @@
     color: #ff8a80;
   }
 
+  // What went wrong with the take; one line per notice.
+  &__notice {
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.4;
+    color: #ff8a80;
+    white-space: pre-line;
+    user-select: text;
+  }
+
   &__import-label {
     font-size: 1.2rem;
     opacity: 0.8;

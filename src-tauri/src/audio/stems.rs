@@ -12,6 +12,10 @@ pub const STEMS_MODEL_NAME: &str = "bs_roformer_ep317_sdr12.9755";
 pub const STEMS_MODEL_PAGE: &str = "https://huggingface.co/xycld/BS-RoFormer-ONNX";
 pub const STEMS_MODEL_LABEL: &str = "BS-RoFormer (ep317, SDR 12.98)";
 pub const STEMS_MODEL_SIZE: &str = "~158 MB";
+/// Exact size of the model file. Enough to tell whether it is installed
+/// without reading 158 MB; that it is the right file is what its checksum
+/// says, which is checked when it is loaded.
+pub const STEMS_MODEL_BYTES: u64 = 165_858_657;
 
 #[cfg(feature = "stems")]
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -120,8 +124,9 @@ fn model_ready_status(app: &AppHandle) -> bool {
                 .join("models")
                 .join("bs_roformer")
                 .join("bs_roformer_ep317_sdr12.9755_quantized_uint8.onnx");
+            // The same rule as the build with the stem engine uses.
             if let Ok(meta) = fs::metadata(path) {
-                return meta.is_file() && meta.len() > 50_000_000;
+                return meta.is_file() && meta.len() == STEMS_MODEL_BYTES;
             }
         }
         false

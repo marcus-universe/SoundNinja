@@ -708,8 +708,16 @@
     "importSessionNow": "Importer la session actuelle",
     "unsavedTitle": "Abandonner l’enregistrement ?",
     "unsavedHint": "Tu as des enregistrements, modifications ou clips en préparation non enregistrés. Fermer quand même ?",
+    "deviceLost": "Le périphérique d’entrée a été déconnecté. L’enregistrement s’est arrêté ; ce qui a été enregistré jusque-là est conservé.",
+    "audioLost": "Il manque environ {count} s à cet enregistrement, car l’ordinateur n’a pas pu suivre.",
     "discard": "Abandonner",
     "cancel": "Annuler"
+  },
+  "audioAlert": {
+    "outputLost": "Le périphérique de sortie « {name} » a été déconnecté et la lecture s’est arrêtée. Le prochain son tentera de le rouvrir.",
+    "outputLostDefault": "Le périphérique de sortie a été déconnecté et la lecture s’est arrêtée. Le prochain son tentera de le rouvrir.",
+    "outputUnavailable": "Impossible d’ouvrir le périphérique de sortie « {name} ». Vérifie qu’il est branché et qu’aucun autre programme ne l’utilise, ou choisis-en un autre dans Paramètres → Audio.",
+    "outputUnavailableDefault": "Impossible d’ouvrir le périphérique de sortie par défaut. Vérifie qu’un périphérique audio est branché, ou choisis-en un dans Paramètres → Audio."
   },
   "soundboard": {
     "exportTitle": "Exporter le soundboard",

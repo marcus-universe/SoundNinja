@@ -708,8 +708,16 @@
     "importSessionNow": "导入当前会话",
     "unsavedTitle": "丢弃录音？",
     "unsavedHint": "你有未保存的录音、编辑或暂存片段。仍要关闭吗？",
+    "deviceLost": "输入设备已断开。录音已停止，此前录下的内容已保留。",
+    "audioLost": "由于电脑处理不过来，这段录音缺少约 {count} 秒。",
     "discard": "丢弃",
     "cancel": "取消"
+  },
+  "audioAlert": {
+    "outputLost": "输出设备“{name}”已断开，播放已停止。下次播放声音时会尝试重新打开它。",
+    "outputLostDefault": "输出设备已断开，播放已停止。下次播放声音时会尝试重新打开它。",
+    "outputUnavailable": "无法打开输出设备“{name}”。请确认它已连接且未被其他程序占用，或在设置 → 音频中选择其他设备。",
+    "outputUnavailableDefault": "无法打开默认输出设备。请确认已连接音频设备，或在设置 → 音频中选择一个设备。"
   },
   "soundboard": {
     "exportTitle": "导出声音板",

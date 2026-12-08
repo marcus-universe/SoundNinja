@@ -131,7 +131,11 @@
     var delay = Math.min(8000, 400 * Math.pow(2, attempt))
     attempt += 1
     clearTimeout(reconnectTimer)
-    reconnectTimer = setTimeout(connect, delay)
+    // Through the token check again, not straight to the socket: a server
+    // that came back with another token refuses the upgrade, and a refused
+    // upgrade looks like any lost connection. Without the check this page
+    // would knock forever instead of saying that it was locked out.
+    reconnectTimer = setTimeout(boot, delay)
   }
 
   function rpc(cmd, args) {
@@ -226,8 +230,18 @@
       emitStatus('rejected')
       return
     }
-    fetch('/__sn/session?t=' + encodeURIComponent(token), { cache: 'no-store' })
+    // A server that takes the connection and then says nothing must not hold
+    // up the retries until the browser gives up on it.
+    var options = { cache: 'no-store' }
+    var giveUp = 0
+    if (typeof AbortController === 'function') {
+      var abort = new AbortController()
+      options.signal = abort.signal
+      giveUp = setTimeout(function () { abort.abort() }, 6000)
+    }
+    fetch('/__sn/session?t=' + encodeURIComponent(token), options)
       .then(function (res) {
+        clearTimeout(giveUp)
         if (res.status === 403) {
           stopped = true
           emitStatus('rejected')
@@ -235,7 +249,10 @@
         }
         connect()
       })
-      .catch(function () { connect() })
+      .catch(function () {
+        clearTimeout(giveUp)
+        connect()
+      })
   }
   boot()
 })()

@@ -2,15 +2,19 @@
 //! Audio stays on the host machine. The Companion HTTP API in `remote` is untouched.
 
 mod patch;
+mod paths;
 mod server;
 
+use paths::{Located, Root};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{broadcast, oneshot};
+
+use crate::lan::{random_token, Sessions};
+pub(crate) use crate::lan::token_matches;
 
 const BUS_CAP: usize = 256;
 pub const DEFAULT_PORT: u16 = 7332;
@@ -37,14 +41,21 @@ struct WebuiInner {
     /// Full board snapshot. `Null` until the desktop host publishes one.
     state: Value,
     theme: Value,
-    /// Canonical directory prefixes the file route may read (images, fonts).
-    allow: Vec<PathBuf>,
+    /// Folders the file route may serve images and fonts from: themes, fonts
+    /// and wherever the open project's GIFs and posters are.
+    allow: Vec<Root>,
+    /// Folders the file commands may read and list: themes and fonts only.
+    /// The image folders above can be anywhere (a GIF may sit in the user's
+    /// downloads), and these commands read any kind of file.
+    rpc_roots: Vec<Root>,
     dev_origin: Option<String>,
 }
 
 pub(crate) struct WebuiCtl {
     inner: Mutex<WebuiInner>,
     bus: broadcast::Sender<Arc<str>>,
+    /// Closes the browsers' connections when the server stops.
+    pub(crate) sessions: Sessions,
     shutdown: Mutex<Option<oneshot::Sender<()>>>,
     app: Mutex<Option<AppHandle>>,
     rpc: Mutex<std::collections::HashMap<u64, RpcWait>>,
@@ -52,65 +63,61 @@ pub(crate) struct WebuiCtl {
 
 static WEBUI: OnceLock<Arc<WebuiCtl>> = OnceLock::new();
 
+impl WebuiCtl {
+    pub(crate) fn new() -> Self {
+        let (bus, _) = broadcast::channel(BUS_CAP);
+        Self {
+            inner: Mutex::new(WebuiInner {
+                port: DEFAULT_PORT,
+                token: String::new(),
+                running: false,
+                clients: 0,
+                seq: 0,
+                state: Value::Null,
+                theme: Value::Null,
+                allow: Vec::new(),
+                rpc_roots: Vec::new(),
+                dev_origin: None,
+            }),
+            bus,
+            sessions: Sessions::new(),
+            shutdown: Mutex::new(None),
+            app: Mutex::new(None),
+            rpc: Mutex::new(std::collections::HashMap::new()),
+        }
+    }
+
+    /// A running server's state for tests: access token and published
+    /// folders preset.
+    #[cfg(test)]
+    pub(crate) fn for_test(token: &str, published: &[&std::path::Path]) -> Arc<Self> {
+        let ctl = Self::new();
+        {
+            let mut inner = lock(&ctl.inner);
+            inner.token = token.to_string();
+            let folders: Vec<Value> =
+                published.iter().map(|dir| Value::from(dir.to_string_lossy())).collect();
+            merge_prefixes(&mut inner, &folders);
+        }
+        ctl.sessions.open();
+        Arc::new(ctl)
+    }
+
+    /// Replaces the mirrored board, as the desktop does when it publishes.
+    #[cfg(test)]
+    pub(crate) fn set_state_for_test(&self, state: Value) {
+        lock(&self.inner).state = state;
+    }
+}
+
 fn ctl() -> Arc<WebuiCtl> {
-    WEBUI
-        .get_or_init(|| {
-            let (bus, _) = broadcast::channel(BUS_CAP);
-            Arc::new(WebuiCtl {
-                inner: Mutex::new(WebuiInner {
-                    port: DEFAULT_PORT,
-                    token: String::new(),
-                    running: false,
-                    clients: 0,
-                    seq: 0,
-                    state: Value::Null,
-                    theme: Value::Null,
-                    allow: Vec::new(),
-                    dev_origin: None,
-                }),
-                bus,
-                shutdown: Mutex::new(None),
-                app: Mutex::new(None),
-                rpc: Mutex::new(std::collections::HashMap::new()),
-            })
-        })
-        .clone()
+    WEBUI.get_or_init(|| Arc::new(WebuiCtl::new())).clone()
 }
 
 fn lock(inner: &Mutex<WebuiInner>) -> std::sync::MutexGuard<'_, WebuiInner> {
     inner.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-pub(crate) fn token_matches(got: &str, expected: &str) -> bool {
-    let a = got.trim().as_bytes();
-    let b = expected.as_bytes();
-    if a.len() != b.len() || a.is_empty() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (x, y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
-}
-
-fn random_token() -> String {
-    let mut seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0xA5A5);
-    seed ^= (std::process::id() as u128) << 17;
-    const ALPHA: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
-    let mut out = String::with_capacity(8);
-    for _ in 0..8 {
-        seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1);
-        let idx = (seed >> 33) as usize % ALPHA.len();
-        out.push(ALPHA[idx] as char);
-    }
-    out
-}
 
 fn dev_origin(app: &AppHandle) -> Option<String> {
     #[cfg(debug_assertions)]
@@ -173,11 +180,27 @@ pub(crate) fn note_client(ctl: &WebuiCtl, delta: isize) {
     bump_clients(ctl, delta);
 }
 
-/// Canonical path is allowed when it sits inside a published prefix and the
-/// extension is an image or font. Audio and databases never match.
-pub(crate) fn file_allowed(ctl: &WebuiCtl, raw: &Path) -> Option<PathBuf> {
-    let canon = std::fs::canonicalize(raw).ok()?;
-    let ext = canon
+/// Where `raw` leads, judged against `roots`. The file system is only asked
+/// once the path is known to be named inside one of them, and then off the
+/// async workers: a slow disk or share must not hold up the other clients.
+async fn locate(raw: &str, roots: Vec<Root>) -> Located {
+    if !paths::named_inside(raw, &roots) {
+        return Located::Outside;
+    }
+    let raw = raw.to_owned();
+    tokio::task::spawn_blocking(move || paths::locate(&raw, &roots))
+        .await
+        .unwrap_or(Located::Outside)
+}
+
+/// The file the file route may serve for `raw`: inside a published folder,
+/// and an image or a font. Audio and databases never match.
+pub(crate) async fn file_allowed(ctl: &WebuiCtl, raw: &str) -> Option<PathBuf> {
+    let roots = lock(&ctl.inner).allow.clone();
+    let Located::Inside(file) = locate(raw, roots).await else {
+        return None;
+    };
+    let ext = file
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
@@ -185,36 +208,94 @@ pub(crate) fn file_allowed(ctl: &WebuiCtl, raw: &Path) -> Option<PathBuf> {
     const OK: &[&str] = &[
         "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "woff", "woff2", "ttf", "otf",
     ];
-    if !OK.contains(&ext.as_str()) {
-        return None;
-    }
-    let allow = lock(&ctl.inner).allow.clone();
-    let ok = allow.iter().any(|prefix| canon.starts_with(prefix));
-    if ok {
-        Some(canon)
-    } else {
-        None
-    }
+    OK.contains(&ext.as_str()).then_some(file)
 }
 
-fn merge_prefixes(inner: &mut WebuiInner, prefixes: &[Value]) {
-    for value in prefixes {
-        let Some(text) = value.as_str() else { continue };
-        let path = PathBuf::from(text);
-        let Ok(canon) = std::fs::canonicalize(&path) else { continue };
-        if !inner.allow.iter().any(|p| p == &canon) {
-            inner.allow.push(canon);
+/// What the path argument of a command has to be.
+enum PathRule {
+    /// The command takes no path, or one that is only compared, never opened.
+    Free,
+    /// A file that exists inside the themes or fonts folder.
+    File(&'static str),
+    /// A folder inside the themes or fonts folder. One that is not there is
+    /// let through: the desktop answers that with an empty list.
+    Folder(&'static str),
+    /// The path of a sound on the board, exactly as the board has it.
+    Sound(&'static str),
+}
+
+fn path_rule(cmd: &str) -> PathRule {
+    match cmd {
+        "read_text_file_abs" | "read_file_base64_abs" => PathRule::File("path"),
+        "list_dir_files_abs" => PathRule::Folder("dir"),
+        "play_sound" | "get_sound_duration" => PathRule::Sound("soundPath"),
+        "get_file_waveform" | "get_file_waveform_peaks" | "is_sound_pumping" => {
+            PathRule::Sound("path")
         }
+        _ => PathRule::Free,
     }
 }
 
-fn merge_prefixes_from_paths(inner: &mut WebuiInner, paths: impl Iterator<Item = PathBuf>) {
-    let mut seen: HashSet<PathBuf> = inner.allow.iter().cloned().collect();
-    for path in paths {
-        let parent = path.parent().map(|p| p.to_path_buf()).unwrap_or(path);
-        let Ok(canon) = std::fs::canonicalize(&parent) else { continue };
-        if seen.insert(canon.clone()) {
-            inner.allow.push(canon);
+/// Whether the board the desktop published has a sound with this path.
+fn board_has_sound(state: &Value, path: &str) -> bool {
+    state
+        .pointer("/config/files")
+        .and_then(Value::as_array)
+        .is_some_and(|files| files.iter().any(|file| file.get("path").and_then(Value::as_str) == Some(path)))
+}
+
+/// Whether the path a command from a browser carries is one the browser has
+/// any business with. Without this a browser could have the desktop open any
+/// file on the machine, or any address on the network, by naming it.
+///
+/// File commands stay inside the themes and fonts folders, judged by where
+/// the path leads (see [`paths`]). Commands that play or measure a sound take
+/// only the sounds of the board.
+pub(crate) async fn rpc_path_allowed(ctl: &WebuiCtl, cmd: &str, args: &Value) -> bool {
+    let rule = path_rule(cmd);
+    let field = match rule {
+        PathRule::Free => return true,
+        PathRule::File(field) | PathRule::Folder(field) | PathRule::Sound(field) => field,
+    };
+    let Some(raw) = args.get(field).and_then(Value::as_str) else {
+        return false;
+    };
+    if let PathRule::Sound(_) = rule {
+        // `play_sound` with `active` set stops the sound of that path and
+        // opens nothing. It has to work for whatever is playing, also a
+        // sound that was taken off the board in the meantime.
+        let stops = cmd == "play_sound" && args.get("active").and_then(Value::as_bool) == Some(true);
+        return stops || board_has_sound(&lock(&ctl.inner).state, raw);
+    }
+    let roots = lock(&ctl.inner).rpc_roots.clone();
+    match locate(raw, roots).await {
+        Located::Inside(_) => true,
+        Located::Missing => matches!(rule, PathRule::Folder(_)),
+        Located::Outside => false,
+    }
+}
+
+fn add_root(roots: &mut Vec<Root>, root: Root) {
+    if !roots.iter().any(|known| known.same_as(&root)) {
+        roots.push(root);
+    }
+}
+
+/// Folders the desktop publishes as such: themes and fonts.
+fn merge_prefixes(inner: &mut WebuiInner, prefixes: &[Value]) {
+    for root in prefixes.iter().filter_map(Value::as_str).filter_map(Root::new) {
+        add_root(&mut inner.allow, root.clone());
+        add_root(&mut inner.rpc_roots, root);
+    }
+}
+
+/// Image files of the open project: the folders they are in may be served
+/// from, by the file route only.
+fn merge_prefixes_from_paths(inner: &mut WebuiInner, files: impl Iterator<Item = PathBuf>) {
+    for file in files {
+        let folder = file.parent().unwrap_or(&file);
+        if let Some(root) = Root::new(&folder.to_string_lossy()) {
+            add_root(&mut inner.allow, root);
         }
     }
 }
@@ -262,6 +343,10 @@ async fn stop_inner(handle: &WebuiCtl) {
     if let Some(tx) = tx {
         let _ = tx.send(());
     }
+    // Browsers that are connected are disconnected too, and none is let in
+    // until the server runs again. Otherwise they would keep controlling the
+    // board with a token that may no longer be valid.
+    handle.sessions.end_all();
     let mut inner = lock(&handle.inner);
     inner.running = false;
     inner.clients = 0;
@@ -278,12 +363,11 @@ pub async fn webui_start(
     }
     let handle = ctl();
     stop_inner(&handle).await;
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
 
-    let token = token
-        .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty())
-        .unwrap_or_else(random_token);
+    let token = match token.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
+        Some(token) => token,
+        None => random_token()?,
+    };
     let origin = dev_origin(&app);
     {
         let mut slot = handle.app.lock().unwrap_or_else(|e| e.into_inner());
@@ -305,6 +389,9 @@ pub async fn webui_start(
     }
 
     server::spawn(handle.clone(), port, shutdown_rx).await?;
+    // Only now, with the new token in place: a browser of the server that was
+    // just stopped cannot get in with the old one.
+    handle.sessions.open();
     {
         let mut inner = lock(&handle.inner);
         inner.running = true;
@@ -566,5 +653,139 @@ pub(crate) fn action_allowed(store: &str, name: &str) -> bool {
                 | "setCheckUpdatesOnStart"
         ),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use std::path::Path;
+
+    fn ctl_allowing(dirs: &[&Path]) -> Arc<WebuiCtl> {
+        WebuiCtl::for_test("", dirs)
+    }
+
+    fn arg(field: &str, path: &Path) -> Value {
+        serde_json::json!({ field: path.to_string_lossy() })
+    }
+
+    #[tokio::test]
+    async fn file_commands_stay_inside_published_folders() {
+        let root = tempfile::tempdir().unwrap();
+        let themes = root.path().join("themes");
+        std::fs::create_dir_all(themes.join("dark")).unwrap();
+        std::fs::write(themes.join("dark").join("theme.json"), b"{}").unwrap();
+        std::fs::write(root.path().join("secret.txt"), b"secret").unwrap();
+        let ctl = ctl_allowing(&[&themes]);
+
+        let inside = themes.join("dark").join("theme.json");
+        assert!(rpc_path_allowed(&ctl, "read_text_file_abs", &arg("path", &inside)).await);
+        assert!(rpc_path_allowed(&ctl, "read_file_base64_abs", &arg("path", &inside)).await);
+        assert!(rpc_path_allowed(&ctl, "list_dir_files_abs", &arg("dir", &themes.join("dark"))).await);
+
+        // Starts inside the folder, ends outside of it.
+        let climbing = themes.join("..").join("secret.txt");
+        assert!(!rpc_path_allowed(&ctl, "read_text_file_abs", &arg("path", &climbing)).await);
+        assert!(!rpc_path_allowed(&ctl, "read_file_base64_abs", &arg("path", &climbing)).await);
+        assert!(!rpc_path_allowed(&ctl, "list_dir_files_abs", &arg("dir", root.path())).await);
+        // Nothing there, the wrong argument, no argument at all.
+        let none = themes.join("none.json");
+        assert!(!rpc_path_allowed(&ctl, "read_text_file_abs", &arg("path", &none)).await);
+        assert!(!rpc_path_allowed(&ctl, "read_text_file_abs", &arg("dir", &themes)).await);
+        assert!(!rpc_path_allowed(&ctl, "list_dir_files_abs", &serde_json::json!({})).await);
+        // Commands that take no path are not this check's business.
+        assert!(rpc_path_allowed(&ctl, "stop_all", &serde_json::json!({})).await);
+    }
+
+    /// The desktop answers a folder that is not there with an empty list; a
+    /// fonts folder nobody created yet is the usual case.
+    #[tokio::test]
+    async fn a_folder_that_is_not_there_yet_may_be_listed_but_not_read() {
+        let root = tempfile::tempdir().unwrap();
+        let themes = root.path().join("themes");
+        let ctl = ctl_allowing(&[&themes]);
+        let fonts = themes.join("fonts");
+        assert!(rpc_path_allowed(&ctl, "list_dir_files_abs", &arg("dir", &fonts)).await);
+        assert!(!rpc_path_allowed(&ctl, "read_text_file_abs", &arg("path", &fonts)).await);
+        // Not there and not inside: refused all the same.
+        let elsewhere = root.path().join("elsewhere");
+        assert!(!rpc_path_allowed(&ctl, "list_dir_files_abs", &arg("dir", &elsewhere)).await);
+    }
+
+    #[tokio::test]
+    async fn nothing_is_readable_before_the_desktop_published_a_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("theme.json");
+        std::fs::write(&file, b"{}").unwrap();
+        let ctl = ctl_allowing(&[]);
+        assert!(!rpc_path_allowed(&ctl, "read_text_file_abs", &arg("path", &file)).await);
+    }
+
+    /// The folders of the board's images are for the file route, which only
+    /// serves images and fonts. The file commands read anything.
+    #[tokio::test]
+    async fn image_folders_are_served_from_but_not_read_by_file_commands() {
+        let root = tempfile::tempdir().unwrap();
+        let downloads = root.path().join("downloads");
+        std::fs::create_dir_all(&downloads).unwrap();
+        let gif = downloads.join("cat.gif");
+        let notes = downloads.join("notes.txt");
+        std::fs::write(&gif, b"GIF89a").unwrap();
+        std::fs::write(&notes, b"private").unwrap();
+        let ctl = ctl_allowing(&[]);
+        merge_prefixes_from_paths(&mut lock(&ctl.inner), [gif.clone()].into_iter());
+
+        assert!(file_allowed(&ctl, &gif.to_string_lossy()).await.is_some());
+        assert!(file_allowed(&ctl, &notes.to_string_lossy()).await.is_none(), "not an image");
+        assert!(!rpc_path_allowed(&ctl, "read_text_file_abs", &arg("path", &notes)).await);
+        assert!(!rpc_path_allowed(&ctl, "read_file_base64_abs", &arg("path", &gif)).await);
+        assert!(!rpc_path_allowed(&ctl, "list_dir_files_abs", &arg("dir", &downloads)).await);
+    }
+
+    /// Playing or measuring a file opens it. A browser gets that for the
+    /// sounds of the board and for nothing else it can name.
+    #[tokio::test]
+    async fn sound_commands_take_only_sounds_of_the_board() {
+        let ctl = ctl_allowing(&[]);
+        ctl.set_state_for_test(serde_json::json!({
+            "config": { "files": [{ "path": "D:/sounds/airhorn.wav" }, { "name": "no path" }] },
+        }));
+        let on_board = "D:/sounds/airhorn.wav";
+        for (cmd, field) in [
+            ("play_sound", "soundPath"),
+            ("get_sound_duration", "soundPath"),
+            ("get_file_waveform", "path"),
+            ("get_file_waveform_peaks", "path"),
+            ("is_sound_pumping", "path"),
+        ] {
+            let allowed = rpc_path_allowed(&ctl, cmd, &serde_json::json!({ field: on_board })).await;
+            assert!(allowed, "{cmd}");
+            for foreign in [r"\\evil-host\share\x.wav", "D:/sounds/other.wav", "D:/sounds/AIRHORN.wav", ""] {
+                let args = serde_json::json!({ field: foreign });
+                assert!(!rpc_path_allowed(&ctl, cmd, &args).await, "{cmd} {foreign}");
+            }
+            assert!(!rpc_path_allowed(&ctl, cmd, &serde_json::json!({})).await, "{cmd} without a path");
+        }
+        // Stopping and the like only compare the path with what plays.
+        let args = serde_json::json!({ "soundPath": "anything" });
+        assert!(rpc_path_allowed(&ctl, "pause_sound", &args).await);
+        // `play_sound` asked to stop: also for a sound no longer on the board.
+        let stop = serde_json::json!({ "soundPath": "D:/sounds/removed.wav", "active": true });
+        assert!(rpc_path_allowed(&ctl, "play_sound", &stop).await);
+        for not_a_stop in [serde_json::json!(false), serde_json::json!("true"), serde_json::json!(1)] {
+            let play = serde_json::json!({ "soundPath": "D:/sounds/removed.wav", "active": not_a_stop });
+            assert!(!rpc_path_allowed(&ctl, "play_sound", &play).await, "{play}");
+        }
+        // The flag means nothing to the commands that always open the file.
+        let measure = serde_json::json!({ "path": "D:/sounds/removed.wav", "active": true });
+        assert!(!rpc_path_allowed(&ctl, "get_file_waveform", &measure).await);
+    }
+
+    #[tokio::test]
+    async fn no_sound_can_be_named_before_the_desktop_published_the_board() {
+        let ctl = ctl_allowing(&[]);
+        let args = serde_json::json!({ "soundPath": "D:/sounds/airhorn.wav" });
+        assert!(!rpc_path_allowed(&ctl, "play_sound", &args).await);
     }
 }

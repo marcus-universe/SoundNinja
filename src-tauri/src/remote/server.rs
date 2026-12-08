@@ -1,3 +1,4 @@
+use crate::lan::SessionEnd;
 use super::{
     bump_clients, emit_command, snapshot_state, state_json, RemoteCtl, RemoteSound,
 };
@@ -43,19 +44,16 @@ struct WsCmd {
     id: Option<String>,
 }
 
+/// The token may come as `Authorization: Bearer …` or as `?token=…`.
 fn token_ok(headers: &HeaderMap, query: &AuthQuery, expected: &str) -> bool {
-    if let Some(raw) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) {
-        if let Some(got) = raw.strip_prefix("Bearer ").or_else(|| raw.strip_prefix("bearer ")) {
-            if got.trim() == expected {
-                return true;
-            }
-        }
-    }
-    query
-        .token
-        .as_deref()
-        .map(|t| t.trim() == expected)
-        .unwrap_or(false)
+    let bearer = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|raw| raw.strip_prefix("Bearer ").or_else(|| raw.strip_prefix("bearer ")));
+    [bearer, query.token.as_deref()]
+        .into_iter()
+        .flatten()
+        .any(|got| crate::lan::token_matches(got, expected))
 }
 
 fn expected_token(ctl: &RemoteCtl) -> Option<String> {
@@ -185,11 +183,13 @@ async fn ws_upgrade(
     headers: HeaderMap,
     Query(query): Query<AuthQuery>,
 ) -> Result<impl IntoResponse, StatusCode> {
+    // Before the token is looked at, see `Sessions`.
+    let session = state.ctl.sessions.join().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     require_auth(&headers, &query, &state.ctl)?;
-    Ok(ws.on_upgrade(move |socket| handle_socket(socket, state)))
+    Ok(ws.on_upgrade(move |socket| handle_socket(socket, state, session)))
 }
 
-async fn handle_socket(mut socket: WebSocket, state: AppState) {
+async fn handle_socket(mut socket: WebSocket, state: AppState, mut session: SessionEnd) {
     bump_clients(&state.ctl, 1);
     let (sounds, playing) = snapshot_state(&state.ctl);
     let _ = socket
@@ -199,6 +199,10 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
     let mut rx = state.ctl.bus.subscribe();
     loop {
         tokio::select! {
+            _ = session.ended() => {
+                let _ = socket.send(Message::Close(None)).await;
+                break;
+            }
             incoming = socket.recv() => {
                 match incoming {
                     Some(Ok(Message::Text(text))) => {
@@ -280,23 +284,81 @@ pub async fn spawn(
     port: u16,
     shutdown_rx: oneshot::Receiver<()>,
 ) -> Result<(), String> {
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
-        .await
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::AddrInUse {
-                format!("Port {port} is already in use")
-            } else {
-                e.to_string()
-            }
-        })?;
-
-    let app = router(ctl);
-    tauri::async_runtime::spawn(async move {
-        let _ = axum::serve(listener, app)
-            .with_graceful_shutdown(async {
-                let _ = shutdown_rx.await;
-            })
-            .await;
-    });
+    let listener = crate::lan::bind(port).await?;
+    tauri::async_runtime::spawn(serve(listener, ctl, shutdown_rx));
     Ok(())
+}
+
+/// Serves the API on `listener` until `shutdown_rx` fires.
+async fn serve(
+    listener: tokio::net::TcpListener,
+    ctl: Arc<RemoteCtl>,
+    shutdown_rx: oneshot::Receiver<()>,
+) {
+    let _ = axum::serve(listener, router(ctl))
+        .with_graceful_shutdown(async {
+            let _ = shutdown_rx.await;
+        })
+        .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_util::StreamExt;
+    use std::time::Duration;
+    use tokio_tungstenite::{connect_async, tungstenite};
+
+    /// A server on a free port with `token` as its access token.
+    async fn start(token: &str) -> (Arc<RemoteCtl>, u16, oneshot::Sender<()>) {
+        let ctl = Arc::new(RemoteCtl::new());
+        ctl.inner.lock().unwrap().token = Some(token.to_string());
+        ctl.sessions.open();
+        let listener = crate::lan::bind(0).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (stop, stopped) = oneshot::channel();
+        tokio::spawn(serve(listener, Arc::clone(&ctl), stopped));
+        (ctl, port, stop)
+    }
+
+    #[tokio::test]
+    async fn websocket_needs_the_token() {
+        let (_ctl, port, _stop) = start("abc234").await;
+        let url = |token: &str| format!("ws://127.0.0.1:{port}/api/v1/ws?token={token}");
+        assert!(connect_async(url("abc234")).await.is_ok());
+        for wrong in ["abc235", "abc23", ""] {
+            let refused = connect_async(url(wrong)).await.unwrap_err();
+            let tungstenite::Error::Http(response) = refused else {
+                panic!("expected an HTTP refusal, got {refused:?}");
+            };
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "token {wrong:?}");
+        }
+    }
+
+    /// Switching the server off, or restarting it with another token, has to
+    /// lock out the clients that are already connected as well.
+    #[tokio::test]
+    async fn stopping_the_server_closes_open_websockets() {
+        let (ctl, port, stop) = start("abc234").await;
+        let url = format!("ws://127.0.0.1:{port}/api/v1/ws?token=abc234");
+        let (mut socket, _) = connect_async(url).await.unwrap();
+        // The state the server sends first shows the connection is up.
+        let first = socket.next().await.unwrap().unwrap();
+        assert!(first.is_text());
+
+        // What `stop_inner` does.
+        let _ = stop.send(());
+        ctl.sessions.end_all();
+
+        let closed = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                match socket.next().await {
+                    None | Some(Err(_)) | Some(Ok(tungstenite::Message::Close(_))) => break,
+                    Some(Ok(_)) => {}
+                }
+            }
+        })
+        .await;
+        assert!(closed.is_ok(), "the connection stayed open after the server stopped");
+    }
 }

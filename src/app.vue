@@ -179,6 +179,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { resolveAppLocale } from '~/utils/locales'
 import { publishRemoteState } from '~/utils/remote'
 import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
+import { createSoundErrorGate, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
 import { bootRemoteSession, publishThemeFromDom, startWebuiHost } from '~/utils/webuiHost'
 import { applySaveProgress, initialSaveProgress } from '~/utils/saveProgress'
 import { applyPlatformEffects, sameFilePath } from '~/utils/osName'
@@ -880,6 +881,15 @@ onMounted(async () => {
   listen('global_sound_hotkey', (e) => {
     const id = e?.payload
     if (typeof id === 'string') playSoundById(id)
+  })
+  // The output device went away or cannot be opened. Without a word about
+  // it, a sound button that lights up and goes out again looks like a bug.
+  const worthTelling = createSoundErrorGate()
+  listen('sound_error', (e) => {
+    const error = parseSoundError(e?.payload)
+    // A dialog that is already up (a failed save, say) is not replaced.
+    if (!error || appStore.ErrorActive || !worthTelling(error)) return
+    appStore.setErrorActive(soundErrorText(error, t))
   })
   listen('remote_command', (e) => {
     handleRemoteCommand(e?.payload)

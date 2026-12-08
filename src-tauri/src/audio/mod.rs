@@ -3,6 +3,7 @@ pub mod channel_map;
 pub mod decode;
 pub mod devices;
 pub mod dsp;
+mod health;
 pub mod pcm;
 pub mod peaks;
 pub mod playback;

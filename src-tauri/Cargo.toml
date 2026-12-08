@@ -83,6 +83,8 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 axum = { version = "0.8", default-features = false, features = ["ws", "json", "query", "http1", "tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time"] }
 local-ip-address = "0.6"
+# Access tokens for the web UI. Already in the tree through tauri.
+getrandom = "0.4"
 # SVG QR for the web-control settings page. No `image` feature — we never rasterize.
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 # gzip + brotli for the mirrored SPA. Applied only on the asset router, not the websocket.
@@ -112,6 +114,10 @@ rodio = { version = "0.22", git = "https://github.com/RustAudio/rodio", rev = "c
 
 [dev-dependencies]
 tempfile = "3"
+# A WebSocket client for testing the two LAN servers. Both are in the tree
+# already through axum.
+tokio-tungstenite = "0.29"
+futures-util = "0.3"
 
 [lints.rust]
 future_incompatible = "warn"

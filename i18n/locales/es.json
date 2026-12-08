@@ -708,8 +708,16 @@
     "importSessionNow": "Importar sesión actual",
     "unsavedTitle": "¿Descartar la grabación?",
     "unsavedHint": "Tienes grabaciones, ediciones o clips en preparación sin guardar. ¿Cerrar de todos modos?",
+    "deviceLost": "El dispositivo de entrada se ha desconectado. La grabación se ha detenido; se conserva lo grabado hasta ese momento.",
+    "audioLost": "A esta grabación le faltan unos {count} s porque el equipo no ha podido seguir el ritmo.",
     "discard": "Descartar",
     "cancel": "Cancelar"
+  },
+  "audioAlert": {
+    "outputLost": "El dispositivo de salida «{name}» se ha desconectado y la reproducción se ha detenido. Con el próximo sonido se intentará abrirlo de nuevo.",
+    "outputLostDefault": "El dispositivo de salida se ha desconectado y la reproducción se ha detenido. Con el próximo sonido se intentará abrirlo de nuevo.",
+    "outputUnavailable": "No se ha podido abrir el dispositivo de salida «{name}». Comprueba que está conectado y que no lo usa otro programa, o elige otro en Ajustes → Audio.",
+    "outputUnavailableDefault": "No se ha podido abrir el dispositivo de salida predeterminado. Comprueba que hay un dispositivo de audio conectado o elige uno en Ajustes → Audio."
   },
   "soundboard": {
     "exportTitle": "Exportar soundboard",

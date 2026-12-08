@@ -28,6 +28,7 @@
         </span>
         <span v-if="statusText" class="record-editor__progress">{{ statusText }}</span>
       </div>
+      <p v-if="takeNotes.length" class="record-editor__notice" role="alert">{{ takeNotes.join('\n') }}</p>
 
       <div class="record-editor__track">
         <div class="record-editor__ruler" aria-hidden="true">
@@ -355,8 +356,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { open } from '@tauri-apps/plugin-dialog'
 import { platform } from '@tauri-apps/plugin-os'
+import { formatLostSeconds, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 interface SessionInfo {
   session_id: string
@@ -409,6 +411,12 @@ const level = ref(0)
 const session = ref<SessionInfo | null>(null)
 const liveDuration = ref(0)
 const statusText = ref('')
+/**
+ * What went wrong with the take: the device went away, audio was lost. Kept
+ * until the next recording starts, where `statusText` is replaced by the
+ * next thing the editor does.
+ */
+const takeNotes = ref<string[]>([])
 const stemsOpen = ref(false)
 const stemsPrompt = ref(false)
 const stemsPendingMode = ref<string | null>(null)
@@ -456,6 +464,13 @@ let unlistenStems: UnlistenFn | null = null
 let unlistenStemsPct: UnlistenFn | null = null
 let unlistenCtx: UnlistenFn | null = null
 let unlistenFinished: UnlistenFn | null = null
+let unlistenSoundError: UnlistenFn | null = null
+let unlistenDeviceLost: UnlistenFn | null = null
+let unlistenDropped: UnlistenFn | null = null
+
+function noteAboutTake(text: string) {
+  if (!takeNotes.value.includes(text)) takeNotes.value.push(text)
+}
 
 const displayDuration = computed(() => {
   if (recording.value) return liveDuration.value
@@ -712,6 +727,7 @@ async function startRecord() {
   await ensureSettings()
   busy.value = true
   statusText.value = ''
+  takeNotes.value = []
   resetPlayheadToStart()
   try {
     await invoke('start_recording', {
@@ -749,6 +765,12 @@ async function stopRecord() {
       dirty.value = true
     }
   } catch (e) {
+    // The backend has ended the take either way (nothing was captured, the
+    // file could not be written). Still showing "recording" would leave a
+    // stop button that only answers "Not recording".
+    recording.value = false
+    level.value = 0
+    liveDuration.value = 0
     statusText.value = String(e)
     console.error(e)
   } finally {
@@ -1551,6 +1573,25 @@ onMounted(async () => {
   unlistenFinished = await listen('sound_finished', () => {
     if (isPlaying.value || isPaused.value) resetPlayheadToStart()
   })
+  // The preview goes out through the same device as the board.
+  unlistenSoundError = await listen('sound_error', (e) => {
+    const error = parseSoundError(e.payload)
+    if (error) statusText.value = soundErrorText(error, t)
+  })
+  // The microphone was unplugged or switched off: nothing more will come.
+  // The take ends here and what it has so far is kept.
+  unlistenDeviceLost = await listen('record_device_lost', async () => {
+    if (!recording.value) return
+    noteAboutTake(t('recordEditor.deviceLost'))
+    if (!busy.value) await stopRecord()
+  })
+  // Sent while a recording is stopped, when the machine could not keep up
+  // at some point and the take has gaps.
+  unlistenDropped = await listen<number>('record_dropped', (e) => {
+    const seconds = Number(e.payload)
+    if (!(seconds > 0)) return
+    noteAboutTake(t('recordEditor.audioLost', { count: formatLostSeconds(seconds, locale.value) }))
+  })
   await emit('record_request_context')
 
   getCurrentWindow()
@@ -1583,6 +1624,9 @@ onBeforeUnmount(() => {
   if (unlistenStemsPct) unlistenStemsPct()
   if (unlistenCtx) unlistenCtx()
   if (unlistenFinished) unlistenFinished()
+  if (unlistenSoundError) unlistenSoundError()
+  if (unlistenDeviceLost) unlistenDeviceLost()
+  if (unlistenDropped) unlistenDropped()
   if (recording.value) invoke('stop_recording').catch(() => {})
   invoke('stop_preview').catch(() => {})
   closeSession(session.value?.session_id)

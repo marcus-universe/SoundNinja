@@ -3,6 +3,7 @@ pub mod fsx;
 pub mod gifcache;
 pub mod hotkeys;
 pub mod httpx;
+mod lan;
 pub mod menu;
 pub mod paths;
 pub mod perf;

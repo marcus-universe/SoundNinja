@@ -53,27 +53,32 @@ struct RemoteInner {
 struct RemoteCtl {
     inner: Mutex<RemoteInner>,
     bus: broadcast::Sender<String>,
+    /// Closes the clients' WebSockets when the server stops.
+    sessions: crate::lan::Sessions,
     shutdown: Mutex<Option<oneshot::Sender<()>>>,
     app: Mutex<Option<AppHandle>>,
 }
 
 static REMOTE: OnceLock<Arc<RemoteCtl>> = OnceLock::new();
 
+impl RemoteCtl {
+    fn new() -> Self {
+        let (bus, _) = broadcast::channel(BUS_CAP);
+        Self {
+            inner: Mutex::new(RemoteInner {
+                port: DEFAULT_PORT,
+                ..RemoteInner::default()
+            }),
+            bus,
+            sessions: crate::lan::Sessions::new(),
+            shutdown: Mutex::new(None),
+            app: Mutex::new(None),
+        }
+    }
+}
+
 fn ctl() -> Arc<RemoteCtl> {
-    REMOTE
-        .get_or_init(|| {
-            let (bus, _) = broadcast::channel(BUS_CAP);
-            Arc::new(RemoteCtl {
-                inner: Mutex::new(RemoteInner {
-                    port: DEFAULT_PORT,
-                    ..RemoteInner::default()
-                }),
-                bus,
-                shutdown: Mutex::new(None),
-                app: Mutex::new(None),
-            })
-        })
-        .clone()
+    REMOTE.get_or_init(|| Arc::new(RemoteCtl::new())).clone()
 }
 
 fn snapshot_state(ctl: &RemoteCtl) -> (Vec<RemoteSound>, Vec<String>) {
@@ -117,6 +122,9 @@ async fn stop_inner(handle: &RemoteCtl) {
     if let Some(tx) = tx {
         let _ = tx.send(());
     }
+    // Clients that are connected are disconnected too. Otherwise they could
+    // keep triggering sounds with a token that may no longer be valid.
+    handle.sessions.end_all();
     let mut inner = handle.inner.lock().unwrap_or_else(|e| e.into_inner());
     inner.running = false;
     inner.clients = 0;
@@ -133,8 +141,6 @@ pub async fn remote_start(
     }
     let handle = ctl();
     stop_inner(&handle).await;
-    // Let the previous listener release the socket.
-    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
 
     {
         let mut app_slot = handle.app.lock().unwrap_or_else(|e| e.into_inner());
@@ -157,6 +163,9 @@ pub async fn remote_start(
     }
 
     server::spawn(handle.clone(), port, shutdown_rx).await?;
+    // Only now, with the new token in place: a client of the server that was
+    // just stopped cannot get in with the old one.
+    handle.sessions.open();
 
     {
         let mut inner = handle.inner.lock().unwrap_or_else(|e| e.into_inner());

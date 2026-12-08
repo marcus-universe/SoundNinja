@@ -5,7 +5,6 @@ use ort::value::Tensor;
 use rubato::{
     Resampler, SincFixedIn, SincInterpolationParameters, SincInterpolationType, WindowFunction,
 };
-use std::path::Path;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 
@@ -33,10 +32,12 @@ fn emit_progress(app: &AppHandle, stage: &str, percent: f32, message: &str) {
     );
 }
 
-fn load_session(path: &Path) -> Result<Session, String> {
+/// Builds the session from the model's bytes, which the caller has checked.
+/// Not from the file: see [`super::read_verified_model`].
+fn load_session(model: &[u8]) -> Result<Session, String> {
     Session::builder()
         .map_err(|e| e.to_string())?
-        .commit_from_file(path)
+        .commit_from_memory(model)
         .map_err(|e| format!("Failed to load ONNX model: {e}"))
 }
 
@@ -50,7 +51,9 @@ fn get_or_load_session(app: &AppHandle) -> Result<(), String> {
         return Err("BS-RoFormer model not installed".into());
     }
     emit_progress(app, "load", 0.0, "Loading ONNX model…");
-    *guard = Some(load_session(&path)?);
+    // Nothing but the published file goes into the runtime.
+    let model = super::read_verified_model(&path)?;
+    *guard = Some(load_session(&model)?);
     emit_progress(app, "load", 100.0, "Model loaded");
     Ok(())
 }

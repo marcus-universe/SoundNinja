@@ -1,6 +1,7 @@
+use crate::lan::SessionEnd;
 use super::{
     action_allowed, app_handle, current_token, dev_origin_now, emit_in, file_allowed, note_client,
-    rpc_allowed, subscribe, take_snapshot, token_matches, wait_rpc, WebuiCtl,
+    rpc_allowed, rpc_path_allowed, subscribe, take_snapshot, token_matches, wait_rpc, WebuiCtl,
 };
 use axum::{
     body::Body,
@@ -16,7 +17,6 @@ use axum::{
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{mpsc, oneshot};
 use tower_http::compression::CompressionLayer;
@@ -448,7 +448,7 @@ async fn user_file(
     let Some(raw) = q.p.as_deref().filter(|p| !p.is_empty() && !p.contains('\0')) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let Some(canon) = file_allowed(&state.ctl, PathBuf::from(raw).as_path()) else {
+    let Some(canon) = file_allowed(&state.ctl, raw).await else {
         return StatusCode::FORBIDDEN.into_response();
     };
     let bytes = match tokio::task::spawn_blocking(move || std::fs::read(canon)).await {
@@ -476,15 +476,17 @@ async fn ws_upgrade(
     State(state): State<AppStateFull>,
     Query(q): Query<TokenQuery>,
 ) -> Result<Response, StatusCode> {
+    // Before the token is looked at, see `Sessions`.
+    let session = state.ctl.sessions.join().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     let expected = current_token(&state.ctl);
     match q.t.as_deref() {
         Some(got) if token_matches(got, &expected) => {}
         _ => return Err(StatusCode::FORBIDDEN),
     }
-    Ok(ws.on_upgrade(move |socket| handle_socket(socket, state.ctl)))
+    Ok(ws.on_upgrade(move |socket| handle_socket(socket, state.ctl, session)))
 }
 
-async fn handle_socket(mut socket: WebSocket, ctl: Arc<WebuiCtl>) {
+async fn handle_socket(mut socket: WebSocket, ctl: Arc<WebuiCtl>, mut session: SessionEnd) {
     note_client(&ctl, 1);
     let mut rx = subscribe(&ctl);
     let (reply_tx, mut reply_rx) = mpsc::unbounded_channel::<String>();
@@ -495,6 +497,10 @@ async fn handle_socket(mut socket: WebSocket, ctl: Arc<WebuiCtl>) {
     }
     loop {
         tokio::select! {
+            _ = session.ended() => {
+                let _ = socket.send(Message::Close(None)).await;
+                break;
+            }
             incoming = socket.recv() => {
                 match incoming {
                     Some(Ok(Message::Text(text))) => {
@@ -571,7 +577,7 @@ async fn on_client_text(
             let id = msg.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
             let cmd = msg.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
             let args = msg.get("args").cloned().unwrap_or(Value::Object(serde_json::Map::new()));
-            if id == 0 || !rpc_allowed(cmd) {
+            if id == 0 || !rpc_allowed(cmd) || !rpc_path_allowed(ctl, cmd, &args).await {
                 return Err(rpc_frame(id, Err("Not available in remote".into())));
             }
             emit_in(
@@ -621,6 +627,17 @@ pub async fn spawn(
     port: u16,
     shutdown_rx: oneshot::Receiver<()>,
 ) -> Result<(), String> {
+    let listener = crate::lan::bind(port).await?;
+    tauri::async_runtime::spawn(serve(listener, ctl, shutdown_rx));
+    Ok(())
+}
+
+/// Serves the web UI on `listener` until `shutdown_rx` fires.
+async fn serve(
+    listener: tokio::net::TcpListener,
+    ctl: Arc<WebuiCtl>,
+    shutdown_rx: oneshot::Receiver<()>,
+) {
     let state = AppStateFull {
         ctl: ctl.clone(),
         cache: Arc::new(Mutex::new(HashMap::new())),
@@ -643,29 +660,134 @@ pub async fn spawn(
         .with_state(state);
 
     let app = ws.merge(pages);
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
-        .await
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::AddrInUse {
-                format!("Port {port} is already in use")
-            } else {
-                e.to_string()
-            }
-        })?;
-
-    tauri::async_runtime::spawn(async move {
-        let _ = axum::serve(listener, app)
-            .with_graceful_shutdown(async {
-                let _ = shutdown_rx.await;
-            })
-            .await;
-    });
-    Ok(())
+    let _ = axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = shutdown_rx.await;
+        })
+        .await;
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{is_vite_client, parse_url_target};
+    use super::{is_vite_client, parse_url_target, serve};
+    use crate::webui::WebuiCtl;
+    use futures_util::{SinkExt, StreamExt};
+    use std::sync::Arc;
+    use std::time::Duration;
+    use tokio::sync::oneshot;
+    use tokio_tungstenite::{connect_async, tungstenite};
+
+    /// A server on a free port with `token` as its access token.
+    async fn start(token: &str) -> (Arc<WebuiCtl>, u16, oneshot::Sender<()>) {
+        let ctl = WebuiCtl::for_test(token, &[]);
+        let listener = crate::lan::bind(0).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (stop, stopped) = oneshot::channel();
+        tokio::spawn(serve(listener, Arc::clone(&ctl), stopped));
+        (ctl, port, stop)
+    }
+
+    async fn next_text<S>(socket: &mut S) -> serde_json::Value
+    where
+        S: StreamExt<Item = Result<tungstenite::Message, tungstenite::Error>> + Unpin,
+    {
+        loop {
+            let message = tokio::time::timeout(Duration::from_secs(3), socket.next())
+                .await
+                .expect("no answer from the server")
+                .expect("the connection closed")
+                .unwrap();
+            if let tungstenite::Message::Text(text) = message {
+                return serde_json::from_str(text.as_str()).unwrap();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn websocket_needs_the_token() {
+        let (_ctl, port, _stop) = start("abc234").await;
+        let url = |token: &str| format!("ws://127.0.0.1:{port}/__sn/ws?t={token}");
+        assert!(connect_async(url("abc234")).await.is_ok());
+        for wrong in ["abc235", "abc23", ""] {
+            let refused = connect_async(url(wrong)).await.unwrap_err();
+            let tungstenite::Error::Http(response) = refused else {
+                panic!("expected an HTTP refusal, got {refused:?}");
+            };
+            assert_eq!(response.status(), 403, "token {wrong:?}");
+        }
+    }
+
+    /// Switching the web UI off, or restarting it with another token, has to
+    /// lock out the browsers that are already connected as well.
+    #[tokio::test]
+    async fn stopping_the_server_closes_open_websockets() {
+        let (ctl, port, stop) = start("abc234").await;
+        let (mut socket, _) =
+            connect_async(format!("ws://127.0.0.1:{port}/__sn/ws?t=abc234")).await.unwrap();
+        assert_eq!(next_text(&mut socket).await["type"], "snapshot");
+
+        // What `stop_inner` does.
+        let _ = stop.send(());
+        ctl.sessions.end_all();
+
+        let closed = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                match socket.next().await {
+                    None | Some(Err(_)) | Some(Ok(tungstenite::Message::Close(_))) => break,
+                    Some(Ok(_)) => {}
+                }
+            }
+        })
+        .await;
+        assert!(closed.is_ok(), "the connection stayed open after the server stopped");
+    }
+
+    /// A request that was on its way when the server stopped must not open a
+    /// connection: nothing would end it again.
+    #[tokio::test]
+    async fn a_stopped_server_lets_no_websocket_in() {
+        let (ctl, port, _stop) = start("abc234").await;
+        // Stopped, with the listener still answering what it had accepted.
+        ctl.sessions.end_all();
+        let refused = connect_async(format!("ws://127.0.0.1:{port}/__sn/ws?t=abc234"))
+            .await
+            .unwrap_err();
+        let tungstenite::Error::Http(response) = refused else {
+            panic!("expected an HTTP refusal, got {refused:?}");
+        };
+        assert_eq!(response.status(), 503);
+    }
+
+    /// A browser may only ask for commands on the list, and file commands
+    /// only for paths inside the folders the desktop published. Both are
+    /// answered by the server itself; nothing reaches the desktop.
+    #[tokio::test]
+    async fn refuses_commands_and_paths_outside_what_was_published() {
+        let dir = tempfile::tempdir().unwrap();
+        let secret = dir.path().join("secret.txt");
+        std::fs::write(&secret, b"secret").unwrap();
+        let (_ctl, port, _stop) = start("abc234").await;
+        let (mut socket, _) =
+            connect_async(format!("ws://127.0.0.1:{port}/__sn/ws?t=abc234")).await.unwrap();
+        assert_eq!(next_text(&mut socket).await["type"], "snapshot");
+
+        let requests = [
+            serde_json::json!({ "type": "rpc", "id": 1, "cmd": "delete_file_abs", "args": { "path": secret } }),
+            serde_json::json!({ "type": "rpc", "id": 2, "cmd": "read_text_file_abs", "args": { "path": secret } }),
+            serde_json::json!({ "type": "rpc", "id": 3, "cmd": "list_dir_files_abs", "args": { "dir": dir.path() } }),
+            // A file that is no sound of the board, and another machine.
+            serde_json::json!({ "type": "rpc", "id": 4, "cmd": "play_sound", "args": { "soundPath": secret } }),
+            serde_json::json!({ "type": "rpc", "id": 5, "cmd": "read_text_file_abs", "args": { "path": r"\\evil-host\share\x" } }),
+        ];
+        for request in requests {
+            let id = request["id"].clone();
+            socket.send(tungstenite::Message::text(request.to_string())).await.unwrap();
+            let answer = next_text(&mut socket).await;
+            assert_eq!(answer["type"], "rpcResult");
+            assert_eq!(answer["id"], id);
+            assert_eq!(answer["error"], "Not available in remote");
+        }
+    }
 
     #[test]
     fn vite_client_path_is_stubbed() {

@@ -49,10 +49,16 @@ function normPath(p: string) {
   return (p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 }
 
+/**
+ * Whether `path` lies inside `root`. A path with `..` in it is refused
+ * outright: `themes/../../secret` starts with the themes folder and ends
+ * somewhere else. (The server resolves and checks the path as well.)
+ */
 function under(path: string, root: string) {
   if (!path || !root) return false
   const a = normPath(path)
   const b = normPath(root)
+  if (a.split('/').includes('..')) return false
   return a === b || a.startsWith(b + '/')
 }
 
@@ -340,6 +346,15 @@ async function allowGifPaths(result: unknown) {
   if (files.length) await publish('allow', { files })
 }
 
+/** Commands that open the audio file they are given, and the argument it is in. */
+const SOUND_PATH_ARG: Record<string, string | undefined> = {
+  play_sound: 'soundPath',
+  get_sound_duration: 'soundPath',
+  get_file_waveform: 'path',
+  get_file_waveform_peaks: 'path',
+  is_sound_pumping: 'path',
+}
+
 function pathAllowed(cmd: string, args: Record<string, unknown>) {
   const appSettings = useAppSettingsStore()
   const json = useJsonHandelingStore()
@@ -348,6 +363,16 @@ function pathAllowed(cmd: string, args: Record<string, unknown>) {
     return under(String(args.path || ''), themes)
   }
   if (cmd === 'list_dir_files_abs') return under(String(args.dir || ''), themes)
+  // Playing or measuring a file opens it: only the sounds of the board, by
+  // the path the board has for them. (The server checks the same.)
+  const sound = SOUND_PATH_ARG[cmd]
+  if (sound) {
+    // `play_sound` with `active` set stops the sound of that path and opens
+    // nothing; it has to work for a sound that left the board while playing.
+    if (cmd === 'play_sound' && args.active === true) return true
+    const path = args[sound]
+    return typeof path === 'string' && json.configFile.files.some((file) => file.path === path)
+  }
   if (cmd === 'gif_cache_paths') {
     return normPath(String(args.projectDb || '')) === normPath(json.currentProjectPath || '')
   }

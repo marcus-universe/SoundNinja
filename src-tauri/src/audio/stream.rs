@@ -53,6 +53,22 @@ struct Shared {
 }
 
 impl Shared {
+    fn new(path: String, sample_rate: SampleRate, channels: ChannelCount) -> Self {
+        Self {
+            chunks: RwLock::new(Vec::new()),
+            samples_ready: AtomicUsize::new(0),
+            consumed: AtomicUsize::new(0),
+            done: AtomicBool::new(false),
+            complete: AtomicBool::new(false),
+            cancel: AtomicBool::new(false),
+            duration_bits: AtomicU64::new(0),
+            sample_rate,
+            channels,
+            path,
+            peaks: Mutex::new(PeakAcc::new()),
+        }
+    }
+
     fn duration_secs(&self) -> f64 {
         f64::from_bits(self.duration_bits.load(Ordering::Relaxed))
     }
@@ -200,19 +216,7 @@ pub fn start(
     dst_rate: SampleRate,
     dst_channels: ChannelCount,
 ) -> Result<PumpHandle, String> {
-    let shared = Arc::new(Shared {
-        chunks: RwLock::new(Vec::new()),
-        samples_ready: AtomicUsize::new(0),
-        consumed: AtomicUsize::new(0),
-        done: AtomicBool::new(false),
-        complete: AtomicBool::new(false),
-        cancel: AtomicBool::new(false),
-        duration_bits: AtomicU64::new(0),
-        sample_rate: dst_rate,
-        channels: dst_channels,
-        path,
-        peaks: Mutex::new(PeakAcc::new()),
-    });
+    let shared = Arc::new(Shared::new(path, dst_rate, dst_channels));
     if let Some(secs) = super::cache::cached_duration(&shared.path) {
         shared.set_duration(secs);
     }
@@ -224,7 +228,7 @@ pub fn start(
         .spawn(move || pump_loop(&pump_shared))
         .map_err(|e| e.to_string())?;
 
-    wait_preroll(&shared)?;
+    preroll_or_cancel(&shared, PREROLL_TIMEOUT)?;
     // Fallback only: metadata/hint already frozen on Shared when the container
     // reported a length. Do not let preroll overwrite that timeline.
     if shared.duration_secs() <= 0.0 {
@@ -236,7 +240,16 @@ pub fn start(
     Ok(PumpHandle { shared })
 }
 
-fn wait_preroll(shared: &Shared) -> Result<(), String> {
+/// Waits for the preroll and gives the pump up when it does not come.
+///
+/// Nobody plays a pump whose start failed. Left alone it would go on reading
+/// a file that is slow to arrive (a network share, a disk that is waking up)
+/// and decode all of it into memory for nothing.
+fn preroll_or_cancel(shared: &Shared, timeout: Duration) -> Result<(), String> {
+    wait_preroll(shared, timeout).inspect_err(|_| shared.cancel.store(true, Ordering::Release))
+}
+
+fn wait_preroll(shared: &Shared, timeout: Duration) -> Result<(), String> {
     let channels = shared.channels.get() as usize;
     let need = ((PREROLL_SECS * shared.samples_per_sec()) as usize).max(channels * 64);
     let t0 = Instant::now();
@@ -251,7 +264,7 @@ fn wait_preroll(shared: &Shared) -> Result<(), String> {
             }
             return Ok(());
         }
-        if t0.elapsed() > PREROLL_TIMEOUT {
+        if t0.elapsed() > timeout {
             if ready == 0 {
                 return Err("Preroll timed out".into());
             }
@@ -727,24 +740,44 @@ mod tests {
         write_wav(&path, 8_000, 1, 4_000, tone);
         let path = path.to_string_lossy().into_owned();
 
-        let shared = Arc::new(Shared {
-            chunks: RwLock::new(Vec::new()),
-            samples_ready: AtomicUsize::new(0),
-            consumed: AtomicUsize::new(0),
-            done: AtomicBool::new(false),
-            complete: AtomicBool::new(false),
-            cancel: AtomicBool::new(true),
-            duration_bits: AtomicU64::new(0),
-            sample_rate: rate(8_000),
-            channels: channels(1),
-            path: path.clone(),
-            peaks: Mutex::new(PeakAcc::new()),
-        });
+        let shared = Arc::new(Shared::new(path.clone(), rate(8_000), channels(1)));
+        shared.cancel.store(true, Ordering::Release);
         register(&shared);
         assert!(is_decoding(&path));
         pump_loop(&shared);
         assert!(!is_decoding(&path));
         assert!(pump_waveform(&path).is_none());
         assert!(super::super::pcm::peek(&path, rate(8_000), channels(1)).is_none());
+    }
+
+    /// A file that does not start to arrive in time is not played, and its
+    /// pump must not go on decoding it in the background.
+    #[test]
+    fn a_pump_whose_preroll_never_comes_is_given_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("slow.wav");
+        write_wav(&path, 8_000, 1, 4_000, tone);
+        let path = path.to_string_lossy().into_owned();
+
+        // No pump thread yet: nothing gets ready, as with a file that hangs.
+        let shared = Arc::new(Shared::new(path.clone(), rate(8_000), channels(1)));
+        register(&shared);
+        let refused = preroll_or_cancel(&shared, Duration::from_millis(30));
+        assert_eq!(refused, Err("Preroll timed out".to_string()));
+
+        // The pump finds itself cancelled when it gets to run, and publishes
+        // nothing.
+        pump_loop(&shared);
+        assert_eq!(shared.samples_ready.load(Ordering::Acquire), 0);
+        assert!(!is_decoding(&path));
+        assert!(super::super::pcm::peek(&path, rate(8_000), channels(1)).is_none());
+    }
+
+    #[test]
+    fn a_pump_that_delivers_in_time_is_kept() {
+        let shared = Shared::new("ready.wav".into(), rate(8_000), channels(1));
+        shared.samples_ready.store(8_000, Ordering::Release);
+        assert_eq!(preroll_or_cancel(&shared, Duration::from_millis(30)), Ok(()));
+        assert!(!shared.cancel.load(Ordering::Acquire));
     }
 }

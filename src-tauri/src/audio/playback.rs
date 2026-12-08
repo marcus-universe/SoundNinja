@@ -5,12 +5,13 @@ use rodio::{
 use serde::Serialize;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::Emitter;
 
 use super::devices::{is_default_name, resolve_output_device};
+use super::health::{Probe, Pulse, Sign, StreamHealth};
 use super::stream::PumpHandle;
 
 // --- Global output volume (stored as f32 bits in an atomic) ---
@@ -305,6 +306,22 @@ struct AudioStream {
     /// Device, host, channel-map state and the output format sources are
     /// pre-converted to, so the mixer never resamples.
     ident: StreamIdent,
+    /// Set by the device when the stream ends underneath us (unplugged,
+    /// disabled, sound server gone).
+    health: Arc<StreamHealth>,
+    /// Running while the device reported something that may have ended the
+    /// stream, until it is known whether sound still goes through it.
+    watch: Option<StreamWatch>,
+    /// Whether the device took samples a moment ago, see [`stream_answers`].
+    pulse: Pulse,
+}
+
+/// A look, repeated by the audio thread, at whether a stream in doubt still
+/// plays.
+struct StreamWatch {
+    probe: Probe,
+    /// Where the sounds stood at the last look, see [`moving_positions`].
+    last: Vec<(String, Duration)>,
 }
 
 impl AudioStream {
@@ -331,7 +348,12 @@ impl AudioStream {
         if asio {
             builder = builder.with_buffer_size(rodio::cpal::BufferSize::Default);
         }
-        let device_sink = builder.open_stream().map_err(|e| e.to_string())?;
+        let health = Arc::new(StreamHealth::default());
+        let reporter = Arc::clone(&health);
+        let device_sink = builder
+            .with_error_callback(move |err| reporter.report(&err))
+            .open_stream()
+            .map_err(|e| e.to_string())?;
         let sample_rate = device_sink.config().sample_rate();
         let channels = device_sink.config().channel_count();
         publish_output_format(sample_rate, channels);
@@ -343,8 +365,163 @@ impl AudioStream {
             channels,
         };
         set_stream_ident(Some(ident.clone()));
-        Ok(Self { device_sink, ident })
+        let (pulse, heartbeat) = Pulse::new(channels, sample_rate);
+        device_sink.mixer().add(heartbeat);
+        Ok(Self { device_sink, ident, health, watch: None, pulse })
     }
+}
+
+/// Path and position of every sound that is not paused. Their positions only
+/// advance while the device takes samples from the mixer (a source that has
+/// run dry hands out silence, so its position moves all the same).
+fn moving_positions(playing: &[PlayingSound]) -> Vec<(String, Duration)> {
+    playing
+        .iter()
+        .filter(|sound| !sound.player.is_paused())
+        .map(|sound| (sound.path.clone(), sound.player.get_pos()))
+        .collect()
+}
+
+/// What two looks at the playing sounds, one after the other, say about the
+/// stream under them. A sound that was not there at the first look counts
+/// from its start.
+fn sign_of_life(before: &[(String, Duration)], now: &[(String, Duration)]) -> Sign {
+    if now.is_empty() {
+        return Sign::Unknown;
+    }
+    let advanced = now.iter().any(|(path, position)| {
+        let was = before.iter().find(|(known, _)| known == path).map_or(Duration::ZERO, |(_, at)| *at);
+        *position > was
+    });
+    if advanced {
+        Sign::Moved
+    } else {
+        Sign::Still
+    }
+}
+
+/// One look at a stream that reported an error which may have ended it (see
+/// [`super::health`]): do the playing sounds still advance? Declares the
+/// stream lost when they have not for too long. `positions` is only asked
+/// while there is a doubt to settle.
+fn look_at_stream(
+    watch: &mut Option<StreamWatch>,
+    health: &StreamHealth,
+    positions: impl FnOnce() -> Vec<(String, Duration)>,
+    now: Instant,
+) {
+    let fresh_doubt = health.take_doubt();
+    let Some(running) = watch.as_mut() else {
+        if fresh_doubt {
+            *watch = Some(StreamWatch { probe: Probe::start(now), last: positions() });
+        }
+        return;
+    };
+    let current = positions();
+    let sign = sign_of_life(&running.last, &current);
+    running.last = current;
+    match running.probe.look(now, sign, fresh_doubt) {
+        Some(true) => *watch = None,
+        Some(false) => {
+            *watch = None;
+            health.declare_lost();
+        }
+        None => {}
+    }
+}
+
+/// [`look_at_stream`] for the open stream. Called on every turn of the audio
+/// thread; costs nothing while no error came in.
+fn watch_stream(stream: &mut Option<AudioStream>, playing: &[PlayingSound]) {
+    if let Some(open) = stream.as_mut() {
+        let now = Instant::now();
+        open.pulse.feel(now);
+        look_at_stream(&mut open.watch, &open.health, || moving_positions(playing), now);
+    }
+}
+
+/// Whether nothing puts the stream in question at the moment: no error that
+/// may have ended it, no watch under way, not due to be reopened.
+fn stream_steady(stream: &AudioStream) -> bool {
+    stream.watch.is_none() && stream.health.steady()
+}
+
+/// Whether the stream can be waited on: nothing puts it in question, and the
+/// device took samples a moment ago.
+///
+/// The second half is for a stream that ended without reporting anything,
+/// and for an error report that is still on its way. It narrows that gap to
+/// the moment a pulse stays valid and does not close it: a stream can still
+/// end between this look and the wait that follows.
+fn stream_answers(stream: &mut AudioStream, now: Instant) -> bool {
+    stream.pulse.feel(now);
+    stream_steady(stream) && stream.pulse.beating(now)
+}
+
+/// Stops everything that plays and tells the frontend, sound by sound.
+fn end_all_playing(app: &tauri::AppHandle, playing: &mut Vec<PlayingSound>) {
+    for s in playing.drain(..) {
+        s.ready.cancel();
+        s.player.stop();
+        let _ = app.emit("sound_finished", s.path);
+    }
+}
+
+/// What the frontend is told when a sound cannot be heard (`sound_error`).
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SoundError {
+    /// `deviceLost`: the device went away while it was playing.
+    /// `deviceUnavailable`: it could not be opened for a play.
+    kind: &'static str,
+    /// Name of the device; may be the "default" sentinel when it never opened.
+    device: String,
+    /// What the audio backend said, for the details of the message.
+    detail: String,
+}
+
+/// Closes a stream whose device went away. Returns the device's name and what
+/// it reported, `None` when the stream is fine or there is none.
+fn take_lost_stream(stream: &mut Option<AudioStream>) -> Option<(String, String)> {
+    let open = stream.as_ref()?;
+    let detail = open.health.lost()?;
+    let device = open.ident.device_name.clone();
+    close_stream(stream);
+    Some((device, detail))
+}
+
+/// Ends what played on a stream whose device went away, and says so.
+///
+/// The players of such a stream are never drained again, so their sounds
+/// would stay lit in the UI for good. The next play opens a stream anew; with
+/// the "default" device that is whatever the system switched to.
+fn end_lost_stream(
+    app: &tauri::AppHandle,
+    stream: &mut Option<AudioStream>,
+    playing: &mut Vec<PlayingSound>,
+) {
+    let Some((device, detail)) = take_lost_stream(stream) else {
+        return;
+    };
+    eprintln!("Audio device '{device}' is gone: {detail}");
+    // Nothing was playing: nothing to tell. The next play just reopens.
+    if playing.is_empty() {
+        return;
+    }
+    end_all_playing(app, playing);
+    let _ = app.emit("sound_error", SoundError { kind: "deviceLost", device, detail });
+    sync_playing_list(app, playing);
+}
+
+/// The look the audio thread takes at its stream on every turn: follow up on
+/// doubtful errors, then end what played on a stream that is gone.
+fn check_stream(
+    app: &tauri::AppHandle,
+    stream: &mut Option<AudioStream>,
+    playing: &mut Vec<PlayingSound>,
+) {
+    watch_stream(stream, playing);
+    end_lost_stream(app, stream, playing);
 }
 
 /// Drop the stream and withdraw its published identity in one step, so no
@@ -487,28 +664,69 @@ pub fn prepare_play(
     Ok((Ready::Growing(handle), duration))
 }
 
-/// Ensures the stream targets `device_name`/`host_name`, reopening only when they changed.
+/// Whether an open stream can take the next play.
+///
+/// `serves` is whether it was opened for the device the play asks for. A
+/// stream that asked to be opened anew (`outdated`) is kept while sounds play
+/// on it: it usually still carries them, and closing it would cut them off.
+/// With nothing playing (`idle`) it is replaced, which on Windows is what
+/// makes the next sound come out of a newly chosen default device.
+fn stream_usable(serves: bool, lost: bool, outdated: bool, idle: bool) -> bool {
+    serves && !lost && !(outdated && idle)
+}
+
+/// Closes the open stream unless it can take a play on `device_name` /
+/// `host_name`. Returns whether a stream was closed. Sounds that still play
+/// were on it; the caller has to end them, nothing drains them any more.
+fn release_unusable_stream(
+    stream: &mut Option<AudioStream>,
+    device_name: &str,
+    host_name: Option<&str>,
+    idle: bool,
+) -> bool {
+    let mapped = super::channel_map::output_enabled();
+    let Some(open) = stream.as_ref() else {
+        return false;
+    };
+    let serves = stream_matches(&open.ident, device_name, host_name, mapped);
+    if stream_usable(serves, open.health.lost().is_some(), open.health.outdated(), idle) {
+        return false;
+    }
+    close_stream(stream);
+    true
+}
+
+/// Opens the stream for `device_name` / `host_name` if none is open.
+/// `after_close`: a stream was closed just before, and the device is given a
+/// moment to let go of it.
+fn open_stream(
+    stream: &mut Option<AudioStream>,
+    device_name: &str,
+    host_name: Option<&str>,
+    after_close: bool,
+) -> Result<(), String> {
+    if stream.is_some() {
+        return Ok(());
+    }
+    if after_close {
+        let asio = super::devices::is_asio_host_name(host_name);
+        thread::sleep(Duration::from_millis(if asio { 250 } else { 100 }));
+    }
+    *stream = Some(AudioStream::open(device_name, host_name)?);
+    Ok(())
+}
+
+/// Ensures the stream targets `device_name`/`host_name`, reopening only when
+/// it has to (see [`stream_usable`]). For callers with nothing playing; a
+/// play goes through the two steps itself, to end the sounds of a stream it
+/// closes.
 fn ensure_stream(
     stream: &mut Option<AudioStream>,
     device_name: &str,
     host_name: Option<&str>,
 ) -> Result<(), String> {
-    let mapped = super::channel_map::output_enabled();
-    let asio = super::devices::is_asio_host_name(host_name);
-    let reusable = stream
-        .as_ref()
-        .is_some_and(|s| stream_matches(&s.ident, device_name, host_name, mapped));
-    if reusable {
-        return Ok(());
-    }
-
-    let had_stream = stream.is_some();
-    close_stream(stream);
-    if had_stream {
-        thread::sleep(Duration::from_millis(if asio { 250 } else { 100 }));
-    }
-    *stream = Some(AudioStream::open(device_name, host_name)?);
-    Ok(())
+    let released = release_unusable_stream(stream, device_name, host_name, true);
+    open_stream(stream, device_name, host_name, released)
 }
 
 /// Pause after stopping players in a non-overlap play. See the Play handler.
@@ -599,7 +817,7 @@ fn clamp_seek_pos(position_secs: f64, duration_secs: f64) -> f64 {
 fn seek_playing_slot(
     playing: &mut [PlayingSound],
     i: usize,
-    stream: &AudioStream,
+    stream: &mut AudioStream,
     position_secs: f64,
 ) {
     let was_paused = playing[i].player.is_paused();
@@ -625,7 +843,11 @@ fn seek_playing_slot(
     // 1) In-place seek while playing (typically 0–5 ms when supported).
     //    Skip when paused: rodio applies seek via periodic_access which needs
     //    sample pulls, and briefly unpausing would click. Rebuild instead.
-    if !was_paused {
+    //    Skip as well unless the stream is known to run: rodio waits for the
+    //    device to take samples before it answers, without a time limit, and
+    //    a stream that has ended never takes any. This thread would hang and
+    //    with it every play and stop that follows.
+    if !was_paused && stream_answers(stream, Instant::now()) {
         let in_place_ok = playing[i].player.try_seek(target).is_ok()
             && (playing[i].player.get_pos().as_secs_f64() - clamped).abs() <= 0.35;
         if in_place_ok {
@@ -710,6 +932,8 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
         let mut playing: Vec<PlayingSound> = Vec::new();
 
         loop {
+            check_stream(&app_handle, &mut stream, &mut playing);
+
             let mut finished_any = false;
             // Adopt metadata/hint, or the exact length once the pump reached
             // EOF. Runs before the restart pass below, which may replace a
@@ -765,15 +989,14 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
                 batch.push(m);
             }
             coalesce_seeks(&mut batch);
+            // While idle this thread sleeps in `recv`, so a device that went
+            // away in that time is only noticed now.
+            check_stream(&app_handle, &mut stream, &mut playing);
 
             for msg in batch {
             match msg {
                 AudioMsg::Stop => {
-                    for s in playing.drain(..) {
-                        s.ready.cancel();
-                        s.player.stop();
-                        let _ = app_handle.emit("sound_finished", s.path);
-                    }
+                    end_all_playing(&app_handle, &mut playing);
                     sync_playing_list(&app_handle, &playing);
                 }
 
@@ -827,11 +1050,7 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
                     queued_at,
                 } => {
                     if !overlap && !playing.is_empty() {
-                        for s in playing.drain(..) {
-                            s.ready.cancel();
-                            s.player.stop();
-                            let _ = app_handle.emit("sound_finished", s.path);
-                        }
+                        end_all_playing(&app_handle, &mut playing);
                         // The mixer stays open across sounds, so there is no
                         // device to wait for. A short pause only lets the
                         // stopped players leave the mixer before the new one
@@ -839,10 +1058,31 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
                         thread::sleep(STOP_SETTLE);
                     }
 
-                    if let Err(e) = ensure_stream(&mut stream, &device_name, host_name.as_deref()) {
+                    // A device that went away while this play was on its way:
+                    // its sounds are ended, and the user told, before the new
+                    // one goes to a stream opened anew.
+                    end_lost_stream(&app_handle, &mut stream, &mut playing);
+                    let host = host_name.as_deref();
+                    let released =
+                        release_unusable_stream(&mut stream, &device_name, host, playing.is_empty());
+                    if released {
+                        // Another device was picked for this play. The sounds
+                        // still playing were on the stream that is closed now
+                        // and would stay lit for good.
+                        end_all_playing(&app_handle, &mut playing);
+                    }
+
+                    if let Err(e) = open_stream(&mut stream, &device_name, host, released) {
                         eprintln!("Failed to open audio device: {}", e);
                         ready.cancel();
-                        let _ = app_handle.emit("sound_error", e);
+                        let _ = app_handle.emit(
+                            "sound_error",
+                            SoundError {
+                                kind: "deviceUnavailable",
+                                device: device_name.clone(),
+                                detail: e,
+                            },
+                        );
                         // The frontend marked this sound active when it sent the
                         // play; without this it would stay lit forever.
                         let _ = app_handle.emit("sound_finished", path);
@@ -850,7 +1090,7 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
                         continue;
                     }
 
-                    let st = stream.as_ref().expect("ensure_stream guarantees Some on Ok");
+                    let st = stream.as_ref().expect("open_stream guarantees Some on Ok");
                     let new_player = Player::connect_new(st.device_sink.mixer());
                     let sound_volume = volume.clamp(0.0, 1.0);
                     new_player.set_volume(effective_volume(sound_volume));
@@ -892,7 +1132,7 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
                         Some(p) => playing.iter().position(|s| s.path == p),
                         None => (!playing.is_empty()).then_some(0),
                     };
-                    if let (Some(i), Some(st)) = (idx, stream.as_ref()) {
+                    if let (Some(i), Some(st)) = (idx, stream.as_mut()) {
                         seek_playing_slot(&mut playing, i, st, position_secs);
                         sync_playing_list(&app_handle, &playing);
                     }
@@ -1089,10 +1329,14 @@ pub fn set_asio_channel_map(
 #[cfg(test)]
 mod tests {
     use super::{
-        close_stream, ensure_stream, prewarm_allowed, resolve_play_format, stream_format_for,
-        stream_matches, StreamIdent,
+        close_stream, ensure_stream, look_at_stream, prewarm_allowed, release_unusable_stream,
+        resolve_play_format, sign_of_life, stream_answers, stream_format_for, stream_matches,
+        stream_steady, stream_usable, take_lost_stream, watch_stream, StreamIdent,
     };
+    use crate::audio::health::{Sign, StreamHealth};
+    use rodio::cpal::{Error, ErrorKind};
     use rodio::{ChannelCount, Player, SampleRate};
+    use std::sync::Arc;
     use std::time::{Duration, Instant};
 
     fn ident(device: &str, host: Option<&str>, mapped: bool) -> StreamIdent {
@@ -1167,6 +1411,169 @@ mod tests {
 
         close_stream(&mut stream);
         assert_eq!(stream_format_for("default", None), None);
+    }
+
+    /// A stream whose device reported that it is gone is closed, withdrawn as
+    /// a source of the decode format, and not handed to the next play. Opens
+    /// the real default device, hence `RUN_SLOW_TESTS`.
+    #[test]
+    fn a_stream_whose_device_went_away_is_closed_and_reopened() {
+        if std::env::var("RUN_SLOW_TESTS").is_err() {
+            return;
+        }
+        let mut stream = None;
+        if let Err(e) = ensure_stream(&mut stream, "default", None) {
+            eprintln!("skip: no usable output device ({e})");
+            return;
+        }
+        assert_eq!(take_lost_stream(&mut stream), None);
+        assert!(stream.is_some());
+        assert!(stream_steady(stream.as_ref().unwrap()));
+
+        // The device takes samples although nothing plays, so the audio
+        // thread, which looks every 50 ms, finds a stream it can wait on.
+        let answers = (0..40).any(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            stream_answers(stream.as_mut().unwrap(), Instant::now())
+        });
+        assert!(answers, "an open stream with no pulse");
+
+        // A glitch is not the end of the stream.
+        let health = Arc::clone(&stream.as_ref().unwrap().health);
+        health.report(&ErrorKind::Xrun.into());
+        assert_eq!(take_lost_stream(&mut stream), None);
+        assert!(stream_steady(stream.as_ref().unwrap()));
+
+        // What the device callback does when the device is unplugged. A play
+        // that comes before anyone looked gets a new stream, not the dead one.
+        health.report(&Error::with_message(ErrorKind::DeviceNotAvailable, "unplugged"));
+        ensure_stream(&mut stream, "default", None).unwrap();
+        let reopened = Arc::clone(&stream.as_ref().unwrap().health);
+        assert!(!Arc::ptr_eq(&health, &reopened));
+        assert_eq!(take_lost_stream(&mut stream), None);
+
+        // Asked to be opened anew (Windows: the default device changed). It
+        // stays while sounds play on it and is replaced once nothing does.
+        reopened.report(&Error::with_message(ErrorKind::StreamInvalidated, "default changed"));
+        assert_eq!(take_lost_stream(&mut stream), None);
+        assert!(!release_unusable_stream(&mut stream, "default", None, false));
+        assert!(stream.is_some());
+        assert!(!stream_steady(stream.as_ref().unwrap()), "no waiting on this stream");
+        assert!(!stream_answers(stream.as_mut().unwrap(), Instant::now()));
+        // Nothing plays, so there is nothing to go by: the watch keeps
+        // looking and does not give the stream up.
+        watch_stream(&mut stream, &[]);
+        watch_stream(&mut stream, &[]);
+        assert_eq!(take_lost_stream(&mut stream), None);
+        ensure_stream(&mut stream, "default", None).unwrap();
+        let again = Arc::clone(&stream.as_ref().unwrap().health);
+        assert!(!Arc::ptr_eq(&reopened, &again));
+
+        again.report(&Error::with_message(ErrorKind::DeviceNotAvailable, "switched off"));
+        let name = stream.as_ref().unwrap().ident.device_name.clone();
+        let (device, detail) = take_lost_stream(&mut stream).expect("the stream is gone");
+        assert_eq!(device, name);
+        assert!(detail.contains("switched off"), "{detail}");
+        assert!(stream.is_none());
+        assert_eq!(stream_format_for("default", None), None);
+    }
+
+    fn at(path: &str, ms: u64) -> (String, Duration) {
+        (path.to_string(), Duration::from_millis(ms))
+    }
+
+    /// The device reported an error that says nothing either way, and the
+    /// sound that plays stands still from then on: the stream is gone, and
+    /// the audio thread has to find that out by itself.
+    #[test]
+    fn a_stream_whose_sounds_stand_still_after_an_error_is_declared_lost() {
+        let start = Instant::now();
+        let health = StreamHealth::default();
+        let mut watch = None;
+
+        // No error, no watch, and nobody is asked where the sounds stand.
+        look_at_stream(&mut watch, &health, || panic!("nothing to settle"), start);
+        assert!(watch.is_none());
+
+        health.report(&Error::with_message(ErrorKind::BackendError, "0x88890004"));
+        for tick in 0..=20u64 {
+            let now = start + Duration::from_millis(tick * 50);
+            look_at_stream(&mut watch, &health, || vec![at("a", 400)], now);
+        }
+        let reason = health.lost().expect("nothing moved for a second");
+        assert!(reason.contains("0x88890004"), "{reason}");
+        assert!(watch.is_none());
+    }
+
+    #[test]
+    fn a_stream_whose_sounds_go_on_after_an_error_is_kept() {
+        let start = Instant::now();
+        let health = StreamHealth::default();
+        let mut watch = None;
+        health.report(&ErrorKind::StreamInvalidated.into());
+        for tick in 0..=40u64 {
+            let now = start + Duration::from_millis(tick * 50);
+            look_at_stream(&mut watch, &health, || vec![at("a", 400 + tick * 50)], now);
+        }
+        assert_eq!(health.lost(), None);
+        assert!(watch.is_none(), "settled: it plays");
+        assert!(health.outdated(), "and is still to be reopened once nothing plays");
+    }
+
+    /// With everything paused, or nothing playing, there is nothing to go by.
+    #[test]
+    fn a_stream_with_nothing_moving_on_purpose_is_not_given_up() {
+        let start = Instant::now();
+        let health = StreamHealth::default();
+        let mut watch = None;
+        health.report(&ErrorKind::BackendError.into());
+        for tick in 0..=100u64 {
+            look_at_stream(&mut watch, &health, Vec::new, start + Duration::from_millis(tick * 50));
+        }
+        assert_eq!(health.lost(), None);
+        assert!(watch.is_some(), "still to be settled by the next sound");
+    }
+
+    /// A host that repeats its error on every turn, with the device dead.
+    #[test]
+    fn an_error_that_keeps_coming_does_not_hide_a_dead_stream() {
+        let start = Instant::now();
+        let health = StreamHealth::default();
+        let mut watch = None;
+        for tick in 0..=20u64 {
+            health.report(&ErrorKind::BackendError.into());
+            let now = start + Duration::from_millis(tick * 50);
+            look_at_stream(&mut watch, &health, || vec![at("a", 400)], now);
+        }
+        assert!(health.lost().is_some());
+    }
+
+    #[test]
+    fn a_stream_takes_the_next_play_unless_it_is_gone_or_due_to_be_reopened() {
+        // serves the device, lost, outdated, idle
+        assert!(stream_usable(true, false, false, true));
+        assert!(stream_usable(true, false, false, false));
+        assert!(!stream_usable(false, false, false, false), "opened for another device");
+        assert!(!stream_usable(true, true, false, false), "gone");
+        // Sounds play on it: cutting them off is worse than playing one more
+        // on the device they are on.
+        assert!(stream_usable(true, false, true, false));
+        assert!(!stream_usable(true, false, true, true));
+    }
+
+    #[test]
+    fn playing_sounds_that_advance_show_the_stream_is_alive() {
+        // Nothing plays, or everything is paused: nothing to go by.
+        assert_eq!(sign_of_life(&[at("a", 100)], &[]), Sign::Unknown);
+        assert_eq!(sign_of_life(&[at("a", 100)], &[at("a", 100)]), Sign::Still);
+        assert_eq!(sign_of_life(&[at("a", 100)], &[at("a", 150)]), Sign::Moved);
+        // One of several is enough.
+        assert_eq!(sign_of_life(&[at("a", 100), at("b", 0)], &[at("a", 100), at("b", 5)]), Sign::Moved);
+        // A sound started since the last look counts from its start.
+        assert_eq!(sign_of_life(&[], &[at("new", 0)]), Sign::Still);
+        assert_eq!(sign_of_life(&[], &[at("new", 20)]), Sign::Moved);
+        // Jumping back (a loop that started over, a seek) is no sign of life.
+        assert_eq!(sign_of_life(&[at("a", 900)], &[at("a", 0)]), Sign::Still);
     }
 
     /// End to end through the real output device: decoder, mixer, device
