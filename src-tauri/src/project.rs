@@ -777,6 +777,13 @@ pub struct CommitOptions {
     /// saves unconditionally.
     #[serde(default)]
     pub expected_stamp: Option<ProjectStamp>,
+    /// The caller found no project at this path (no file, or one without any
+    /// table) and is about to create it. If the file holds tables by the time
+    /// the save has the write lock, something else put a project there, and
+    /// the save is refused with [`PROJECT_CHANGED`] instead of writing an
+    /// empty board over it.
+    #[serde(default)]
+    pub expect_new: bool,
 }
 
 // ── Save progress ─────────────────────────────────────────────────────────────
@@ -1382,6 +1389,17 @@ pub(crate) async fn commit_with(
         let now = stamp_of(path);
         if options.expected_stamp.is_some() && !same_content(options.expected_stamp, now) {
             return Err(changed_error());
+        }
+        if options.expect_new {
+            let tables: i64 = sqlx::query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(err)?
+                .try_get(0)
+                .map_err(err)?;
+            if tables > 0 {
+                return Err(changed_error());
+            }
         }
         before = now;
         let mut backup_ready = false;
@@ -2861,7 +2879,7 @@ mod tests {
             embed_gifs: Some(true),
             backup: true,
             progress: true,
-            expected_stamp: None,
+            ..Default::default()
         };
         let (progress, events) = recording_progress(&path);
         let report = commit_with(&path, &statements, &options, &none, &progress).await.unwrap();
@@ -3508,6 +3526,31 @@ mod tests {
         let answer = tokio::time::timeout(Duration::from_secs(10), asked).await;
         assert!(answer.expect("the query never returned").unwrap().is_err());
         assert_eq!(count(&path, "sounds").await, 1);
+    }
+
+    /// A file that was not there when the project was loaded (a sync tool was
+    /// replacing it, the drive hiccuped) loads as a new, empty project. Its
+    /// first save must not write that empty board over the real one.
+    #[tokio::test]
+    async fn a_save_that_creates_a_project_is_refused_when_one_is_there_by_then() {
+        let dir = tempfile::tempdir().unwrap();
+        let creating = CommitOptions { expect_new: true, ..Default::default() };
+
+        // Nothing there, or an empty file: the save creates the project.
+        let fresh = dir.path().join("fresh.sninja").to_string_lossy().into_owned();
+        commit(&fresh, &schema(), &creating, &GifDirs::default()).await.unwrap();
+        let placeholder = dir.path().join("empty.sninja").to_string_lossy().into_owned();
+        std::fs::write(&placeholder, b"").unwrap();
+        commit(&placeholder, &schema(), &creating, &GifDirs::default()).await.unwrap();
+
+        // A project is there after all.
+        let path = project_with_sounds(dir.path(), &["a", "b"]).await;
+        let before = std::fs::read(&path).unwrap();
+        let wipe = [stmt("DELETE FROM sounds", vec![])];
+        let refused = commit(&path, &wipe, &creating, &GifDirs::default()).await.unwrap_err();
+        assert!(refused.starts_with(PROJECT_CHANGED), "{refused}");
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert_eq!(count(&path, "sounds").await, 2);
     }
 
     #[tokio::test]
