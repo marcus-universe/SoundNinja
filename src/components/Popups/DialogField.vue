@@ -1,17 +1,17 @@
 <template>
   <Teleport to="body">
-    <div class="dialog-box" @click.self="closable && $emit('close')">
+    <ModalBase class="dialog-box" :labelledby="titleId" :closable="closable" @close="$emit('close')">
       <div class="dialog-panel flex_c_v gap1">
         <div class="dialog-header flex_c_h flex_space_between w100">
-          <h2 class="dialog-title">{{ title }}</h2>
+          <h1 :id="titleId" class="dialog-title">{{ title }}</h1>
           <DialogCloseButton v-if="closable" @close="$emit('close')" />
         </div>
-        <p v-if="errorMessage" class="dialog-error">{{ errorMessage }}</p>
-        <div class="dialog-content flex_c_v gap1">
+        <p v-if="errorMessage" class="dialog-error" role="alert">{{ errorMessage }}</p>
+        <div class="dialog-content flex_c_v gap1" data-dialog-content>
           <slot />
         </div>
       </div>
-    </div>
+    </ModalBase>
   </Teleport>
 </template>
 
@@ -23,4 +23,6 @@ defineProps({
   closable: { type: Boolean, default: true },
 })
 defineEmits(['close'])
+
+const titleId = useId()
 </script>

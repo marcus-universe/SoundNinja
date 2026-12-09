@@ -51,6 +51,7 @@
             <input
               class="ui-input gif-picker__search"
               type="search"
+              autofocus
               :placeholder="$t('gifPicker.localSearchPlaceholder')"
               v-model="localQuery"
             />
@@ -125,6 +126,7 @@
               <input
                 class="ui-input gif-picker__search"
                 type="search"
+                autofocus
                 :placeholder="$t('gifPicker.searchGifsnapPlaceholder')"
                 :disabled="loading"
                 v-model="gifsnap.query"
@@ -167,6 +169,7 @@
             <input
               class="ui-input gif-picker__search"
               type="search"
+              autofocus
               :placeholder="$t('gifPicker.searchPlaceholder')"
               :disabled="!hasKey || loading"
               v-model="klipy.query"

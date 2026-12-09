@@ -148,6 +148,9 @@ function onNative(event: Event) {
 function onKey(event: KeyboardEvent) {
   if (!linux.value || props.disabled) return
   if (event.key === 'Escape') {
+    // The list takes the key while it is open; only then does Escape reach
+    // the dialog the select may sit in.
+    if (open.value) event.preventDefault()
     open.value = false
     return
   }

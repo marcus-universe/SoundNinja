@@ -66,6 +66,11 @@
   }
 }
 
+// A dialog is open: the menus cannot be used until it is gone.
+.menubar--off {
+  opacity: 0.45;
+}
+
 .menubar {
   height: 2.6rem;
   display: flex;

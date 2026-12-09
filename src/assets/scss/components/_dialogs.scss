@@ -1,10 +1,58 @@
 @use '../abstracts/variables' as *;
 
+// Every modal is a native <dialog> (components/UI/ModalBase.vue). The dialog
+// is an empty, see-through box over the window; the scrim inside it is what
+// dims the page. No filter, transform or containment may go on the dialog:
+// the title bar and the menus that move into it while it is open are
+// positioned against the window, and any of those would tie them to the
+// dialog instead.
+.modal-base {
+  // What the browser gives a dialog and the app does not want.
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  // The dialog has the focus only when it holds nothing that could take it.
+  // It fills the window, so a ring around it would lie outside what is seen.
+  outline: none;
+  // Scrolling inside a dialog does not carry on into the board behind it.
+  overscroll-behavior: contain;
+
+  // The page is dimmed by the scrim, which a theme can style.
+  &::backdrop {
+    background: transparent;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  // The window can still be moved, minimised and closed while a dialog is
+  // open: the title bar lies above the scrim and above what floats.
+  > .titlebar-wrapper {
+    z-index: 12000;
+  }
+
+  // Being faded out by its parent (see useModalDialog.ts): closed, so out of
+  // the top layer and an ordinary box again. Drawn over the page, under the
+  // title bar, which is back in the page by now.
+  &--leaving {
+    display: block;
+    z-index: 9000;
+  }
+}
+
 .dialog-box {
   position: fixed;
   inset: 0;
-  // Above settings (100), context menu (1000), and titlebar (9999).
-  z-index: 11000;
+  // No z-index on a scrim: menus, tooltips and the drop hint are put into
+  // the dialog beside it and have to lie above it.
   display: flex;
   align-items: center;
   justify-content: center;
@@ -49,6 +97,7 @@
   font-size: var(--font-size-md, 1.6rem);
   font-weight: normal;
   line-height: 1.3;
+  text-align: start;
   background: transparent;
   outline: none;
   user-select: none;

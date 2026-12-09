@@ -12,7 +12,7 @@
   >
     <slot />
     <template v-if="!disabled">
-      <Teleport v-if="fixed" to="body">
+      <Teleport v-if="fixed" :to="overlayHost()">
         <span
           ref="tipRef"
           class="qtip__tip qtip__tip--fixed"
@@ -31,6 +31,8 @@
 </template>
 
 <script setup lang="ts">
+import { overlayHost } from '~/utils/overlayHost'
+
 const props = defineProps<{
   text: string
   /** Show tip below the trigger instead of above. */

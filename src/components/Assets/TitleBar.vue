@@ -1,4 +1,8 @@
 <template>
+  <!-- A modal dialog makes everything outside it inert. The title bar moves
+       into the open dialog, so the window can still be dragged, minimised
+       and closed; the menu bar stays switched off until the dialog is gone. -->
+  <Teleport :to="overlayHost()" :disabled="!modalOpen()">
   <div v-if="showCustomBar" class="titlebar-wrapper">
     <!-- Top row: app title + window controls -->
     <div class="titlebar" data-tauri-drag-region>
@@ -37,6 +41,8 @@
     <div
       v-if="showAppMenu"
       class="menubar"
+      :class="{ 'menubar--off': modalOpen() }"
+      :inert="modalOpen()"
       @mouseenter="cancelCloseMenu"
       @mouseleave="scheduleCloseMenu"
     >
@@ -88,12 +94,14 @@
       </div>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { platform } from '@tauri-apps/plugin-os'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { emit } from '@tauri-apps/api/event'
+import { modalOpen, overlayHost } from '~/utils/overlayHost'
 import { currentWindowTitle } from '~/utils/projectActivity'
 
 const appSettings = useAppSettingsStore()

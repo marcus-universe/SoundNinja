@@ -62,7 +62,6 @@
 .first-run {
   position: fixed;
   inset: 0;
-  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -82,8 +81,11 @@
 
 .first-run__title {
   margin: 0;
+  font-family: $fontBold;
   font-size: 1.8rem;
+  font-weight: normal;
   color: var(--color-text, #fff);
+  text-align: start;
 }
 
 .first-run__message {

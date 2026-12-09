@@ -1,7 +1,8 @@
 <template>
-  <div class="first-run">
+  <!-- Up until a language is chosen: nothing closes it but the button. -->
+  <ModalBase class="first-run" :labelledby="titleId" :closable="false">
     <div class="first-run__card">
-      <h2 class="first-run__title">{{ $t('firstRun.title') }}</h2>
+      <h1 :id="titleId" class="first-run__title">{{ $t('firstRun.title') }}</h1>
       <p class="first-run__message">{{ $t('firstRun.message') }}</p>
       <UISelect
         :model-value="selected"
@@ -13,11 +14,13 @@
         <UIButton @click="confirm">{{ $t('firstRun.continue') }}</UIButton>
       </div>
     </div>
-  </div>
+  </ModalBase>
 </template>
 
 <script setup lang="ts">
 import { isAppLocale, resolveAppLocale, type AppLocale } from '~/utils/locales'
+
+const titleId = useId()
 
 const emit = defineEmits<{
   done: [locale: AppLocale]

@@ -40,6 +40,7 @@
           <UIButton
             v-for="choice in appStore.choicePrompt.choices"
             :key="choice.id"
+            :autofocus="choice.id === choiceFocusId"
             @click="appStore.resolveChoice(choice.id)"
           >{{ choice.label }}</UIButton>
         </div>
@@ -219,6 +220,8 @@ watch(() => appStore.saveOptionsPrompt, (prompt) => {
 })
 
 const choiceHints = computed(() => (appStore.choicePrompt?.choices ?? []).filter((c) => c.hint))
+/** The answer that has the focus when the question opens: the first that loses nothing. */
+const choiceFocusId = computed(() => appStore.choicePrompt?.choices.find((c) => !c.danger)?.id)
 
 /**
  * Runs a save the user asked for and reports how it went. `blocking`: the

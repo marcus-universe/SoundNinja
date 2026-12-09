@@ -1,9 +1,10 @@
 <template>
   <Transition name="overlay-fade">
-    <div
+    <ModalBase
       v-if="appStore.activeOverlay === 'settings'"
       class="settings-overlay"
-      @click.self="appStore.setActiveOverlay(null)"
+      :label="$t('settings.title')"
+      @close="appStore.setActiveOverlay(null)"
     >
       <div class="settings-panel" :class="{ 'is-detail': phoneDetail }">
 
@@ -83,7 +84,7 @@
         </main>
 
       </div>
-    </div>
+    </ModalBase>
   </Transition>
 
   <SelectProjectDialog />

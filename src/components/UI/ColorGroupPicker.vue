@@ -146,7 +146,7 @@
       </div>
     </Teleport>
 
-    <Teleport v-else to="body">
+    <Teleport v-else :to="overlayHost()">
       <div
         v-if="open"
         ref="panelEl"
@@ -213,6 +213,7 @@
 </template>
 
 <script setup lang="ts">
+import { overlayHost } from '~/utils/overlayHost'
 import {
   type ColorOverride,
   isEmptyOverride,

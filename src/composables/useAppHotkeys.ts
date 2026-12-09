@@ -13,6 +13,7 @@ import { useAppSettingsStore } from '~/stores/appSettings'
 import { useProjectStore } from '~/stores/project'
 import { requestPlay, requestSearch, requestStopAll } from '~/utils/boardCommands'
 import { eventToCombo, type AppHotkeyAction } from '~/utils/hotkeys'
+import { modalOpen } from '~/utils/overlayHost'
 import type { Listen } from '~/utils/tauriEvents'
 import type { Teardown } from '~/utils/teardown'
 
@@ -35,6 +36,24 @@ function isEditable(target: EventTarget | null): boolean {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
   if (target instanceof HTMLElement && target.isContentEditable) return true
   return !!target.closest('[contenteditable="true"]')
+}
+
+/** What Enter and Space press when it has the focus. */
+const PRESSABLE = 'button, a[href], summary, [role="button"], [role="menuitem"], [role="option"], [role="tab"]'
+
+/**
+ * True when Enter or Space is meant for the control that has the focus, and
+ * not for a shortcut bound to the same key: in a dialog, where the focus is
+ * put on a button for exactly that, and wherever the keyboard moved the
+ * focus there. A button that was only clicked keeps the focus too, and there
+ * the shortcut still wins, so that Space as "stop all" works after a click.
+ */
+function pressesFocusedControl(e: KeyboardEvent): boolean {
+  if (e.key !== 'Enter' && e.key !== ' ') return false
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false
+  const target = e.target
+  if (!(target instanceof Element) || !target.matches(PRESSABLE)) return false
+  return modalOpen() || target.matches(':focus-visible')
 }
 
 /** Call during setup; `start` then begins listening once the project is open. */
@@ -96,6 +115,7 @@ export function useAppHotkeys(actions: HotkeyActions) {
       return
     }
     if (isEditable(e.target) || isEditable(document.activeElement)) return
+    if (pressesFocusedControl(e)) return
     for (const action of Object.keys(bound) as AppHotkeyAction[]) {
       if (bound[action] && bound[action] === combo) {
         e.preventDefault()

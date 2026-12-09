@@ -18,6 +18,11 @@ export interface ChoiceOption {
   label: string
   /** Hint shown under the button label. */
   hint?: string
+  /**
+   * The answer throws work away. Such a button never has the focus when the
+   * dialog opens, so that Enter alone cannot lose anything.
+   */
+  danger?: boolean
 }
 
 /**

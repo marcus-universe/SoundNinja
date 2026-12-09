@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="overlayHost()">
     <div
       v-if="appStore.contextMenu.visible"
       ref="menuEl"
@@ -396,6 +396,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { pickOpenPath } from '~/utils/projects'
 import { AUDIO_EXTENSIONS } from '~/utils/importReview'
+import { overlayHost } from '~/utils/overlayHost'
 import { invoke } from '@tauri-apps/api/core'
 import { isRemote } from '~/utils/runtime'
 import { requestStop } from '~/utils/boardCommands'
@@ -988,7 +989,13 @@ function openGifPicker() {
 }
 
 onMounted(() => {
-  const handler = (e) => { if (e.key === 'Escape') close() }
+  // Escape closes the menu and stops there: a dialog the menu was opened in
+  // stays open.
+  const handler = (e) => {
+    if (e.key !== 'Escape' || !appStore.contextMenu.visible) return
+    e.preventDefault()
+    close()
+  }
   window.addEventListener('keydown', handler)
   onUnmounted(() => {
     window.removeEventListener('keydown', handler)

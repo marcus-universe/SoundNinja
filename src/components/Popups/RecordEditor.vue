@@ -275,7 +275,7 @@
       <p class="settings-hint">{{ $t('recordEditor.unsavedHint') }}</p>
       <div class="settings-row" style="margin-top: 1rem; gap: 0.6rem">
         <button class="settings-btn" type="button" @click="discardAndClose">{{ $t('recordEditor.discard') }}</button>
-        <button class="settings-btn" type="button" @click="closePrompt = false">{{ $t('recordEditor.cancel') }}</button>
+        <button class="settings-btn" type="button" autofocus @click="closePrompt = false">{{ $t('recordEditor.cancel') }}</button>
       </div>
     </DialogField>
 
@@ -357,6 +357,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { open } from '@tauri-apps/plugin-dialog'
 import { platform } from '@tauri-apps/plugin-os'
 import { formatLostSeconds, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
+import { modalOpen } from '~/utils/overlayHost'
 import { isStemsEngineMissing, stemsStatusLine, type StemsProgress } from '~/utils/stemsStatus'
 
 const { t, locale } = useI18n()
@@ -1503,6 +1504,8 @@ async function discardAndClose() {
 }
 
 function onKeyDown(e: KeyboardEvent) {
+  // A question is up: its keys are its own (Space presses the focused button).
+  if (modalOpen()) return
   const tag = (e.target as HTMLElement)?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
 

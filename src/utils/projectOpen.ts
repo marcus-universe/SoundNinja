@@ -56,7 +56,7 @@ export async function settleUnsavedChanges(): Promise<boolean> {
       cancelId: 'cancel',
       choices: [
         { id: 'save', label: tt('dialog.save') },
-        { id: 'discard', label: tt('dialog.discard') },
+        { id: 'discard', label: tt('dialog.discard'), danger: true },
         { id: 'cancel', label: tt('dialog.cancel') },
       ],
     })
@@ -79,7 +79,7 @@ export async function settleUnsavedChanges(): Promise<boolean> {
       message: e instanceof Error ? e.message : String(e),
       cancelId: 'cancel',
       choices: [
-        { id: 'discard', label: tt('dialog.discard') },
+        { id: 'discard', label: tt('dialog.discard'), danger: true },
         { id: 'cancel', label: tt('dialog.cancel') },
       ],
     })
@@ -115,7 +115,7 @@ async function askAboutConflict(): Promise<boolean> {
     cancelId: 'cancel',
     choices: [
       { id: 'copy', label: tt('project.conflictCopy'), hint: tt('project.conflictCopyHint') },
-      { id: 'overwrite', label: tt('project.conflictOverwrite'), hint: tt('project.conflictOverwriteHint') },
+      { id: 'overwrite', label: tt('project.conflictOverwrite'), hint: tt('project.conflictOverwriteHint'), danger: true },
       { id: 'reload', label: tt('project.conflictReload'), hint: tt('project.conflictReloadHint') },
       { id: 'cancel', label: tt('dialog.cancel') },
     ],

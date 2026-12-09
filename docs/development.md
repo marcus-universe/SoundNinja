@@ -103,6 +103,14 @@ Every string the user reads comes from `i18n/locales/*.json`, in six languages. 
 
 A theme is a set of CSS variables. Built-in themes and the per-project colours are set inline on `<html>` (`src/utils/themeTokens.ts`); a custom CSS theme or a theme file goes into one `<style>` tag (`src/utils/themeDom.ts`). Styles use the variables and never a fixed colour.
 
+## Dialogs and what floats
+
+Every modal is a native `<dialog>` opened with `showModal()`: `src/components/UI/ModalBase.vue`, with the behaviour in `src/composables/useModalDialog.ts`. `DialogField.vue` is the titled box most dialogs use; the settings, the project list and the language picker use `ModalBase` directly. The parent decides with `v-if` whether a dialog exists and removes it when it gets `close`; a dialog with `closable` off stays for as long as it is mounted.
+
+A modal dialog makes everything outside it inert and is drawn above it, whatever the `z-index`. So anything that leaves its parent to float (context menu, tooltip, colour picker, drop hint) and the title bar teleport to `overlayHost()` from `src/utils/overlayHost.ts`: the dialog in front, or `<body>` when none is open. A new floating element has to do the same, or it cannot be seen or clicked while a dialog is up.
+
+When a dialog opens, the focus goes to the element marked `autofocus`, else to the first control of the content. Give `autofocus` to a safe button when the first one throws work away.
+
 ## Tests
 
 - **Frontend:** [Vitest](https://vitest.dev/), specs next to the code (`src/**/*.spec.ts`). They run in Node without a browser, which is why logic lives in `src/utils/` and components stay thin.

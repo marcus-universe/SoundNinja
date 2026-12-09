@@ -4,7 +4,6 @@
 .settings-overlay {
   position: fixed;
   inset: 0;
-  z-index: 100;
   display: flex;
   align-items: stretch;
   justify-content: center;
@@ -1208,7 +1207,6 @@
 .project-overlay {
   position: fixed;
   inset: 0;
-  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1238,9 +1236,11 @@
     padding: 2rem 2.4rem;
     border-bottom: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 8%, transparent);
 
-    h2 {
+    h1 {
       font-family: $fontBold;
       font-size: 1.76rem;
+      font-weight: normal;
+      text-align: start;
       color: var(--color-text, #{$white});
       margin: 0;
     }

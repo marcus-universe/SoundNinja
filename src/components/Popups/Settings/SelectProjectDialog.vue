@@ -1,13 +1,18 @@
 <template>
   <Transition name="overlay-fade">
-    <div v-if="appStore.selectProjectActive" class="project-overlay" @click.self="closeDialog">
+    <ModalBase
+      v-if="appStore.selectProjectActive"
+      class="project-overlay"
+      :labelledby="titleId"
+      @close="closeDialog"
+    >
       <div class="project-dialog">
         <div class="project-dialog__header">
-          <h2>{{ $t('project.title') }}</h2>
+          <h1 :id="titleId">{{ $t('project.title') }}</h1>
           <DialogCloseButton :title="$t('settings.close')" @close="closeDialog" />
         </div>
 
-        <div class="project-dialog__body">
+        <div class="project-dialog__body" data-dialog-content>
           <div v-if="projects.length === 0" class="project-dialog__empty">{{ $t('project.noRecent') }}</div>
           <ul v-else class="project-list">
             <li
@@ -32,7 +37,7 @@
 
         <p v-if="errorMessage" class="project-dialog__error">{{ errorMessage }}</p>
 
-        <div class="project-dialog__footer">
+        <div class="project-dialog__footer" data-dialog-content>
           <div class="new-project-row">
             <button class="settings-btn" @click="openExisting">{{ $t('project.openExisting') }}</button>
             <button
@@ -59,7 +64,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </ModalBase>
   </Transition>
 </template>
 
@@ -75,6 +80,7 @@ import { openProjectFlow } from '~/utils/projectOpen'
 
 const { t } = useI18n()
 
+const titleId = useId()
 const appStore = useAppStore()
 const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
