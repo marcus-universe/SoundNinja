@@ -39,3 +39,14 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - Buttons triggered from the web UI did not reach the desktop.
 - Names of sounds taken from file names showed doubled spaces and split acronyms ("U S B").
 - AppImage: file permissions after extraction.
+- Web UI: with two browsers connected, a command sent by one could be answered to the other or not at all.
+- Web UI: a tab whose name is a number broke the board for browsers that connected afterwards.
+- "Open Themes Folder" and "Open Projects Folder" did nothing in the title bar menu, and in the native menu opened the default folders instead of the ones set in the settings.
+- Jumping to a position in a sound that was still loading could swap the left and right channel.
+- A global sound shortcut that could not be registered (taken by another program) kept the ones after it from working.
+- Stem separation: on recordings that are not 44.1 kHz, "music only" failed, and the result was shifted by a few milliseconds.
+- Record Editor: deleting an empty selection threw away the step that Undo would have taken back.
+- Recording from an ASIO device no longer talks to the driver while the output or the settings page does.
+- Import on Linux: two files whose names differ only in upper and lower case counted as the same file.
+- Settings: the largest size of one cached sound can no longer be set above the size of the whole cache.
+- GIF downloads follow a redirect only to the same providers over HTTPS, and stop at the size limit while loading instead of after.

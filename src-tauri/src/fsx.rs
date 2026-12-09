@@ -110,6 +110,32 @@ pub fn make_dir_abs(path: String) -> Result<(), String> {
     fs::create_dir_all(&path).map_err(|e| e.to_string())
 }
 
+/// Shows a folder in the system's file manager, creating it first when it is
+/// not there yet (the themes folder of a fresh install).
+///
+/// Done here and not with the opener plugin from the webview: that would
+/// take a permission to open any path, programs included. This opens
+/// folders only. Fails for a path that is empty, relative, or not a folder.
+#[tauri::command(async)]
+pub fn open_folder_abs(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = checked_folder(&path)?;
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    if !dir.is_dir() {
+        return Err(format!("Not a folder: {path}"));
+    }
+    app.opener().open_path(path, None::<String>).map_err(|e| e.to_string())
+}
+
+/// `path` as a folder path [`open_folder_abs`] accepts: not empty and absolute.
+fn checked_folder(path: &str) -> Result<&Path, String> {
+    let dir = Path::new(path);
+    if path.trim().is_empty() || !dir.is_absolute() {
+        return Err(format!("Not an absolute folder path: '{path}'"));
+    }
+    Ok(dir)
+}
+
 /// Lists file names in `dir` whose extension is in `exts` (case-insensitive).
 /// Pass an empty `exts` to list every file. Non-existent dir → empty list.
 #[tauri::command(async)]
@@ -536,10 +562,22 @@ pub fn find_files_by_names(
 #[cfg(test)]
 mod tests {
     use super::{
-        copy_file_to_abs, inspect_import_drop, list_image_files_abs, ImportAudioFile,
-        ImportDropScan, ImportFolder,
+        checked_folder, copy_file_to_abs, inspect_import_drop, list_image_files_abs,
+        ImportAudioFile, ImportDropScan, ImportFolder,
     };
     use std::fs;
+
+    #[test]
+    fn only_an_absolute_path_is_taken_as_a_folder_to_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_string_lossy().into_owned();
+        assert_eq!(checked_folder(&path).unwrap(), dir.path());
+        // An unset folder setting arrives as an empty string.
+        assert!(checked_folder("").is_err());
+        assert!(checked_folder("   ").is_err());
+        assert!(checked_folder("themes").is_err());
+        assert!(checked_folder("../themes").is_err());
+    }
 
     fn write_bytes(path: &std::path::Path, bytes: &[u8]) {
         if let Some(parent) = path.parent() {

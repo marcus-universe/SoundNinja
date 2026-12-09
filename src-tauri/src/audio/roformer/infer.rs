@@ -2,9 +2,6 @@
 
 use ort::session::Session;
 use ort::value::Tensor;
-use rubato::{
-    Resampler, SincFixedIn, SincInterpolationParameters, SincInterpolationType, WindowFunction,
-};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 
@@ -58,7 +55,10 @@ fn get_or_load_session(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Separate vocals from interleaved PCM. Returns interleaved stereo vocals at original rate/channels.
+/// Separate vocals from interleaved PCM. Returns the vocals interleaved at
+/// the rate and with the channel count of `samples`, and exactly as long:
+/// the caller puts them in the place of what it handed in, or takes them
+/// away from it sample by sample.
 pub fn separate_vocals(
     app: &AppHandle,
     samples: &[f32],
@@ -167,7 +167,8 @@ pub fn separate_vocals(
     emit_progress(app, "done", 100.0, "Done");
 
     // Convert back to original rate / channel layout.
-    from_stereo_441(&final_l, &final_r, orig_sr, orig_ch)
+    let frames = samples.len() / channels.max(1) as usize;
+    from_stereo_441(&final_l, &final_r, orig_sr, orig_ch, frames)
 }
 
 fn infer_chunk(
@@ -306,63 +307,100 @@ fn to_stereo_441(
     Ok((resampled, sample_rate, channels))
 }
 
+/// The model's stereo output at 44.1 kHz, brought back to `orig_sr` and
+/// `orig_ch` channels and to exactly `frames` frames.
+///
+/// Resampling there and back does not land on the same length to the sample,
+/// so the result is cut or padded with silence. Mono takes the left channel.
+/// With more than two channels the first two carry the result and the
+/// others are silent: the model knows nothing about them.
 fn from_stereo_441(
     left: &[f32],
     right: &[f32],
     orig_sr: u32,
     orig_ch: u16,
+    frames: usize,
 ) -> Result<Vec<f32>, String> {
     let mut planes = vec![left.to_vec(), right.to_vec()];
     if orig_sr != SAMPLE_RATE {
         planes = resample_planes(&planes, SAMPLE_RATE, orig_sr)?;
     }
-    let frames = planes[0].len();
-    if orig_ch <= 1 {
-        Ok(planes[0][..frames].to_vec())
-    } else {
-        let mut out = Vec::with_capacity(frames * 2);
-        // Zipping stops at the shorter channel, so a length mismatch after
-        // resampling can never index out of bounds.
-        for (left, right) in planes[0].iter().zip(&planes[1]) {
-            out.push(*left);
-            out.push(*right);
-        }
-        Ok(out)
+    for plane in &mut planes {
+        plane.resize(frames, 0.0);
     }
+    let ch = orig_ch.max(1) as usize;
+    if ch == 1 {
+        return Ok(planes.swap_remove(0));
+    }
+    let mut out = vec![0.0f32; frames * ch];
+    for (frame, (left, right)) in out.chunks_exact_mut(ch).zip(planes[0].iter().zip(&planes[1])) {
+        frame[0] = *left;
+        frame[1] = *right;
+    }
+    Ok(out)
 }
 
+/// Each plane resampled on its own with the resampler the rest of the app
+/// uses, which gives back as many frames as the two rates call for and no
+/// shift in time. The vocals are taken away from the mix sample by sample,
+/// so a shift of a few samples would leave an echo instead of the music.
 fn resample_planes(
     planes: &[Vec<f32>],
     from_sr: u32,
     to_sr: u32,
 ) -> Result<Vec<Vec<f32>>, String> {
-    if from_sr == to_sr {
-        return Ok(planes.to_vec());
+    planes
+        .iter()
+        .map(|plane| crate::audio::pcm::resample_mono(plane, from_sr, to_sr))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{from_stereo_441, to_stereo_441, SAMPLE_RATE};
+
+    fn sine(frames: usize, rate: u32, channels: usize) -> Vec<f32> {
+        (0..frames)
+            .flat_map(|i| {
+                let t = i as f32 / rate as f32;
+                (0..channels).map(move |c| (t * 440.0 * (c + 1) as f32 * std::f32::consts::TAU).sin() * 0.5)
+            })
+            .collect()
     }
-    let mut out = Vec::with_capacity(planes.len());
-    for plane in planes {
-        let params = SincInterpolationParameters {
-            sinc_len: 128,
-            f_cutoff: 0.95,
-            interpolation: SincInterpolationType::Linear,
-            oversampling_factor: 16,
-            window: WindowFunction::BlackmanHarris2,
-        };
-        let mut resampler = SincFixedIn::<f32>::new(
-            to_sr as f64 / from_sr as f64,
-            2.0,
-            params,
-            plane.len(),
-            1,
-        )
-        .map_err(|e| e.to_string())?;
-        let waves_in = vec![plane.as_slice()];
-        let waves_out = resampler.process(&waves_in, None).map_err(|e| e.to_string())?;
-        let wave = waves_out
-            .into_iter()
-            .next()
-            .ok_or_else(|| "resampler returned no channel".to_string())?;
-        out.push(wave);
+
+    #[test]
+    fn the_way_to_the_model_and_back_keeps_length_and_channels() {
+        for (rate, channels, frames) in [(48_000, 2, 48_001), (22_050, 1, 10_007), (44_100, 2, 5_000), (96_000, 6, 9_999)] {
+            let input = sine(frames, rate, channels);
+            let (planes, orig_sr, orig_ch) = to_stereo_441(&input, rate, channels as u16).unwrap();
+            assert_eq!(planes.len(), 2);
+            let back = from_stereo_441(&planes[0], &planes[1], orig_sr, orig_ch, frames).unwrap();
+            assert_eq!(back.len(), input.len(), "{rate} Hz, {channels} channels");
+        }
     }
-    Ok(out)
+
+    #[test]
+    fn a_round_trip_through_the_model_rate_does_not_shift_the_audio() {
+        let frames = 24_000;
+        let input = sine(frames, 48_000, 2);
+        let (planes, orig_sr, orig_ch) = to_stereo_441(&input, 48_000, 2).unwrap();
+        assert_ne!(orig_sr, SAMPLE_RATE);
+        let back = from_stereo_441(&planes[0], &planes[1], orig_sr, orig_ch, frames).unwrap();
+        // Away from the edges the tone comes back where it was: taking it
+        // from the original leaves next to nothing.
+        let worst = (2_000..frames * 2 - 2_000)
+            .map(|i| (input[i] - back[i]).abs())
+            .fold(0.0f32, f32::max);
+        assert!(worst < 0.02, "largest difference {worst}");
+    }
+
+    #[test]
+    fn channels_the_model_does_not_know_come_back_silent() {
+        let left = vec![0.25f32; 100];
+        let right = vec![-0.25f32; 100];
+        let out = from_stereo_441(&left, &right, SAMPLE_RATE, 4, 100).unwrap();
+        assert_eq!(out.len(), 400);
+        assert!(out.chunks_exact(4).all(|f| f == [0.25, -0.25, 0.0, 0.0]));
+        assert_eq!(from_stereo_441(&left, &right, SAMPLE_RATE, 1, 120).unwrap().len(), 120);
+    }
 }

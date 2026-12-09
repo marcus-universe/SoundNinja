@@ -46,11 +46,34 @@ pub(crate) fn parse_https_url(url: &str) -> Result<reqwest::Url, String> {
     Ok(parsed)
 }
 
+/// Most redirects one fetch follows.
+const MAX_REDIRECTS: usize = 5;
+
+/// A redirect is followed only to where a first request could have gone as
+/// well: `https` and a host on the list. Without the check on the scheme an
+/// allowed host could send the fetch on to plain `http`.
+///
+/// `hop` says which redirect of the fetch this is, the first being 1.
+fn redirect_allowed(url: &reqwest::Url, hop: usize) -> Result<(), &'static str> {
+    if hop > MAX_REDIRECTS {
+        return Err("too many redirects");
+    }
+    if url.scheme() != "https" {
+        return Err("redirect leaves HTTPS");
+    }
+    match url.host_str() {
+        Some(h) if host_allowed(h) => Ok(()),
+        _ => Err("redirect host not allowed"),
+    }
+}
+
 fn redirect_policy() -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(|attempt| {
-        match attempt.url().host_str() {
-            Some(h) if host_allowed(h) => attempt.follow(),
-            _ => attempt.error("redirect host not allowed"),
+        // reqwest lists the URL being left among the previous ones, so on
+        // the first redirect the list already has one entry.
+        match redirect_allowed(attempt.url(), attempt.previous().len()) {
+            Ok(()) => attempt.follow(),
+            Err(why) => attempt.error(why),
         }
     })
 }
@@ -63,7 +86,7 @@ async fn fetch_limited(url: &str, max: usize) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())?;
     let resp = client
         .get(parsed)
-        .header("User-Agent", "SoundNinja/0.5")
+        .header("User-Agent", concat!("SoundNinja/", env!("CARGO_PKG_VERSION")))
         .send()
         .await
         .map_err(|e| e.to_string())?;
@@ -75,11 +98,17 @@ async fn fetch_limited(url: &str, max: usize) -> Result<Vec<u8>, String> {
             return Err(format!("Response exceeds {max} byte limit"));
         }
     }
-    let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
-    if bytes.len() > max {
-        return Err(format!("Response exceeds {max} byte limit"));
+    // A server need not say how much it sends, so the limit is applied while
+    // reading and not to an answer that is already in memory in full.
+    let mut resp = resp;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        if bytes.len() + chunk.len() > max {
+            return Err(format!("Response exceeds {max} byte limit"));
+        }
+        bytes.extend_from_slice(&chunk);
     }
-    Ok(bytes.to_vec())
+    Ok(bytes)
 }
 
 /// Downloads bytes from an allowlisted HTTPS URL and returns them as base64.
@@ -98,7 +127,19 @@ pub async fn http_get_text(url: String) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{host_allowed, parse_https_url};
+    use super::{host_allowed, parse_https_url, redirect_allowed, MAX_REDIRECTS};
+
+    #[test]
+    fn a_redirect_stays_on_https_and_on_the_list() {
+        let url = |s: &str| reqwest::Url::parse(s).unwrap();
+        assert!(redirect_allowed(&url("https://cdn.klipy.com/a.gif"), 1).is_ok());
+        assert!(redirect_allowed(&url("http://cdn.klipy.com/a.gif"), 1).is_err());
+        assert!(redirect_allowed(&url("https://example.com/a.gif"), 1).is_err());
+        assert!(redirect_allowed(&url("https://127.0.0.1/a.gif"), 1).is_err());
+        // The last one allowed, and the one after it.
+        assert!(redirect_allowed(&url("https://cdn.klipy.com/a.gif"), MAX_REDIRECTS).is_ok());
+        assert!(redirect_allowed(&url("https://cdn.klipy.com/a.gif"), MAX_REDIRECTS + 1).is_err());
+    }
 
     #[test]
     fn host_allowed_rejects_ip() {

@@ -399,6 +399,8 @@
     "saving": "Wird gespeichert…",
     "loading": "Wird geladen…",
     "failedOpenProject": "Projekt konnte nicht geöffnet werden",
+
+    "failedOpenFolder": "Ordner konnte nicht geöffnet werden",
     "failedSaveProject": "Projekt konnte nicht gespeichert werden.",
     "failedCreateProject": "Projekt konnte nicht erstellt werden",
     "projectGone": "Projekt existiert nicht mehr.",

@@ -100,18 +100,32 @@ fn safe_extract_path(dest: &Path, rel: &str) -> Result<PathBuf, String> {
     Ok(out)
 }
 
-/// Creates a folder `soundninja-<milliseconds>` in the system temp directory
-/// and returns its path. An export builds its `project.sninja` there. The
-/// caller removes the folder when done; nothing here cleans it up.
+/// Creates a new, empty folder `soundninja-<milliseconds>-<process>-<count>`
+/// in the system temp directory and returns its path. An export builds its
+/// `project.sninja` there. The caller removes the folder when done; nothing
+/// here cleans it up.
+///
+/// The name is not the time alone: two calls in the same millisecond, or two
+/// running apps, would otherwise share a folder and one would delete the
+/// other's files.
 #[tauri::command(async)]
 pub fn make_temp_dir() -> Result<String, String> {
+    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("soundninja-{ms}"));
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir.to_string_lossy().to_string())
+    let pid = std::process::id();
+    loop {
+        let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("soundninja-{ms}-{pid}-{n}"));
+        match fs::create_dir(&dir) {
+            Ok(()) => return Ok(dir.to_string_lossy().to_string()),
+            // Left behind by an earlier run with the same process id.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
 }
 
 /// Packs `entries` into a ZIP at `zip_path` and emits

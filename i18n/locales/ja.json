@@ -399,6 +399,8 @@
     "saving": "保存中…",
     "loading": "読み込み中…",
     "failedOpenProject": "プロジェクトを開けませんでした",
+
+    "failedOpenFolder": "フォルダーを開けませんでした",
     "failedSaveProject": "プロジェクトを保存できませんでした。",
     "failedCreateProject": "プロジェクトを作成できませんでした",
     "projectGone": "プロジェクトはもう存在しません。",

@@ -3,8 +3,7 @@
 //! The menu mostly reports clicks: an item emits a `menu_*` event and the
 //! frontend does the work. The HTML title bar emits the same events, so both
 //! menus end in one code path. Quit closes the main window for the same
-//! reason: the frontend then saves or asks before the process ends. The two
-//! "open folder" items are the exception: they are carried out here.
+//! reason: the frontend then saves or asks before the process ends.
 //!
 //! Windows and Linux show an HTML title bar by default; there the native menu
 //! is installed only when the user picks native window chrome. macOS always
@@ -339,9 +338,8 @@ fn build_menu(
 /// (macOS), in English until `rebuild_menu` sets the language, and registers
 /// the handler that turns a click into a `menu_*` event.
 ///
-/// Three items are handled here instead of in the frontend: Quit closes the
-/// main window, and the two "open folder" items create `themes` or `projects`
-/// below `paths::default_base_dir` if needed and open that folder.
+/// One item is handled here instead of in the frontend: Quit closes the main
+/// window.
 pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     {
         let mut state = menu_state();
@@ -427,23 +425,14 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
             "open_settings" => {
                 app.emit("menu_open_settings", ()).unwrap_or_default();
             }
+            // The frontend knows where the user keeps themes and projects;
+            // the default location is not it once they were moved. It opens
+            // the folder through `open_folder_abs`.
             "open_themes_folder" => {
-                use tauri_plugin_opener::OpenerExt;
-                let base = crate::paths::default_base_dir(app);
-                let themes_path = base.join("themes");
-                std::fs::create_dir_all(&themes_path).ok();
-                let _ = app
-                    .opener()
-                    .open_path(themes_path.to_string_lossy().to_string(), None::<String>);
+                app.emit("menu_open_themes_folder", ()).unwrap_or_default();
             }
             "open_projects_folder" => {
-                use tauri_plugin_opener::OpenerExt;
-                let base = crate::paths::default_base_dir(app);
-                let projects_path = base.join("projects");
-                std::fs::create_dir_all(&projects_path).ok();
-                let _ = app
-                    .opener()
-                    .open_path(projects_path.to_string_lossy().to_string(), None::<String>);
+                app.emit("menu_open_projects_folder", ()).unwrap_or_default();
             }
             "about" => {
                 app.emit("menu_open_about", ()).unwrap_or_default();

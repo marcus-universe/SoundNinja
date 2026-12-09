@@ -1,3 +1,5 @@
+import { osName } from '~/utils/osName'
+
 /** The audio files the soundboard takes in. */
 export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg'] as const
 
@@ -141,11 +143,18 @@ export function audioDisplayName(fileName: string): string {
 
 /**
  * Key for comparing paths during an import: backslashes become `/` and the
- * whole path is lowercased. Two paths that differ only in case therefore
- * count as the same file on every OS.
+ * path is lowercased, because on Windows and on a Mac as it comes `A.mp3`
+ * and `a.mp3` are one file.
+ *
+ * Where `caseMatters` (the app runs on Linux), a path that starts with a
+ * single `/` keeps its case: there those are two files, and both can be
+ * imported. A Windows path in a project that came from another machine is
+ * lowercased all the same.
  */
-export function pathKey(p: string): string {
-  return String(p || '').replace(/\\/g, '/').toLowerCase()
+export function pathKey(p: string, caseMatters = osName.value === 'linux'): string {
+  const path = String(p || '').replace(/\\/g, '/')
+  const posix = path.startsWith('/') && !path.startsWith('//')
+  return caseMatters && posix ? path : path.toLowerCase()
 }
 
 /** Audio files in a scanned folder: those directly in it plus those of all its groups. */

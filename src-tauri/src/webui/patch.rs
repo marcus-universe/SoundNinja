@@ -43,6 +43,19 @@ fn key_index(key: &str) -> Option<usize> {
     key.parse::<usize>().ok()
 }
 
+/// The position `key` names in `cur` when it is to be read as an array index.
+///
+/// What is there decides: a key of an object stays a key even when it reads
+/// as a number (tab orders are kept per tab name, and a tab can be called
+/// "5"). Only where there is no object does a number mean an index. What a
+/// path creates on its way is an object, so below it keys are keys.
+fn slot_index(cur: &Value, key: &str) -> Option<usize> {
+    if cur.is_object() {
+        return None;
+    }
+    key_index(key)
+}
+
 /// Set `path` (JSON pointer) on `root`, creating objects along the way.
 pub fn set_pointer(root: &mut Value, path: &str, value: Value) -> bool {
     let parts = tokens(path);
@@ -62,7 +75,7 @@ pub fn set_pointer(root: &mut Value, path: &str, value: Value) -> bool {
 }
 
 fn write_slot(cur: &mut Value, key: &str, value: Value) -> bool {
-    if let Some(idx) = key_index(key) {
+    if let Some(idx) = slot_index(cur, key) {
         if !cur.is_array() {
             *cur = Value::Array(Vec::new());
         }
@@ -85,7 +98,7 @@ fn write_slot(cur: &mut Value, key: &str, value: Value) -> bool {
 }
 
 fn descend_mut<'a>(cur: &'a mut Value, key: &str) -> &'a mut Value {
-    if let Some(idx) = key_index(key) {
+    if let Some(idx) = slot_index(cur, key) {
         if !cur.is_array() {
             *cur = Value::Array(Vec::new());
         }
@@ -121,7 +134,7 @@ pub fn delete_pointer(root: &mut Value, path: &str) -> bool {
         };
     }
     let leaf = parts.last().expect("non-empty");
-    if let Some(idx) = key_index(leaf) {
+    if let Some(idx) = slot_index(cur, leaf) {
         if let Some(arr) = cur.as_array_mut() {
             if idx < arr.len() {
                 arr.remove(idx);
@@ -137,7 +150,7 @@ pub fn delete_pointer(root: &mut Value, path: &str) -> bool {
 }
 
 fn step_mut<'a>(cur: &'a mut Value, key: &str) -> Option<&'a mut Value> {
-    if let Some(idx) = key_index(key) {
+    if let Some(idx) = slot_index(cur, key) {
         return cur.as_array_mut().and_then(|arr| arr.get_mut(idx));
     }
     cur.as_object_mut().and_then(|obj| obj.get_mut(key))
@@ -180,6 +193,33 @@ mod tests {
         assert!(delete_pointer(&mut root, "/settings/a"));
         assert!(root["settings"].get("a").is_none());
         assert_eq!(root["settings"]["b"], json!(2));
+    }
+
+    #[test]
+    fn a_key_that_reads_as_a_number_stays_a_key_of_its_object() {
+        // Orders are kept per tab name, and "5" is a fine name for a tab.
+        let mut root = json!({"files": [{"tabIndexes": {"All": 0}}], "byTab": {"5": {"n": 1}}});
+        assert!(set_pointer(&mut root, "/files/0/tabIndexes/5", json!(3)));
+        assert_eq!(root["files"][0]["tabIndexes"], json!({"All": 0, "5": 3}));
+
+        assert!(set_pointer(&mut root, "/byTab/5/n", json!(2)));
+        assert_eq!(root["byTab"], json!({"5": {"n": 2}}));
+
+        assert!(delete_pointer(&mut root, "/byTab/5/n"));
+        assert!(delete_pointer(&mut root, "/files/0/tabIndexes/5"));
+        assert_eq!(root, json!({"files": [{"tabIndexes": {"All": 0}}], "byTab": {"5": {}}}));
+    }
+
+    #[test]
+    fn a_number_is_an_index_where_there_is_an_array() {
+        let mut root = json!({"list": ["a", "b"]});
+        assert!(set_pointer(&mut root, "/list/1", json!("c")));
+        assert!(set_pointer(&mut root, "/list/2", json!("d")));
+        assert_eq!(root["list"], json!(["a", "c", "d"]));
+        assert!(delete_pointer(&mut root, "/list/0"));
+        assert_eq!(root["list"], json!(["c", "d"]));
+        // Past the end there is nothing to write to.
+        assert!(!set_pointer(&mut root, "/list/9", json!("z")));
     }
 
     #[test]

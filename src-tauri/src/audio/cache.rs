@@ -240,23 +240,41 @@ pub fn get_cache_stats() -> Result<CacheStats, String> {
 }
 
 /// Update the cache size limits at runtime.
-/// `max_size_mib`  – total RAM limit in MiB.
+/// `max_size_mib`  – total RAM limit in MiB, brought into 32–4096.
 /// `max_entry_mib` – per-file limit in MiB; files above this are never kept.
-/// Nothing is checked here. The settings page keeps what the user types
-/// within 32–4096 for the total; other callers pass on what is stored.
+/// At least 1 and no more than the total.
+///
+/// The limits come from the project file and from browsers of the web UI,
+/// so they are not taken as given: 0 would switch the cache off and a huge
+/// number would let it fill the memory.
 #[tauri::command(async)]
 pub fn set_cache_config(max_size_mib: u64, max_entry_mib: u64) -> Result<(), String> {
+    let (max_size_mib, max_entry_mib) = cache_limits_mib(max_size_mib, max_entry_mib);
     let max_size = (max_size_mib as usize).saturating_mul(1024 * 1024);
     let max_entry = (max_entry_mib as usize).saturating_mul(1024 * 1024);
     super::pcm::set_limits(max_size, max_entry);
     Ok(())
 }
 
+/// The limits [`set_cache_config`] applies for the ones it was asked for.
+fn cache_limits_mib(max_size_mib: u64, max_entry_mib: u64) -> (u64, u64) {
+    let total = max_size_mib.clamp(32, 4096);
+    (total, max_entry_mib.clamp(1, total))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{warm_paths, warm_threads};
+    use super::{cache_limits_mib, warm_paths, warm_threads};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Mutex;
+
+    #[test]
+    fn cache_limits_are_brought_into_range() {
+        assert_eq!(cache_limits_mib(256, 128), (256, 128));
+        assert_eq!(cache_limits_mib(0, 0), (32, 1));
+        assert_eq!(cache_limits_mib(u64::MAX, u64::MAX), (4096, 4096));
+        assert_eq!(cache_limits_mib(64, 500), (64, 64));
+    }
 
     fn paths(n: usize) -> Vec<String> {
         (0..n).map(|i| format!("sound-{i:03}")).collect()

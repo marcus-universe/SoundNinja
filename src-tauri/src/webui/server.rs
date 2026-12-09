@@ -13,8 +13,9 @@
 
 use crate::lan::SessionEnd;
 use super::{
-    action_allowed, app_handle, current_token, dev_origin_now, emit_in, file_allowed, note_client,
-    rpc_allowed, rpc_path_allowed, subscribe, take_snapshot, token_matches, wait_rpc, WebuiCtl,
+    action_allowed, app_handle, begin_rpc, current_token, dev_origin_now, emit_in, file_allowed,
+    note_client, rpc_allowed, rpc_path_allowed, subscribe, take_snapshot, token_matches, wait_rpc,
+    WebuiCtl,
 };
 use axum::{
     body::Body,
@@ -593,11 +594,14 @@ async fn on_client_text(
             if id == 0 || !rpc_allowed(cmd) || !rpc_path_allowed(ctl, cmd, &args).await {
                 return Err(rpc_frame(id, Err("Not available in remote".into())));
             }
+            // `id` is this browser's number for the call and goes back with
+            // the answer; the desktop sees the server's own.
+            let (call, answer) = begin_rpc(ctl);
             emit_in(
                 ctl,
                 serde_json::json!({
                     "type": "rpc",
-                    "id": id,
+                    "id": call,
                     "cmd": cmd,
                     "args": args,
                 }),
@@ -605,7 +609,7 @@ async fn on_client_text(
             let ctl = Arc::clone(ctl);
             let tx = reply_tx.clone();
             tokio::spawn(async move {
-                let result = wait_rpc(&ctl, id).await;
+                let result = wait_rpc(&ctl, call, answer).await;
                 let _ = tx.send(rpc_frame(id, result));
             });
             Ok(())
@@ -804,6 +808,47 @@ mod tests {
             assert_eq!(answer["id"], id);
             assert_eq!(answer["error"], "Not available in remote");
         }
+    }
+
+    /// Every browser numbers its calls from 1. Two of them calling at the same
+    /// time must each get the answer to their own call, under their own number.
+    #[tokio::test]
+    async fn two_browsers_using_the_same_call_number_get_their_own_answers() {
+        let (ctl, port, _stop) = start("abc234").await;
+        let url = format!("ws://127.0.0.1:{port}/__sn/ws?t=abc234");
+        let (mut first, _) = connect_async(url.as_str()).await.unwrap();
+        let (mut second, _) = connect_async(url.as_str()).await.unwrap();
+        assert_eq!(next_text(&mut first).await["type"], "snapshot");
+        assert_eq!(next_text(&mut second).await["type"], "snapshot");
+
+        // The ids the server handed the calls to the desktop under, in the
+        // order the calls came in.
+        let mut server_ids = Vec::new();
+        for socket in [&mut first, &mut second] {
+            let call = serde_json::json!({ "type": "rpc", "id": 1, "cmd": "stop_all", "args": {} });
+            socket.send(tungstenite::Message::text(call.to_string())).await.unwrap();
+            let deadline = std::time::Instant::now() + Duration::from_secs(3);
+            let id = loop {
+                let new_id =
+                    ctl.rpc.lock().unwrap().keys().copied().find(|id| !server_ids.contains(id));
+                if let Some(id) = new_id {
+                    break id;
+                }
+                assert!(std::time::Instant::now() < deadline, "the call did not arrive");
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            };
+            server_ids.push(id);
+        }
+        assert_ne!(server_ids[0], server_ids[1]);
+
+        // The desktop answers the later call first.
+        super::super::answer_rpc(&ctl, server_ids[1], Some(serde_json::json!("second")), None);
+        super::super::answer_rpc(&ctl, server_ids[0], Some(serde_json::json!("first")), None);
+
+        let answer = next_text(&mut first).await;
+        assert_eq!(answer, serde_json::json!({ "type": "rpcResult", "id": 1, "result": "first" }));
+        let answer = next_text(&mut second).await;
+        assert_eq!(answer, serde_json::json!({ "type": "rpcResult", "id": 1, "result": "second" }));
     }
 
     #[test]

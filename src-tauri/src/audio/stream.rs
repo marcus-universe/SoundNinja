@@ -373,7 +373,11 @@ impl Source for GrowingSource {
         let channels = self.shared.channels.get() as usize;
         let target = (pos.as_secs_f64() * self.shared.samples_per_sec()) as usize;
         let ready = self.shared.samples_ready.load(Ordering::Acquire);
-        self.pos = target.min(ready.saturating_sub(channels));
+        // Samples are handed out one by one, left then right. A position in
+        // the middle of a frame would give the right channel's sample to the
+        // left speaker from there on, so it is cut back to a frame's start.
+        let at = target.min(ready.saturating_sub(channels));
+        self.pos = at - at % channels;
         self.cached_idx = usize::MAX;
         self.cached = None;
         self.shared.consumed.store(self.pos, Ordering::Relaxed);
@@ -632,6 +636,26 @@ mod tests {
             .map(|(a, b)| (a - b).abs())
             .fold(0.0f32, f32::max);
         assert!(worst < 1e-6, "largest difference {worst}");
+        super::super::pcm::invalidate(&path);
+    }
+
+    #[test]
+    fn seeking_lands_on_the_start_of_a_frame() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("seek.wav");
+        write_wav(&path, 44_100, 2, 4_000, tone);
+        let path = path.to_string_lossy().into_owned();
+        let (handle, all) = pump_to_end(&path, 44_100, 2);
+
+        // One and a half frames in is the fourth sample, a right-channel one.
+        for frames in [1.5, 2.5, 1000.5, 3999.9, 9999.0] {
+            let mut source = handle.source();
+            source.try_seek(Duration::from_secs_f64(frames / 44_100.0)).unwrap();
+            let rest: Vec<f32> = source.collect();
+            let skipped = all.len() - rest.len();
+            assert_eq!(skipped % 2, 0, "seek to frame {frames} skipped {skipped} samples");
+            assert_eq!(rest, all[skipped..]);
+        }
         super::super::pcm::invalidate(&path);
     }
 

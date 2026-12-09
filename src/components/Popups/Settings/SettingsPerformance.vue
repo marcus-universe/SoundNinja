@@ -184,7 +184,9 @@ async function refreshCacheStats() {
 
 async function onCacheConfig() {
   const maxSize = Math.max(32, Math.min(4096, Number(cacheMaxSizeMib.value) || 256))
-  const maxEntry = Math.max(1, Math.min(500, Number(cacheMaxEntryMib.value) || 128))
+  // One sound cannot take more than the whole cache: the backend caps it
+  // the same way, and the field should show what is applied.
+  const maxEntry = Math.max(1, Math.min(500, maxSize, Number(cacheMaxEntryMib.value) || 128))
   cacheMaxSizeMib.value = maxSize
   cacheMaxEntryMib.value = maxEntry
   projectStore.setCacheConfig(maxSize, maxEntry)

@@ -735,11 +735,13 @@ export const useAppSettingsStore = defineStore('appSettings', {
         const n = Number(v)
         return Number.isFinite(n) ? Math.max(0, Math.round(n)) : null
       }
-      this.asioLeftChannel = toIdx(left)
-      this.asioRightChannel = toIdx(right)
+      const l = toIdx(left)
+      const r = toIdx(right)
+      this.asioLeftChannel = l
+      this.asioRightChannel = r
       const d = await this._db()
-      await saveSetting(d, 'asioLeftChannel', left != null ? String(left) : '')
-      await saveSetting(d, 'asioRightChannel', right != null ? String(right) : '')
+      await saveSetting(d, 'asioLeftChannel', l != null ? String(l) : '')
+      await saveSetting(d, 'asioRightChannel', r != null ? String(r) : '')
       if (!this.audioMigrated) {
         await saveSetting(d, 'audioMigrated', '1')
         this.audioMigrated = true
@@ -753,11 +755,13 @@ export const useAppSettingsStore = defineStore('appSettings', {
         const n = Number(v)
         return Number.isFinite(n) ? Math.max(0, Math.round(n)) : null
       }
-      this.asioInLeftChannel = toIdx(left)
-      this.asioInRightChannel = toIdx(right)
+      const l = toIdx(left)
+      const r = toIdx(right)
+      this.asioInLeftChannel = l
+      this.asioInRightChannel = r
       const d = await this._db()
-      await saveSetting(d, 'asioInLeftChannel', left != null ? String(left) : '')
-      await saveSetting(d, 'asioInRightChannel', right != null ? String(right) : '')
+      await saveSetting(d, 'asioInLeftChannel', l != null ? String(l) : '')
+      await saveSetting(d, 'asioInRightChannel', r != null ? String(r) : '')
       if (!this.audioMigrated) {
         await saveSetting(d, 'audioMigrated', '1')
         this.audioMigrated = true

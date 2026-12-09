@@ -26,7 +26,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::devices::find_device_by_name;
+use super::devices::find_device_holding_asio_lock;
 use super::health::{Probe, Sign, StreamHealth};
 use super::peaks::PeakAcc;
 use crate::task::run_blocking;
@@ -466,7 +466,14 @@ fn start_recording_blocking(
         .unwrap_or(&device_name)
         .to_string();
 
-    let device = find_device_by_name(&clean_name, host_name.as_deref(), loopback)
+    // Finding an ASIO device, asking it for its format and opening its stream
+    // all go into the driver, and only one thread may be in there at a time.
+    // The stream is built on its own thread below while this one keeps the
+    // lock, and gives it back once the stream exists, so the capture
+    // callback never runs behind it.
+    let asio_guard = super::devices::is_asio_host_name(host_name.as_deref())
+        .then(super::devices::lock_asio_api);
+    let device = find_device_holding_asio_lock(&clean_name, host_name.as_deref(), loopback)
         .map_err(|e| e.to_string())?;
 
     let supported = if loopback {
@@ -570,6 +577,7 @@ fn start_recording_blocking(
     });
 
     ready_rx.recv().map_err(|e| e.to_string())??;
+    drop(asio_guard);
 
     // Level meter ticker
     let app_level = app;

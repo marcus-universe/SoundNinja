@@ -106,7 +106,6 @@
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { openPath } from '@tauri-apps/plugin-opener'
 import { useAppHotkeys } from '~/composables/useAppHotkeys'
 import { useAppTheme } from '~/composables/useAppTheme'
 import { useProjectBoot } from '~/composables/useProjectBoot'
@@ -525,8 +524,13 @@ function listenToMenu() {
   listen('menu_export_soundboard', handleMenuExportSoundboard)
   listen('menu_import_soundboard', handleMenuImportSoundboard)
   listen('menu_select_project', () => appStore.setSelectProjectActive(true))
-  listen('menu_open_themes_folder', () => openPath(appSettings.themesPath).catch(() => {}))
-  listen('menu_open_projects_folder', () => openPath(appSettings.projectsPath).catch(() => {}))
+  const openFolder = (path) => {
+    invoke('open_folder_abs', { path }).catch((e) => {
+      appStore.setErrorActive(`${t('common.failedOpenFolder')}\n\n${describeError(e)}`)
+    })
+  }
+  listen('menu_open_themes_folder', () => openFolder(appSettings.themesPath))
+  listen('menu_open_projects_folder', () => openFolder(appSettings.projectsPath))
 }
 
 /**

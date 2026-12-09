@@ -583,9 +583,9 @@ fn trim_session_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Re
 }
 
 /// Cut `start_sec..end_sec` (seconds) out of the session and join what is
-/// left. Bounds are clamped as in [`trim_session`]. An empty range removes
-/// nothing but still replaces the undo step. Fails only for an unknown
-/// session id.
+/// left. Bounds are clamped as in [`trim_session`]. An empty range changes
+/// nothing and leaves the undo step alone, so the edit before it can still
+/// be taken back. Fails only for an unknown session id.
 #[tauri::command]
 pub async fn delete_range(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
     run_blocking(move || delete_range_blocking(session_id, start_sec, end_sec)).await
@@ -594,8 +594,10 @@ pub async fn delete_range(session_id: String, start_sec: f64, end_sec: f64) -> R
 fn delete_range_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
     with_session_mut(&session_id, |sess| {
         let (start, end) = resolve_sample_range(sess, Some(start_sec), Some(end_sec));
-        push_undo(sess);
-        sess.samples.drain(start..end);
+        if start < end {
+            push_undo(sess);
+            sess.samples.drain(start..end);
+        }
         Ok(info_of(&session_id, sess))
     })
 }
@@ -1086,6 +1088,19 @@ mod tests {
         trim_session(id.clone(), 0.0, 0.2).unwrap();
         undo_session(id.clone()).unwrap();
         let after = session_info(&id).unwrap().duration_secs;
+        assert!((after - before).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_delete_that_removes_nothing_keeps_the_undo_step() {
+        let id = sine_session();
+        let before = session_info(&id).unwrap().duration_secs;
+        trim_session(id.clone(), 0.0, 0.2).unwrap();
+        // Reversed, and past the end: nothing to remove either time.
+        delete_range(id.clone(), 0.15, 0.05).unwrap();
+        delete_range(id.clone(), 5.0, 9.0).unwrap();
+        // The trim can still be taken back.
+        let after = undo_session(id).unwrap().duration_secs;
         assert!((after - before).abs() < 1e-6);
     }
 

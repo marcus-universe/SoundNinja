@@ -399,6 +399,8 @@
     "saving": "Enregistrement du projet…",
     "loading": "Chargement…",
     "failedOpenProject": "Échec de l’ouverture du projet",
+
+    "failedOpenFolder": "Échec de l’ouverture du dossier",
     "failedSaveProject": "Échec de l’enregistrement du projet.",
     "failedCreateProject": "Échec de la création du projet",
     "projectGone": "Le projet n’existe plus.",

@@ -5,8 +5,10 @@ import { cssColorToHex, withAlpha } from '~/utils/themeTokens'
 
 /**
  * The colors a user set on one sound button or one tab. A key that is not set
- * leaves the theme's color in place. Values are hex strings of three to
- * eight digits after the `#`; anything else is dropped by `parseOverride`.
+ * leaves the theme's color in place. Values are hex strings (`#rgb`,
+ * `#rgba`, `#rrggbb`, `#rrggbbaa`); anything else is dropped by
+ * `parseOverride`. A stored value that is a bare hex string, as older
+ * projects have it, is read as the border color.
  */
 export type ColorOverride = {
   bg?: string
@@ -24,7 +26,9 @@ export type ColorOverride = {
  */
 export type ColorTargetKind = 'button' | 'tab'
 
-const HEX_RE = /^#[0-9a-f]{3,8}$/i
+// Three, four, six or eight digits. Five or seven are not a color to CSS,
+// and a button would fall back to no color at all.
+const HEX_RE = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 const OVERRIDE_KEYS: (keyof ColorOverride)[] = [
   'bg', 'bgHover', 'text', 'textHover', 'border', 'borderHover',
 ]

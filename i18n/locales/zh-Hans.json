@@ -399,6 +399,8 @@
     "saving": "保存中…",
     "loading": "加载中…",
     "failedOpenProject": "打开项目失败",
+
+    "failedOpenFolder": "打开文件夹失败",
     "failedSaveProject": "保存项目失败。",
     "failedCreateProject": "创建项目失败",
     "projectGone": "项目已不存在。",

@@ -306,6 +306,7 @@ pub fn run() {
             fsx::get_sound_file_meta,
             fsx::find_files_by_names,
             fsx::make_dir_abs,
+            fsx::open_folder_abs,
             fsx::list_dir_files_abs,
             fsx::list_image_files_abs,
             fsx::copy_file_abs,

@@ -9,6 +9,7 @@ use paths::{Located, Root};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{broadcast, oneshot};
@@ -71,6 +72,8 @@ pub(crate) struct WebuiCtl {
     shutdown: Mutex<Option<oneshot::Sender<()>>>,
     app: Mutex<Option<AppHandle>>,
     rpc: Mutex<std::collections::HashMap<u64, RpcWait>>,
+    /// The id the next command from a browser is handed to the desktop under.
+    next_rpc: AtomicU64,
 }
 
 static WEBUI: OnceLock<Arc<WebuiCtl>> = OnceLock::new();
@@ -96,6 +99,7 @@ impl WebuiCtl {
             shutdown: Mutex::new(None),
             app: Mutex::new(None),
             rpc: Mutex::new(std::collections::HashMap::new()),
+            next_rpc: AtomicU64::new(1),
         }
     }
 
@@ -341,21 +345,30 @@ pub(crate) fn emit_in(ctl: &WebuiCtl, msg: Value) {
     }
 }
 
-/// Waits for the desktop's answer to the command a browser sent under `id`,
-/// which arrives through `webui_reply`. Gives up after 20 seconds with
-/// "Desktop did not answer" and forgets whatever request waits under that id
-/// by then.
+/// What `begin_rpc` hands out: the desktop's answer to one command, once it
+/// is there.
+pub(crate) type RpcAnswer = oneshot::Receiver<Result<Value, String>>;
+
+/// Makes room for the answer to one command from a browser. Returns the id to
+/// hand the command to the desktop under and where its answer will arrive.
 ///
-/// The ids are chosen by the browsers and all waiters share one map: a second
-/// request with an id that is still waiting takes its place, and the first
-/// one ends with "Desktop closed the request".
-pub(crate) async fn wait_rpc(ctl: &WebuiCtl, id: u64) -> Result<Value, String> {
+/// The id is the server's own. Every browser numbers its calls from 1, so
+/// with two of them connected a browser's number says nothing about whose
+/// call an answer belongs to. Call this before the command goes out
+/// (`emit_in`): an answer that comes back first would find nobody waiting.
+pub(crate) fn begin_rpc(ctl: &WebuiCtl) -> (u64, RpcAnswer) {
+    let id = ctl.next_rpc.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = oneshot::channel();
-    {
-        let mut map = ctl.rpc.lock().unwrap_or_else(|e| e.into_inner());
-        map.insert(id, RpcWait { tx });
-    }
-    match tokio::time::timeout(std::time::Duration::from_secs(20), rx).await {
+    let mut map = ctl.rpc.lock().unwrap_or_else(|e| e.into_inner());
+    map.insert(id, RpcWait { tx });
+    (id, rx)
+}
+
+/// Waits for the desktop's answer to the command `begin_rpc` registered as
+/// `id`, which arrives through `webui_reply`. Gives up after 20 seconds with
+/// "Desktop did not answer" and forgets the request.
+pub(crate) async fn wait_rpc(ctl: &WebuiCtl, id: u64, answer: RpcAnswer) -> Result<Value, String> {
+    match tokio::time::timeout(std::time::Duration::from_secs(20), answer).await {
         Ok(Ok(result)) => result,
         Ok(Err(_)) => Err("Desktop closed the request".into()),
         Err(_) => {
@@ -495,7 +508,10 @@ pub fn webui_qr_svg(url: String) -> Result<String, String> {
 /// answer nobody waits for any more (timed out, unknown id) is dropped.
 #[tauri::command]
 pub fn webui_reply(id: u64, result: Option<Value>, error: Option<String>) {
-    let handle = ctl();
+    answer_rpc(&ctl(), id, result, error);
+}
+
+fn answer_rpc(handle: &WebuiCtl, id: u64, result: Option<Value>, error: Option<String>) {
     let wait = {
         let mut map = handle.rpc.lock().unwrap_or_else(|e| e.into_inner());
         map.remove(&id)
@@ -602,7 +618,6 @@ pub(crate) fn rpc_allowed(cmd: &str) -> bool {
             | "set_sound_volume"
             | "set_output_volume"
             | "set_input_volume"
-            | "get_input_volume"
             | "seek_playing"
             | "set_playing_loop"
             | "get_playing_sounds"
@@ -613,8 +628,6 @@ pub(crate) fn rpc_allowed(cmd: &str) -> bool {
             | "get_audio_hosts"
             | "get_out_devices"
             | "get_out_devices_host"
-            | "get_in_devices"
-            | "get_in_devices_host"
             | "get_loopback_devices"
             | "get_asio_device_channels"
             | "set_asio_channel_map"
@@ -734,6 +747,35 @@ mod tests {
 
     fn arg(field: &str, path: &Path) -> Value {
         serde_json::json!({ field: path.to_string_lossy() })
+    }
+
+    #[tokio::test]
+    async fn each_call_waits_under_its_own_id_and_gets_its_own_answer() {
+        let ctl = ctl_allowing(&[]);
+        // Both browsers would have sent their call as number 1.
+        let (first, first_answer) = begin_rpc(&ctl);
+        let (second, second_answer) = begin_rpc(&ctl);
+        assert_ne!(first, second);
+
+        answer_rpc(&ctl, second, Some(serde_json::json!("for the second")), None);
+        answer_rpc(&ctl, first, None, Some("first failed".into()));
+
+        assert_eq!(wait_rpc(&ctl, first, first_answer).await, Err("first failed".into()));
+        assert_eq!(
+            wait_rpc(&ctl, second, second_answer).await,
+            Ok(serde_json::json!("for the second"))
+        );
+        assert!(ctl.rpc.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_is_there_before_anyone_waits_is_kept() {
+        let ctl = ctl_allowing(&[]);
+        let (id, answer) = begin_rpc(&ctl);
+        answer_rpc(&ctl, id, None, None);
+        assert_eq!(wait_rpc(&ctl, id, answer).await, Ok(Value::Null));
+        // Nobody waits under this id any more: a second answer goes nowhere.
+        answer_rpc(&ctl, id, Some(serde_json::json!(1)), None);
     }
 
     #[tokio::test]

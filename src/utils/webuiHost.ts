@@ -5,6 +5,7 @@ import { useAppSettingsStore } from '~/stores/appSettings'
 import { useProjectStore } from '~/stores/project'
 import { requestPlay, requestStop, requestStopAll } from '~/utils/boardCommands'
 import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
+import { createTeardown } from '~/utils/teardown'
 import { THEME_STYLE_ID } from '~/utils/themeDom'
 import { THEME_INLINE_VARS } from '~/utils/themeTokens'
 
@@ -474,10 +475,13 @@ const RELAY = ['sound_finished', 'playing_changed']
 /** Desktop main window: publish the board and run actions the browsers send. */
 export function startWebuiHost(): () => void {
   if (isRemote) return () => {}
-  const stops: Array<() => void> = []
+  // Event handles come from the backend a moment after they were asked for.
+  // One that arrives when the host has been stopped already is given back at
+  // once; in a plain list it would have stayed and gone on publishing.
+  const teardown = createTeardown()
   listen('webui_in', (e) => {
     void onHostMessage((e?.payload || {}) as Parameters<typeof onHostMessage>[0])
-  }).then((off) => stops.push(off)).catch(() => {})
+  }).then((off) => teardown.add(off)).catch(() => {})
 
   const projectStore = useProjectStore()
   const appSettings = useAppSettingsStore()
@@ -486,7 +490,7 @@ export function startWebuiHost(): () => void {
     listen(name, (e) => {
       if (!appSettings.webuiEnabled) return
       void publish('event', { name, payload: e?.payload ?? null })
-    }).then((off) => stops.push(off)).catch(() => {})
+    }).then((off) => teardown.add(off)).catch(() => {})
   }
 
   // Mirroring the board is only worth its cost while browsers can connect.
@@ -515,7 +519,7 @@ export function startWebuiHost(): () => void {
     last = null
     void publish('host', { up: false })
   }
-  stops.push(watch(
+  teardown.add(watch(
     () => appSettings.webuiEnabled,
     (on) => { if (on) startMirror(); else endMirror() },
     { immediate: true },
@@ -523,11 +527,11 @@ export function startWebuiHost(): () => void {
 
   const onLeave = () => { if (stopMirror) void publish('host', { up: false }) }
   window.addEventListener('beforeunload', onLeave)
-  stops.push(() => window.removeEventListener('beforeunload', onLeave))
+  teardown.add(() => window.removeEventListener('beforeunload', onLeave))
   return () => {
     stopMirror?.()
     stopMirror = null
-    for (const stop of stops) stop()
+    teardown.run()
   }
 }
 

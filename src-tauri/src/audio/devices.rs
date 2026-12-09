@@ -7,9 +7,9 @@
 //! ASIO needs care: only one driver can be loaded per process, and a loaded
 //! driver holds its device. So the device list comes from the registry
 //! without loading anything, channel counts are remembered from the last
-//! time a device was open, and whatever loads a driver or lists ASIO devices
-//! takes [`lock_asio_api`] first, so the settings UI cannot race the audio
-//! thread.
+//! time a device was open, and whatever loads a driver, lists ASIO devices or
+//! opens an ASIO stream takes [`lock_asio_api`] first, so the settings UI,
+//! the output and the recorder cannot race each other.
 
 use anyhow::Result;
 use cpal::traits::{DeviceTrait, HostTrait};
@@ -400,8 +400,19 @@ pub fn find_device_by_name(
     host_name: Option<&str>,
     loopback: bool,
 ) -> Result<cpal::Device> {
+    let _guard = is_asio_host_name(host_name).then(lock_asio_api);
+    find_device_holding_asio_lock(device_name, host_name, loopback)
+}
+
+/// [`find_device_by_name`] for a caller that took [`lock_asio_api`] itself
+/// when the host is ASIO, because it goes on to open the device and wants no
+/// other thread in the driver between the lookup and the open.
+pub fn find_device_holding_asio_lock(
+    device_name: &str,
+    host_name: Option<&str>,
+    loopback: bool,
+) -> Result<cpal::Device> {
     if is_asio_host_name(host_name) {
-        let _guard = lock_asio_api();
         return resolve_asio_device(device_name, !loopback);
     }
     let want_default = device_name.is_empty() || device_name.eq_ignore_ascii_case("default");
