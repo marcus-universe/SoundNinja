@@ -95,7 +95,6 @@
     &--flyout-open {
       background: var(--primary_color);
       color: $color-bg;
-      outline: none;
     }
 
     &--danger {
@@ -388,7 +387,6 @@
     hsl(300, 100%, 50%),
     hsl(360, 100%, 50%)
   );
-  outline: none;
   cursor: pointer;
   border: 0.1rem solid color-mix(in srgb, var(--color-text, #{$white}) 18%, transparent);
 

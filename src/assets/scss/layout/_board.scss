@@ -715,7 +715,6 @@ body > .Soundbtn.sound-drag-stack__card {
     color: var(--color-text, #{$white});
     font-size: var(--font-size-sm);
     font-family: $fontRegular;
-    outline: none;
     cursor: pointer;
     transition: border-color 0.15s, background 0.15s;
     max-width: 20rem;

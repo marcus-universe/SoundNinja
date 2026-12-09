@@ -167,11 +167,6 @@ onUnmounted(() => {
   user-select: none;
   touch-action: none;
   overflow: hidden;
-
-  &:focus-visible {
-    outline: 0.2rem solid var(--primary_color);
-    outline-offset: 0.2rem;
-  }
 }
 
 .nslider__fill {
@@ -203,6 +198,5 @@ onUnmounted(() => {
   font: inherit;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  outline: none;
 }
 </style>

@@ -115,7 +115,6 @@ html {
 
         &:focus {
           background: color-mix(in srgb, var(--color-text, #{$white}) 6%, var(--color-bg, #{$color-bg}));
-          outline: none;
         }
       }
 

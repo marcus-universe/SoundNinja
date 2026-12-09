@@ -16,3 +16,5 @@
 @use 'components/tags';
 @use 'remote/remote';
 @use 'base/lowfx';
+// Last, so that it wins over the resets in the files above.
+@use 'base/focus';

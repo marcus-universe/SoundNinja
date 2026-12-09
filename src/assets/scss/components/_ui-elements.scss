@@ -59,6 +59,12 @@
     transition: color 0.1s;
   }
 
+  // The input itself is not drawn; its box shows the focus for it.
+  &__input:focus-visible + &__box {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+
   &__input:checked + &__box {
     background: var(--primary_color);
 
@@ -93,7 +99,6 @@
 
   &:focus {
     background: var(--surface-hover);
-    outline: none;
   }
 }
 

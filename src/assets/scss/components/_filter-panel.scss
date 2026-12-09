@@ -79,7 +79,6 @@
 
   &:hover,
   &:focus-visible {
-    outline: none;
     border-color: color-mix(in srgb, var(--primary_color) 55%, transparent);
     background: color-mix(in srgb, var(--primary_color) 10%, transparent);
   }
@@ -118,7 +117,6 @@
   font-size: var(--font-size-sm);
 
   &:focus {
-    outline: none;
     border-color: var(--primary_color);
   }
 }
@@ -178,7 +176,6 @@
 
   &:hover,
   &:focus-visible {
-    outline: none;
     background: var(--primary_color);
     color: var(--color-bg, #{$color-bg});
   }

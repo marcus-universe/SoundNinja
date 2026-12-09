@@ -1,0 +1,36 @@
+// The keyboard focus ring: one look for every control, set in one place.
+//
+// `:focus-visible` is where the browser itself would show a ring: on a
+// control reached with the keyboard, and in a text field however it was
+// reached. A button that was clicked with the mouse gets none.
+//
+// A theme changes the ring through the first three variables.
+:root {
+  --focus-ring-color: var(--primary_color);
+  --focus-ring-width: 0.24rem;
+  --focus-ring-offset: 0.2rem;
+  // How far the ring reaches beyond its control. A box that scrolls clips
+  // what goes beyond it, and leaves this much room around its content.
+  --focus-ring-room: calc(var(--focus-ring-width) + var(--focus-ring-offset));
+}
+
+// `!important` on purpose. Many buttons are reset with `all: unset`, which
+// takes the outline away with everything else, and a control whose focus
+// cannot be seen cannot be used with a keyboard or a controller. The ring
+// must not depend on each component remembering to put it back. The offset
+// is left open: a control inside a clipping box pulls its ring inward.
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color) !important;
+  outline-offset: var(--focus-ring-offset);
+}
+
+// The exceptions, kept here so that there is one list of them.
+//
+// Not controls: boxes that take the focus so that keys and a screen reader
+// start in the right place. A ring around a whole pane says nothing.
+.modal-base:focus-visible,
+.settings-content:focus-visible,
+// A menu item shows the focus by filling its whole row.
+.context-menu__item:focus-visible {
+  outline: none !important;
+}

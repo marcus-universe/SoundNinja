@@ -44,7 +44,6 @@
 
   &:hover,
   &:focus-visible {
-    outline: none;
     background: color-mix(in srgb, var(--tag-color, var(--primary_color)) 24%, transparent);
   }
 

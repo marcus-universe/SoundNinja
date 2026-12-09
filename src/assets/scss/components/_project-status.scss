@@ -37,11 +37,6 @@
   color: inherit;
   cursor: pointer;
 
-  &:focus-visible {
-    outline: 0.24rem solid var(--primary_color);
-    outline-offset: 0.16rem;
-  }
-
   // A save cannot be asked for while one runs.
   &[aria-disabled='true'] {
     cursor: progress;
