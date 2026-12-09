@@ -154,7 +154,10 @@ import { initPerf } from '~/utils/perf'
 const jsonStore = useJsonHandelingStore()
 const appStore = useAppStore()
 const appSettings = useAppSettingsStore()
-const { t, setLocale } = useI18n()
+const { t, setLocale, locale } = useI18n()
+// Screen readers pick their voice by it, and the browser its hyphenation and
+// quotation marks. Every window follows the language it shows.
+useHead({ htmlAttrs: { lang: () => locale.value } })
 
 // Before the first paint: reduced effects on Linux ARM.
 applyPlatformEffects()
@@ -553,7 +556,7 @@ function joinOsPath(base, ...parts) {
 async function handleMenuExportSoundboard() {
   const zipPath = await saveDialog({
     title: t('soundboard.exportTitle'),
-    filters: [{ name: 'ZIP', extensions: ['zip'] }],
+    filters: [{ name: t('native.filterArchive'), extensions: ['zip'] }],
     defaultPath: `${projectNameFromDbPath(jsonStore.currentProjectPath || 'soundboard')}.zip`,
   })
   if (!zipPath) return
@@ -600,7 +603,7 @@ async function handleMenuImportSoundboard() {
 
   const selected = await openDialog({
     title: t('soundboard.importTitle'),
-    filters: [{ name: 'ZIP', extensions: ['zip'] }],
+    filters: [{ name: t('native.filterArchive'), extensions: ['zip'] }],
     multiple: false,
   })
   const zipPath = Array.isArray(selected) ? selected[0] : selected
@@ -1017,7 +1020,7 @@ onMounted(async () => {
           .replaceAll('_', ' ')
           .replace(/([A-Z])/g, ' $1')
           .trim()
-    const name = rawName || `Recording ${indexLength + 1}`
+    const name = rawName || t('recordEditor.defaultRecordingName', { count: indexLength + 1 })
     jsonStore.addFiles([{
       name,
       path,

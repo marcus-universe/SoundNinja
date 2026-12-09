@@ -13,15 +13,13 @@ export const PROJECT_EXT = 'sninja'
 /** Legacy extension still accepted when opening. */
 export const PROJECT_EXT_LEGACY = 'db'
 
-/** Matches `@tauri-apps/plugin-dialog` `DialogFilter` (extensions must be mutable). */
-export const PROJECT_FILE_FILTER: { name: string; extensions: string[] } = {
-  name: 'Sound Ninja Project',
-  extensions: [PROJECT_EXT, PROJECT_EXT_LEGACY],
-}
-
-export const PROJECT_SAVE_FILTER: { name: string; extensions: string[] } = {
-  name: 'Sound Ninja Project',
-  extensions: [PROJECT_EXT],
+/**
+ * File types the native dialogs offer. Built when a dialog opens, so the name
+ * follows the language chosen at that moment. The shape matches
+ * `@tauri-apps/plugin-dialog` `DialogFilter` (extensions must be mutable).
+ */
+function projectFilter(extensions: string[]): { name: string; extensions: string[] } {
+  return { name: tt('native.filterProject'), extensions }
 }
 
 const PROJECT_BASENAME_SNINJA = `project.${PROJECT_EXT}`
@@ -87,7 +85,7 @@ export function pickOpenPaths(selected: unknown): string[] {
 export async function pickProjectFile(): Promise<string | null> {
   const selected = await openDialog({
     title: tt('native.openProject'),
-    filters: [PROJECT_FILE_FILTER],
+    filters: [projectFilter([PROJECT_EXT, PROJECT_EXT_LEGACY])],
     multiple: false,
   })
   return pickOpenPath(selected)
@@ -97,7 +95,7 @@ export async function pickProjectFile(): Promise<string | null> {
 export async function pickSaveProjectFile(): Promise<string | null> {
   const path = await saveDialog({
     title: tt('native.saveProjectAs'),
-    filters: [PROJECT_SAVE_FILTER],
+    filters: [projectFilter([PROJECT_EXT])],
     defaultPath: `project.${PROJECT_EXT}`,
   })
   if (!path) return null

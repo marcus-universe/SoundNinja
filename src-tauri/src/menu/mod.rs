@@ -106,7 +106,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             new_project: "Neues Projekt",
             open_project: "Projekt öffnen",
             open_recent: "Zuletzt geöffnet",
-            no_recent: "Keine kürzlichen Projekte",
+            no_recent: "Keine zuletzt geöffneten Projekte",
             select_project: "Projekt auswählen",
             save: "Speichern",
             save_as: "Speichern unter…",
@@ -120,16 +120,16 @@ fn labels_for(lang: &str) -> MenuLabels {
             redo: "Wiederholen",
             settings: "Einstellungen",
             open_themes_folder: "Themes-Ordner öffnen",
-            open_projects_folder: "Projekte-Ordner öffnen",
+            open_projects_folder: "Projektordner öffnen",
             help: "Hilfe",
             check_updates: "Nach Updates suchen",
-            about: "Über SoundNinja",
+            about: "Über Sound Ninja",
         },
         "es" => MenuLabels {
             file: "Archivo",
             new_project: "Nuevo proyecto",
             open_project: "Abrir proyecto",
-            open_recent: "Abiertos recientemente",
+            open_recent: "Abrir reciente",
             no_recent: "No hay proyectos recientes",
             select_project: "Seleccionar proyecto",
             save: "Guardar",
@@ -147,13 +147,13 @@ fn labels_for(lang: &str) -> MenuLabels {
             open_projects_folder: "Abrir carpeta de proyectos",
             help: "Ayuda",
             check_updates: "Buscar actualizaciones",
-            about: "Acerca de",
+            about: "Acerca de Sound Ninja",
         },
         "fr" => MenuLabels {
             file: "Fichier",
             new_project: "Nouveau projet",
-            open_project: "Ouvrir le projet",
-            open_recent: "Ouverts récemment",
+            open_project: "Ouvrir un projet",
+            open_recent: "Ouvrir un projet récent",
             no_recent: "Aucun projet récent",
             select_project: "Sélectionner un projet",
             save: "Enregistrer",
@@ -171,13 +171,13 @@ fn labels_for(lang: &str) -> MenuLabels {
             open_projects_folder: "Ouvrir le dossier des projets",
             help: "Aide",
             check_updates: "Rechercher des mises à jour",
-            about: "À propos",
+            about: "À propos de Sound Ninja",
         },
         "ja" => MenuLabels {
             file: "ファイル",
             new_project: "新規プロジェクト",
             open_project: "プロジェクトを開く",
-            open_recent: "最近開いた項目",
+            open_recent: "最近開いたプロジェクト",
             no_recent: "最近のプロジェクトはありません",
             select_project: "プロジェクトを選択",
             save: "保存",
@@ -195,21 +195,21 @@ fn labels_for(lang: &str) -> MenuLabels {
             open_projects_folder: "プロジェクトフォルダーを開く",
             help: "ヘルプ",
             check_updates: "更新を確認",
-            about: "SoundNinja について",
+            about: "Sound Ninja について",
         },
         "zh-Hans" | "zh" => MenuLabels {
             file: "文件",
             new_project: "新建项目",
             open_project: "打开项目",
-            open_recent: "最近打开",
+            open_recent: "打开最近的项目",
             no_recent: "没有最近的项目",
             select_project: "选择项目",
             save: "保存",
             save_as: "另存为…",
             import_audio: "导入音频文件",
             import_folders: "导入文件夹",
-            export_soundboard: "导出声音板",
-            import_soundboard: "导入声音板",
+            export_soundboard: "导出音效板",
+            import_soundboard: "导入音效板",
             quit: "退出",
             edit: "编辑",
             undo: "撤销",
@@ -219,7 +219,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             open_projects_folder: "打开项目文件夹",
             help: "帮助",
             check_updates: "检查更新",
-            about: "关于",
+            about: "关于 Sound Ninja",
         },
         _ => MenuLabels {
             file: "File",
@@ -229,7 +229,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             no_recent: "No recent projects",
             select_project: "Select Project",
             save: "Save",
-            save_as: "Save As...",
+            save_as: "Save As…",
             import_audio: "Import Audio Files",
             import_folders: "Import Folders",
             export_soundboard: "Export Soundboard",
@@ -243,7 +243,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             open_projects_folder: "Open Projects Folder",
             help: "Help",
             check_updates: "Check for Updates",
-            about: "About",
+            about: "About Sound Ninja",
         },
     }
 }
@@ -554,4 +554,83 @@ fn strip_menu_on(app: &tauri::AppHandle, window: &tauri::WebviewWindow) -> Resul
         let _ = (app, window);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The native menu and the menu the window draws itself (`menu.*` in the
+    /// locale files) show the same commands. One wording for both.
+    #[test]
+    fn native_labels_match_the_locale_files() {
+        let locales = [
+            ("en", include_str!("../../../i18n/locales/en.json")),
+            ("de", include_str!("../../../i18n/locales/de.json")),
+            ("es", include_str!("../../../i18n/locales/es.json")),
+            ("fr", include_str!("../../../i18n/locales/fr.json")),
+            ("ja", include_str!("../../../i18n/locales/ja.json")),
+            ("zh-Hans", include_str!("../../../i18n/locales/zh-Hans.json")),
+        ];
+        for (lang, json) in locales {
+            let tree: serde_json::Value = serde_json::from_str(json).expect("locale file parses");
+            // Taken apart without `..`: a label added to the menu does not
+            // compile until it is compared here as well.
+            let MenuLabels {
+                file,
+                new_project,
+                open_project,
+                open_recent,
+                no_recent,
+                select_project,
+                save,
+                save_as,
+                import_audio,
+                import_folders,
+                export_soundboard,
+                import_soundboard,
+                quit,
+                edit,
+                undo,
+                redo,
+                settings,
+                open_themes_folder,
+                open_projects_folder,
+                help,
+                check_updates,
+                about,
+            } = labels_for(lang);
+            let pairs = [
+                ("file", file),
+                ("newProject", new_project),
+                ("openProject", open_project),
+                ("openRecent", open_recent),
+                ("noRecent", no_recent),
+                ("selectProject", select_project),
+                ("save", save),
+                ("saveAs", save_as),
+                ("importAudio", import_audio),
+                ("importFolders", import_folders),
+                ("exportSoundboard", export_soundboard),
+                ("importSoundboard", import_soundboard),
+                ("quit", quit),
+                ("edit", edit),
+                ("undo", undo),
+                ("redo", redo),
+                ("settings", settings),
+                ("openThemesFolder", open_themes_folder),
+                ("openProjectsFolder", open_projects_folder),
+                ("help", help),
+                ("checkUpdates", check_updates),
+                ("about", about),
+            ];
+            for (key, native) in pairs {
+                assert_eq!(
+                    tree["menu"][key].as_str(),
+                    Some(native),
+                    "{lang}: menu.{key} differs from the native menu"
+                );
+            }
+        }
+    }
 }

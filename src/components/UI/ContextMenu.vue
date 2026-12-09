@@ -951,7 +951,7 @@ async function replaceAudio() {
   try {
     const selected = await openDialog({
       multiple: false,
-      title: $t('contextMenu.replaceAudio'),
+      title: $t('native.replaceAudio'),
       filters: [{ name: $t('common.audioFiles'), extensions: ['mp3', 'wav', 'ogg'] }],
     })
     const nextPath = pickOpenPath(selected)

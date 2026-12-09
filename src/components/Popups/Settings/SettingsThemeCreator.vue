@@ -376,8 +376,9 @@ import {
   type ThemeTokens,
 } from '~/utils/themeTokens'
 import { leadHue, shiftColorRecord } from '~/utils/hue'
+import { themeFileName } from '~/utils/themeFileName'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const appSettings = useAppSettingsStore()
 
 function joinPath(base: string, ...parts: string[]) {
@@ -533,8 +534,17 @@ function onThemeHue(kind: 'buttons' | 'tabs', next: number) {
 }
 
 const themeCreator = reactive({
-  name: 'My Theme',
+  name: t('settings.themeCreator.defaultName'),
   ...THEME_DEFAULTS,
+})
+
+// This window can be drawn before the saved language is applied. The name a
+// new theme starts with follows the language until somebody sets a name.
+let startingName = themeCreator.name
+watch(locale, () => {
+  const next = t('settings.themeCreator.defaultName')
+  if (themeCreator.name === startingName) themeCreator.name = next
+  startingName = next
 })
 
 const presets = THEME_PRESETS
@@ -612,7 +622,7 @@ async function onLoadTheme() {
       })
       applyParsedTheme(css)
     } catch (e) {
-      importError.value = `Failed: ${e}`
+      importError.value = t('settings.themeCreator.loadFailed', { error: String(e) })
     }
   }
 }
@@ -747,7 +757,7 @@ async function uploadFont() {
     const selected = await open({
       multiple: true,
       title: t('native.uploadFont'),
-      filters: [{ name: 'Fonts', extensions: ['ttf', 'otf'] }],
+      filters: [{ name: t('native.filterFonts'), extensions: ['ttf', 'otf'] }],
     })
     if (!selected) return
     const paths = Array.isArray(selected) ? selected : [selected]
@@ -887,12 +897,12 @@ function buildThemeCss() {
 
 async function exportTheme() {
   const css = buildThemeCss()
-  const safeName = (themeCreator.name || 'theme').replace(/[^a-z0-9_-]/gi, '_')
+  const safeName = themeFileName(themeCreator.name)
   try {
     const filePath = await save({
       title: t('native.exportTheme'),
       defaultPath: `${safeName}.css`,
-      filters: [{ name: 'CSS', extensions: ['css'] }],
+      filters: [{ name: t('native.filterThemes'), extensions: ['css'] }],
     })
     if (!filePath) return
     await invoke('write_text_file_abs', { path: filePath, contents: css })
@@ -951,7 +961,7 @@ async function importThemeFromFile() {
     const filePath = await open({
       multiple: false,
       title: t('native.importThemeCss'),
-      filters: [{ name: 'CSS Files', extensions: ['css'] }],
+      filters: [{ name: t('native.filterThemes'), extensions: ['css'] }],
     })
     if (!filePath) return
     const css = await invoke<string>('read_text_file_abs', { path: filePath as string })
@@ -963,13 +973,13 @@ async function importThemeFromFile() {
     applyParsedTheme(css)
     loadThemeId.value = ''
   } catch (e) {
-    importError.value = `Failed: ${e}`
+    importError.value = t('settings.main.themeImportFailed', { error: String(e) })
   }
 }
 
 async function saveThemeToFolder() {
   const css = buildThemeCss()
-  const safeName = (themeCreator.name || 'theme').replace(/[^a-z0-9_-]/gi, '_')
+  const safeName = themeFileName(themeCreator.name)
   try {
     await invoke('make_dir_abs', { path: appSettings.themesPath })
     await invoke('write_text_file_abs', {

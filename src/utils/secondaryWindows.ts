@@ -35,7 +35,7 @@ export const THEME_CREATOR: SecondaryWindowSpec = {
 export const PLAYING_LIST: SecondaryWindowSpec = {
   label: 'playing-list',
   url: '#/playing-list',
-  title: 'Playing List',
+  title: 'Now Playing',
   width: 520,
   height: 560,
   minWidth: 380,

@@ -357,6 +357,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { open } from '@tauri-apps/plugin-dialog'
 import { platform } from '@tauri-apps/plugin-os'
 import { formatLostSeconds, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
+import { isStemsEngineMissing, stemsStatusLine, type StemsProgress } from '~/utils/stemsStatus'
 
 const { t, locale } = useI18n()
 
@@ -365,12 +366,6 @@ interface SessionInfo {
   sample_rate: number
   channels: number
   duration_secs: number
-}
-
-interface StemsProgress {
-  stage: string
-  percent: number
-  message: string
 }
 
 interface StagedClipInfo {
@@ -1043,14 +1038,37 @@ function onScrollRange(e: Event) {
   drawWave()
 }
 
-async function withBusy(fn: () => Promise<void>) {
+/** The status line for one step of the stem engine, in the user's language. */
+function stemsStatusText(progress: StemsProgress): string {
+  const line = stemsStatusLine(progress)
+  if (line === null) return ''
+  if (typeof line === 'string') return line
+  return line.count === undefined ? t(line.key) : t(line.key, { count: line.count })
+}
+
+/** What the status line says about a failed edit. Nothing, when the user called it off. */
+function describeError(e: unknown): string {
+  const text = String(e)
+  if (text.toLowerCase().includes('cancel')) return ''
+  // A build without the stem engine answers with a note for developers.
+  return isStemsEngineMissing(e) ? t('settings.main.stemsUnavailableHint') : text
+}
+
+/**
+ * Runs one edit with the editor locked. `status` is what the status line says
+ * while it runs; it has to be set here, since a text set by the caller would
+ * be cleared in the same tick and never be seen. The line is empty again
+ * once the edit is through, and holds the reason when it failed.
+ */
+async function withBusy(fn: () => Promise<void>, status = '') {
   busy.value = true
-  statusText.value = ''
+  statusText.value = status
   try {
     await fn()
     dirty.value = true
+    statusText.value = ''
   } catch (e) {
-    statusText.value = String(e)
+    statusText.value = describeError(e)
     console.error(e)
   } finally {
     busy.value = false
@@ -1122,7 +1140,6 @@ async function doNormalize() {
 
 async function doDenoise() {
   if (!session.value) return
-  statusText.value = 'Denoising…'
   await previewStop().catch(() => {})
   await withBusy(async () => {
     session.value = await invoke<SessionInfo>('denoise_session', {
@@ -1130,7 +1147,7 @@ async function doDenoise() {
       ...effectRange(),
     })
     await refreshPeaks()
-  })
+  }, t('recordEditor.denoising'))
 }
 
 async function doStems(mode: string) {
@@ -1213,15 +1230,8 @@ async function confirmStemsDownload() {
     // First-run / Settings install: no pending mode — just finish download.
     if (mode) await runStemsSplit(mode)
   } catch (e) {
-    const msg = String(e)
-    if (msg.toLowerCase().includes('cancel')) {
-      statusText.value = ''
-    } else {
-      statusText.value = msg.includes('STEMS_ENGINE_UNAVAILABLE')
-        ? msg.replace(/^STEMS_ENGINE_UNAVAILABLE:\s*/, '')
-        : msg
-      console.error(e)
-    }
+    statusText.value = describeError(e)
+    if (statusText.value) console.error(e)
   } finally {
     stemsDownloading.value = false
   }
@@ -1229,7 +1239,6 @@ async function confirmStemsDownload() {
 
 async function runStemsSplit(mode: string) {
   if (!session.value) return
-  statusText.value = 'Preparing stems…'
   await withBusy(async () => {
     session.value = await invoke<SessionInfo>('split_session', {
       sessionId: session.value!.session_id,
@@ -1237,7 +1246,7 @@ async function runStemsSplit(mode: string) {
       ...effectRange(),
     })
     await refreshPeaks()
-  })
+  }, t('recordEditor.stemsPreparing'))
 }
 
 async function doDeleteSelection() {
@@ -1379,13 +1388,13 @@ async function addSelectionToQueue() {
   if (!session.value || !hasSelection.value) return
   const a = Math.min(selStart.value, selEnd.value)
   const b = Math.max(selStart.value, selEnd.value)
-  const label = nextUniqueName(`Clip ${clipCounter + 1}`)
+  const label = nextUniqueName(t('recordEditor.defaultClipName', { count: clipCounter + 1 }))
   await stageClip(a, b, label)
 }
 
 async function addTrackToQueue() {
   if (!session.value) return
-  const label = nextUniqueName(`Recording ${clipCounter + 1}`)
+  const label = nextUniqueName(t('recordEditor.defaultRecordingName', { count: clipCounter + 1 }))
   await stageClip(null, null, label)
 }
 
@@ -1463,7 +1472,7 @@ async function importStaged(all: boolean) {
     }
     staged.value = keep
     if (!staged.value.length && !session.value) dirty.value = false
-    statusText.value = `${ok} imported`
+    statusText.value = t('recordEditor.importedCount', { count: ok })
   } catch (e) {
     statusText.value = String(e)
     console.error(e)
@@ -1556,7 +1565,11 @@ onMounted(async () => {
   unlistenStems = await listen<StemsProgress>('stems_progress', (e) => {
     const p = e.payload
     if (!p) return
-    statusText.value = p.message || p.stage
+    // Every window hears these. The line follows only the work this editor
+    // started: a download begun in Settings is not its business, and a late
+    // event must not bring back a step that is over.
+    if (!busy.value && !stemsDownloading.value) return
+    statusText.value = stemsStatusText(p)
     if (p.stage === 'download' && stemsDownloading.value) {
       stemsDownloadPct.value = Number(p.percent) || 0
     }

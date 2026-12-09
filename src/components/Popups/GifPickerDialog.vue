@@ -639,7 +639,7 @@ async function addFolder() {
     const dir = await open({
       directory: true,
       multiple: false,
-      title: t('gifPicker.addFolder'),
+      title: t('native.addFolder'),
     })
     if (!dir) return
     const path = Array.isArray(dir) ? dir[0] : dir
@@ -780,8 +780,8 @@ async function pickLocal() {
   try {
     const filePath = await open({
       multiple: false,
-      title: t('gifPicker.localFile'),
-      filters: [{ name: 'Images / GIF', extensions: ['gif', 'webp', 'png', 'jpg', 'jpeg'] }],
+      title: t('native.chooseImage'),
+      filters: [{ name: t('native.filterImages'), extensions: ['gif', 'webp', 'png', 'jpg', 'jpeg'] }],
     })
     if (!filePath) return
     const img = await readLocalImage(filePath)

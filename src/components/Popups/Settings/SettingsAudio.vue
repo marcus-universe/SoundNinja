@@ -95,6 +95,10 @@
         <div class="settings-slider-header">
           <div class="settings-label-info">
             <label class="settings-label">{{ $t('settings.audio.outputVolume') }}</label>
+            <span v-if="!compact" class="settings-info-icon">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+              <span class="settings-info-icon__tip">{{ $t('settings.audio.outputVolumeHint') }}</span>
+            </span>
           </div>
           <div class="settings-unit-input">
             <input
@@ -132,6 +136,10 @@
         <div class="settings-slider-header">
           <div class="settings-label-info">
             <label class="settings-label">{{ $t('settings.audio.inputVolume') }}</label>
+            <span v-if="!compact" class="settings-info-icon">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+              <span class="settings-info-icon__tip">{{ $t('settings.audio.inputVolumeHint') }}</span>
+            </span>
           </div>
           <div class="settings-unit-input">
             <input

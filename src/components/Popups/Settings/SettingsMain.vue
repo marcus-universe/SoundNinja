@@ -113,6 +113,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import { openSecondaryWindow, THEME_CREATOR } from '~/utils/secondaryWindows'
+import { themeFileName } from '~/utils/themeFileName'
 import { THEME_PRESETS, DEFAULT_THEME_ID, normalizeThemeId } from '~/utils/themePresets'
 import {
   THEME_INLINE_VARS,
@@ -314,7 +315,7 @@ async function importCustomCssFile() {
     const filePath = await open({
       multiple: false,
       title: t('native.importThemeCss'),
-      filters: [{ name: 'CSS Files', extensions: ['css'] }],
+      filters: [{ name: t('native.filterThemes'), extensions: ['css'] }],
     })
     if (!filePath) return
     const css = await invoke<string>('read_text_file_abs', { path: filePath as string })
@@ -332,12 +333,12 @@ async function importCustomCssFile() {
       nameDialogOpen.value = true
     }
   } catch (e) {
-    importError.value = `Failed: ${e}`
+    importError.value = t('settings.main.themeImportFailed', { error: String(e) })
   }
 }
 
 async function saveImportedTheme(css: string, name: string) {
-  const safeName = name.replace(/[^a-z0-9_-]/gi, '_')
+  const safeName = themeFileName(name)
   await invoke('make_dir_abs', { path: appSettings.themesPath })
   await invoke('write_text_file_abs', {
     path: joinPath(appSettings.themesPath, `${safeName}.css`),
@@ -360,7 +361,7 @@ async function confirmNameDialog() {
     await saveImportedTheme(css, name)
     closeNameDialog()
   } catch (e) {
-    nameDialogError.value = `Failed: ${e}`
+    nameDialogError.value = t('settings.main.themeSaveFailed', { error: String(e) })
   }
 }
 

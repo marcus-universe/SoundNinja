@@ -18,5 +18,7 @@ i18n:
 - Locales: en, de, es, fr, ja, zh-Hans. Default English.
 - Every new user-facing string (labels, tooltips, aria-label, dialogs, errors) lands in ALL six `i18n/locales/*.json` files in the same change.
 - Keys: nested camelCase. ICU placeholders `{count}`, `{name}`, `{latest}`, `{current}`, `{model}`, `{size}`, `{version}`, `{path}`, `{error}`.
-- Two surfaces: JSON locales for Vue UI (`$t` / `useI18n`); native menu labels in `src-tauri/src/menu/mod.rs` `labels_for()`.
+- Two surfaces: JSON locales for Vue UI (`$t` / `useI18n`); native menu labels in `src-tauri/src/menu/mod.rs` `labels_for()`. Native labels equal `menu.*` in the JSON (cargo test checks).
+- Product name in text: "Sound Ninja" (two words). Sentence case, except native menus, native dialog titles, window titles.
+- `src/utils/locales.spec.ts` fails on: key missing in a locale, placeholder mismatch, key named in code but absent, key no code names.
 - Installer default language: NSIS `DefaultLanguage` registry (Windows). First-run picker when no saved locale (Linux / fallback).

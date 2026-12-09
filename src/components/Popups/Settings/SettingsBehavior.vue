@@ -140,7 +140,10 @@
     </div>
 
     <div class="settings-group">
-      <label class="settings-label">{{ $t('settings.main.tabTransition') }}</label>
+      <div class="settings-toggle-text">
+        <span class="settings-label">{{ $t('settings.main.tabTransition') }}</span>
+        <span class="settings-hint">{{ $t('settings.main.tabTransitionHint') }}</span>
+      </div>
       <UISelect
         :model-value="tabTransition"
         :options="tabTransitionOptions"
