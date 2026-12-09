@@ -58,6 +58,8 @@ La mission : un soundboard qui permet d’organiser d’énormes bibliothèques 
 - [Companion / Remote](./docs/companion.md) (anglais)
 - [Modèle de séparation de stems](./docs/stems-model.md) (anglais)
 - [Mise à jour de l’app](./docs/updater.md) (anglais)
+- [Contribuer](./CONTRIBUTING.md) (anglais)
+- [Journal des modifications](./CHANGELOG.md) (anglais)
 
 ---
 <img src="./designs/download.png" alt="Téléchargements" width="200" />

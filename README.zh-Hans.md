@@ -58,6 +58,8 @@ SoundNinja 的核心是高性能和深度自定义。
 - [Companion / Remote](./docs/companion.md)（英文）
 - [分轨模型](./docs/stems-model.md)（英文）
 - [应用更新器](./docs/updater.md)（英文）
+- [参与贡献](./CONTRIBUTING.md)（英文）
+- [更新日志](./CHANGELOG.md)（英文）
 
 ---
 <img src="./designs/download.png" alt="下载" width="200" />

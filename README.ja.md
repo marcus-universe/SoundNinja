@@ -58,6 +58,8 @@ Rust の **Tauri v2** と、柔軟な **Nuxt 4** フロントエンドで作ら�
 - [Companion / Remote](./docs/companion.md)（英語）
 - [ステム分離モデル](./docs/stems-model.md)（英語）
 - [アプリのアップデーター](./docs/updater.md)（英語）
+- [コントリビュート](./CONTRIBUTING.md)（英語）
+- [変更履歴](./CHANGELOG.md)（英語）
 
 ---
 <img src="./designs/download.png" alt="ダウンロード" width="200" />

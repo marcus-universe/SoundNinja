@@ -1,0 +1,41 @@
+# Changelog
+
+What changed for people who use Sound Ninja, newest first. Versions follow [semantic versioning](https://semver.org/); the format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+Releases up to 0.8.1 are described on the [releases page](https://github.com/marcus-universe/SoundNinja/releases).
+
+## Unreleased
+
+### Added
+
+- The navbar shows what is happening to the open project: unsaved changes, a save in progress with its step and percentage, "Saved", and a failed save with a way to try again. The window title carries a dot while there are unsaved changes.
+- Opening a project, Save As, and soundboard export and import show a dialog with the current step and a progress bar.
+- When a project file was changed by another program or a second Sound Ninja since it was opened, saving asks what to do: overwrite, save as a copy, or reload.
+- When the audio output device is unplugged or switched off, the app says so, and the next sound that is played opens the device again.
+- A warning when a backup could not be written, or when an audio file is too large to be stored inside the project.
+- Recording from devices that deliver 8-bit, 24-bit or 64-bit samples.
+- A recording device that goes away ends the take and keeps what was recorded.
+
+### Changed
+
+- Opening a project no longer writes to it. A project from an older version is brought up to date by the first save, in one step, with a backup of the file as it was.
+- A backup takes the place of a project file only when the file is damaged, and only after asking. A file that is in use by another program is reported and left as it is.
+- Quit from the menu and installing an update now go through the same path as closing the window: unsaved changes are saved or asked about first, and a save that is running finishes.
+- The web UI and the Companion server check their access tokens in constant time, and the web UI's token comes from the operating system's random source. The web UI can read files only inside the folders the desktop shares with it. A server that is switched off ends the connections it had.
+- Wording was revised in all six languages so that one thing has one name, and every message the app can show is translated, including the Record Editor and file dialogs.
+- The built-in themes are listed as "Sound Ninja" and "Sound Ninja Light".
+- Sounds start faster, durations are exact, and waveforms cost less to draw. Scrolling the board with a mouse wheel or controller stick is smoother.
+- All dependencies were updated.
+
+### Fixed
+
+- An autosave that fired while another project was being opened could write the new board into the old project's file.
+- A project file that could not be read for a harmless reason (locked, a read error) was replaced by its older backup.
+- Saving as a copy removed the target file before the copy was complete; a failed copy left nothing behind.
+- Trimming or cutting a recording with a start past its end crashed the app.
+- A damaged entry in the GIF cache crashed the app.
+- Importing a soundboard ZIP could unpack an unlimited amount of data; exporting could leave a half-written ZIP.
+- The recorder could wait inside the audio device's callback. It never does now; audio it could not keep is counted and reported.
+- Buttons triggered from the web UI did not reach the desktop.
+- Names of sounds taken from file names showed doubled spaces and split acronyms ("U S B").
+- AppImage: file permissions after extraction.

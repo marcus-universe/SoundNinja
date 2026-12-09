@@ -22,3 +22,12 @@ i18n:
 - Product name in text: "Sound Ninja" (two words). Sentence case, except native menus, native dialog titles, window titles.
 - `src/utils/locales.spec.ts` fails on: key missing in a locale, placeholder mismatch, key named in code but absent, key no code names.
 - Installer default language: NSIS `DefaultLanguage` registry (Windows). First-run picker when no saved locale (Linux / fallback).
+
+Browser support:
+- Targets: WebView2 (Windows, evergreen), WKWebView (macOS), WebKitGTK (Linux). Not one browser; features arrive at different times.
+- Baseline "widely available": use freely. Anything newer: feature-detect, with a fallback that works.
+- Never load-bearing: CSS anchor positioning, `focusgroup`, `closedby`, invoker commands.
+
+Docs:
+- Architecture, project-file rules, audio, LAN servers: `docs/development.md`.
+- Checks before a PR, conventions: `CONTRIBUTING.md`. User-visible changes go in `CHANGELOG.md` under "Unreleased".

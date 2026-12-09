@@ -58,6 +58,8 @@ Ziel war ein Soundboard, mit dem du große Bibliotheken effizient organisierst. 
 - [Companion / Remote](./docs/companion.md) (Englisch)
 - [Stem-Separation-Modell](./docs/stems-model.md) (Englisch)
 - [App-Updater](./docs/updater.md) (Englisch)
+- [Mitmachen](./CONTRIBUTING.md) (Englisch)
+- [Änderungsprotokoll](./CHANGELOG.md) (Englisch)
 
 ---
 <img src="./designs/download.png" alt="Downloads" width="200" />

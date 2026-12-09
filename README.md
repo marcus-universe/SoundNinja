@@ -58,6 +58,8 @@ The core mission was to build a soundboard that empowers you to organize massive
 - [Companion / Remote](./docs/companion.md)
 - [Stem separation model](./docs/stems-model.md)
 - [App updater](./docs/updater.md)
+- [Contributing](./CONTRIBUTING.md)
+- [Changelog](./CHANGELOG.md)
 
 ---
 <img src="./designs/download.png" alt="Downloads" width="200" />
