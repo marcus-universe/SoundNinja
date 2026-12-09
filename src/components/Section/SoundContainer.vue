@@ -1182,6 +1182,8 @@ function isSelectionChrome(el) {
   if (el.closest('.Soundbtn')) return true
   if (el.closest('.bulk-bar')) return true
   if (el.closest('.color-group-picker')) return true
+  // The colour picker of a colour field floats outside the bar it belongs to.
+  if (el.closest('.color-field__panel')) return true
   return false
 }
 

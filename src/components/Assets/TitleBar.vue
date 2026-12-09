@@ -38,58 +38,100 @@
       </div>
     </div>
 
-    <!-- Second row: app menu bar (main window only) -->
+    <!-- Second row: app menu bar (main window only). One tab stop; the
+         arrow keys move inside it, F10 jumps to it and back. -->
     <div
       v-if="showAppMenu"
+      ref="menubarEl"
       class="menubar"
       :class="{ 'menubar--off': modalOpen() }"
       :inert="modalOpen()"
-      @mouseenter="cancelCloseMenu"
-      @mouseleave="scheduleCloseMenu"
+      role="menubar"
+      :aria-label="$t('titlebar.menuBar')"
+      @focusin="onBarFocusIn"
     >
-      <div
-        v-for="menu in menus"
-        :key="menu.id"
-        class="menubar__item"
-        :class="{ active: openMenu === menu.id }"
-        @click="toggleMenu(menu.id)"
-        @mouseenter="openMenu && openMenu !== menu.id ? openMenu = menu.id : undefined"
-      >
-        {{ $t(menu.labelKey) }}
-        <div v-if="openMenu === menu.id" class="menubar__dropdown">
+      <div v-for="(menu, index) in menus" :key="menu.id" class="menubar__group" role="none">
+        <button
+          :id="`${uid}-${menu.id}`"
+          type="button"
+          class="menubar__item"
+          :class="{ active: openMenu === menu.id }"
+          role="menuitem"
+          aria-haspopup="menu"
+          :aria-expanded="openMenu === menu.id"
+          :tabindex="index === barIndex ? 0 : -1"
+          @click="onBarClick(index, $event)"
+          @mouseenter="onBarHover(index)"
+          @keydown="onBarKey(index, $event)"
+        >{{ $t(menu.labelKey) }}</button>
+        <div
+          v-if="openMenu === menu.id"
+          class="menubar__dropdown"
+          role="menu"
+          :aria-labelledby="`${uid}-${menu.id}`"
+          tabindex="-1"
+          data-menu-level
+          @keydown="onDropdownKey"
+          @pointermove="onMenuPointerMove"
+        >
           <template v-for="item in menu.items" :key="item.id">
-            <div v-if="item.sep" class="menubar__sep" />
+            <div v-if="item.sep" class="menubar__sep" role="separator" />
             <div
               v-else-if="item.id === 'recent_sub'"
-              class="menubar__entry menubar__entry--sub"
-              :class="{ 'is-open': recentOpen }"
+              class="menubar__sub"
+              role="none"
               @mouseenter="openRecentSub"
               @mouseleave="scheduleCloseRecentSub"
             >
-              <span>{{ $t(item.labelKey) }}</span>
-              <span class="menubar__arrow">▶</span>
-              <div
-                class="menubar__subdropdown"
-                @mouseenter="openRecentSub"
-                @mouseleave="scheduleCloseRecentSub"
+              <button
+                type="button"
+                class="menubar__entry"
+                :class="{ 'is-open': recentOpen }"
+                role="menuitem"
+                aria-haspopup="menu"
+                :aria-expanded="recentOpen"
+                tabindex="-1"
+                @click.stop="onRecentRowClick"
               >
-                <div
+                <span>{{ $t(item.labelKey) }}</span>
+                <span class="menubar__arrow" aria-hidden="true">▶</span>
+              </button>
+              <div
+                v-if="recentOpen"
+                class="menubar__subdropdown"
+                role="menu"
+                :aria-label="$t(item.labelKey)"
+                tabindex="-1"
+                data-menu-level
+                @keydown="onRecentKey"
+                @pointermove="onMenuPointerMove"
+              >
+                <button
                   v-if="recentProjects.length === 0"
+                  type="button"
                   class="menubar__entry menubar__entry--disabled"
-                >{{ $t('menu.noRecent') }}</div>
-                <div
+                  role="menuitem"
+                  disabled
+                >{{ $t('menu.noRecent') }}</button>
+                <button
                   v-for="r in recentProjects"
                   :key="r.dbPath"
+                  type="button"
                   class="menubar__entry"
-                  @click.stop="emitEvent('menu_open_recent', r.dbPath); closeMenu()"
-                >{{ r.name }}</div>
+                  role="menuitem"
+                  tabindex="-1"
+                  @click.stop="runEntry('menu_open_recent', r.dbPath)"
+                >{{ r.name }}</button>
               </div>
             </div>
-            <div
+            <button
               v-else-if="isActionItem(item)"
+              type="button"
               class="menubar__entry"
-              @click.stop="emitEvent(item.event); closeMenu()"
-            >{{ $t(item.labelKey) }}</div>
+              role="menuitem"
+              tabindex="-1"
+              @click.stop="runEntry(item.event)"
+            >{{ $t(item.labelKey) }}</button>
           </template>
         </div>
       </div>
@@ -103,6 +145,8 @@ import { platform } from '@tauri-apps/plugin-os'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { emit } from '@tauri-apps/api/event'
 import { modalOpen, overlayHost } from '~/utils/overlayHost'
+import { onMenuKeydown, onMenuPointerMove, step, stopsOf, type MenuLevel } from '~/utils/menuNav'
+import { keyboardUsedLast } from '~/utils/keyTarget'
 import { currentWindowTitle } from '~/utils/projectActivity'
 
 const appSettings = useAppSettingsStore()
@@ -115,8 +159,20 @@ const shownTitle = computed(() => (isMainWindow.value ? currentWindowTitle() : w
 const openMenu = ref<string | null>(null)
 const recentOpen = ref(false)
 const isMaximized = ref(false)
-let menuCloseTimer: ReturnType<typeof setTimeout> | null = null
 let recentCloseTimer: ReturnType<typeof setTimeout> | null = null
+
+const menubarEl = ref<HTMLElement | null>(null)
+/** Which of File, Edit, Help is the bar's one tab stop: the one used last. */
+const barIndex = ref(0)
+/** What had the focus before it went into the bar. It gets the focus back. */
+let barOrigin: HTMLElement | null = null
+/**
+ * The bar was entered with the mouse. Then a menu that closes without a
+ * choice gives the focus back too: a File button that kept it would hold on
+ * to every key, and the app's shortcuts would seem dead.
+ */
+let viaPointer = false
+const uid = useId()
 
 const showCustomBar = computed(() =>
   isDesktopChrome.value
@@ -216,35 +272,173 @@ function isActionItem(item: MenuItem): item is MenuAction {
   return !('sep' in item) && item.id !== 'recent_sub'
 }
 
-function toggleMenu(id: string) {
-  cancelCloseMenu()
-  openMenu.value = openMenu.value === id ? null : id
-  if (!openMenu.value) recentOpen.value = false
+function barButtons(): HTMLElement[] {
+  return [...(menubarEl.value?.querySelectorAll<HTMLElement>('.menubar__item') ?? [])]
 }
 
-function closeMenu() {
-  if (menuCloseTimer) {
-    clearTimeout(menuCloseTimer)
-    menuCloseTimer = null
-  }
+/** True when the focus is inside the part of the bar `selector` names. */
+function focusIn(selector: string): boolean {
+  const active = document.activeElement
+  return !!active && !!menubarEl.value?.querySelector(selector)?.contains(active)
+}
+
+// A list that goes away with the focus in it hands the focus to the entry
+// it hung from, before it is removed: a focus that fell to the page would
+// leave the menu open with no key reaching it.
+function closeRecentSub() {
   if (recentCloseTimer) {
     clearTimeout(recentCloseTimer)
     recentCloseTimer = null
   }
-  openMenu.value = null
+  if (focusIn('.menubar__subdropdown')) {
+    menubarEl.value?.querySelector<HTMLElement>('.menubar__sub > .menubar__entry')?.focus({ preventScroll: true })
+  }
   recentOpen.value = false
 }
 
-function cancelCloseMenu() {
-  if (menuCloseTimer) {
-    clearTimeout(menuCloseTimer)
-    menuCloseTimer = null
-  }
+function closeMenu() {
+  closeRecentSub()
+  if (focusIn('.menubar__dropdown')) barButtons()[barIndex.value]?.focus({ preventScroll: true })
+  openMenu.value = null
 }
 
-function scheduleCloseMenu() {
-  cancelCloseMenu()
-  menuCloseTimer = setTimeout(() => closeMenu(), 280)
+/** Closes the menus without a choice; see `viaPointer`. */
+function dismiss() {
+  if (viaPointer) leaveBar()
+  else closeMenu()
+}
+
+/** Puts the focus on the first (or last) entry of the level, or on the level when it has none. */
+function focusLevel(selector: string, last = false) {
+  const level = menubarEl.value?.querySelector<HTMLElement>(selector)
+  if (!level) return
+  const stops = stopsOf(level)
+  const entry = (last ? stops.at(-1) : stops[0]) ?? level
+  entry.focus({ preventScroll: true })
+}
+
+/**
+ * Opens one of the bar's menus. The focus goes to its button first, while the
+ * menu that was open is still on the page: a focus that fell out of a removed
+ * menu would look like the user had left the bar.
+ */
+function openMenuAt(index: number, focus: 'button' | 'first' | 'last') {
+  const at = (index + menus.length) % menus.length
+  closeRecentSub()
+  openMenu.value = menus[at]?.id ?? null
+  barIndex.value = at
+  barButtons()[at]?.focus({ preventScroll: true })
+  if (focus !== 'button') nextTick(() => focusLevel('.menubar__dropdown', focus === 'last'))
+}
+
+/** Closes the menus and gives the focus back to where it was before the bar. */
+function leaveBar() {
+  closeMenu()
+  const back = barOrigin
+  barOrigin = null
+  viaPointer = false
+  if (back?.isConnected) back.focus({ preventScroll: true })
+  // Not every element takes the focus back; then it leaves the bar anyway.
+  const active = document.activeElement
+  if (active instanceof HTMLElement && menubarEl.value?.contains(active)) active.blur()
+}
+
+function onBarFocusIn(e: FocusEvent) {
+  const bar = menubarEl.value
+  const from = e.relatedTarget
+  if (!bar || (from instanceof Node && bar.contains(from))) return
+  barOrigin = from instanceof HTMLElement ? from : null
+  viaPointer = !keyboardUsedLast()
+}
+
+function onBarClick(index: number, e: MouseEvent) {
+  if (openMenu.value === menus[index]?.id) {
+    dismiss()
+    return
+  }
+  // A click without a pointer is Enter or Space: the keyboard goes into the menu.
+  openMenuAt(index, e.detail === 0 ? 'first' : 'button')
+}
+
+/** With a menu open, the mouse opens whichever one it is over. */
+function onBarHover(index: number) {
+  if (openMenu.value && openMenu.value !== menus[index]?.id) openMenuAt(index, 'button')
+}
+
+function onBarKey(index: number, e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const open = openMenu.value !== null
+  const move = (to: number) => {
+    if (open) openMenuAt(to, 'button')
+    else barButtons()[to]?.focus()
+    barIndex.value = to
+  }
+  switch (e.key) {
+    case 'ArrowRight':
+    case 'ArrowLeft':
+      move(step(menus.length, index, e.key === 'ArrowRight' ? 1 : -1))
+      break
+    case 'Home':
+      move(0)
+      break
+    case 'End':
+      move(menus.length - 1)
+      break
+    case 'ArrowDown':
+      openMenuAt(index, 'first')
+      break
+    case 'ArrowUp':
+      openMenuAt(index, 'last')
+      break
+    case 'Escape':
+      if (open) dismiss()
+      else leaveBar()
+      break
+    case 'Tab':
+      // Goes on to the next control; an open menu does not stay behind.
+      closeMenu()
+      viaPointer = false
+      return
+    default:
+      return
+  }
+  e.preventDefault()
+  e.stopPropagation()
+}
+
+/** Tab from inside a menu: the focus goes to its button and on from there. */
+function leaveFromMenu() {
+  barButtons()[barIndex.value]?.focus({ preventScroll: true })
+  closeMenu()
+  viaPointer = false
+}
+
+const dropdownKeys: MenuLevel = {
+  back: () => {
+    barButtons()[barIndex.value]?.focus()
+    closeMenu()
+  },
+  leave: leaveFromMenu,
+  across: (delta) => openMenuAt(barIndex.value + delta, 'first'),
+  beforeMove: closeRecentSub,
+}
+
+const recentKeys: MenuLevel = {
+  back: () => {
+    menubarEl.value?.querySelector<HTMLElement>('.menubar__sub > .menubar__entry')?.focus()
+    closeRecentSub()
+  },
+  submenu: true,
+  leave: leaveFromMenu,
+  across: (delta) => openMenuAt(barIndex.value + delta, 'first'),
+}
+
+function onDropdownKey(e: KeyboardEvent) {
+  onMenuKeydown(e, dropdownKeys)
+}
+
+function onRecentKey(e: KeyboardEvent) {
+  onMenuKeydown(e, recentKeys)
 }
 
 function openRecentSub() {
@@ -255,9 +449,45 @@ function openRecentSub() {
   recentOpen.value = true
 }
 
+// The mouse gets a moment to cross the other entries on its way into the list.
 function scheduleCloseRecentSub() {
   if (recentCloseTimer) clearTimeout(recentCloseTimer)
-  recentCloseTimer = setTimeout(() => { recentOpen.value = false }, 280)
+  recentCloseTimer = setTimeout(closeRecentSub, 280)
+}
+
+function onRecentRowClick(e: MouseEvent) {
+  openRecentSub()
+  if (e.detail === 0) nextTick(() => focusLevel('.menubar__subdropdown'))
+}
+
+function runEntry(event: string, payload?: unknown) {
+  leaveBar()
+  void emitEvent(event, payload)
+}
+
+/** F10 jumps into the menu bar, and out of it again. Shift+F10 is the context menu's. */
+function onWindowKey(e: KeyboardEvent) {
+  if (e.key !== 'F10' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return
+  // A shortcut bound to F10 has taken the key already.
+  if (e.defaultPrevented || !showAppMenu.value || modalOpen()) return
+  const bar = menubarEl.value
+  if (!bar) return
+  // Not out of an open context menu, which would stay open behind the bar.
+  const active = document.activeElement
+  if (active?.closest('[data-menu-level]') && !bar.contains(active)) return
+  e.preventDefault()
+  if (bar.contains(active)) leaveBar()
+  else barButtons()[barIndex.value]?.focus()
+}
+
+// A menu stays open until something is chosen, Escape is pressed, or the
+// user turns to something else: a press outside the bar, or another window.
+function onOutsidePointer(e: PointerEvent) {
+  if (openMenu.value && e.target instanceof Node && !menubarEl.value?.contains(e.target)) dismiss()
+}
+
+function onWindowBlur() {
+  if (openMenu.value) dismiss()
 }
 
 async function emitEvent(event: string, payload?: unknown) {
@@ -288,6 +518,9 @@ async function toggleMaximize() {
 function closeWindow() { win.close() }
 
 onMounted(async () => {
+  window.addEventListener('keydown', onWindowKey)
+  window.addEventListener('pointerdown', onOutsidePointer, true)
+  window.addEventListener('blur', onWindowBlur)
   try {
     isMainWindow.value = win.label === 'main'
     windowTitle.value = (await win.title()) || (isMainWindow.value ? 'Sound Ninja' : win.label)
@@ -308,8 +541,10 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', onWindowKey)
+  window.removeEventListener('pointerdown', onOutsidePointer, true)
+  window.removeEventListener('blur', onWindowBlur)
   if (unlistenResized) unlistenResized()
-  if (menuCloseTimer) clearTimeout(menuCloseTimer)
   if (recentCloseTimer) clearTimeout(recentCloseTimer)
 })
 </script>

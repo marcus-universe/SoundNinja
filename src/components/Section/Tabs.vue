@@ -27,7 +27,7 @@
             />
         </div>
 
-        <QuickInfo class="addTab-tip" :text="$t('tabs.addTab')" below fixed>
+        <QuickInfo class="addTab-tip" :text="$t('tabs.addTab')" below>
           <Icons :customClass="'addTab icon'" :icon="'add'" @triggered="AddTab" />
         </QuickInfo>
 

@@ -4,7 +4,7 @@
     :class="{ 'player-float--large': playerLarge, 'player-float--wave': showWave }"
   >
     <div class="player-float__row">
-      <QuickInfo v-if="hasPlaying" fixed :text="anyPaused ? $t('player.play') : $t('player.pause')">
+      <QuickInfo v-if="hasPlaying" :text="anyPaused ? $t('player.play') : $t('player.pause')">
         <button
           class="player-float__btn"
           type="button"
@@ -15,7 +15,7 @@
         </button>
       </QuickInfo>
 
-      <QuickInfo fixed :text="$t('player.stop')">
+      <QuickInfo :text="$t('player.stop')">
         <button class="player-float__btn" type="button" :disabled="!hasPlaying" @click="stopAll">
           <Icons icon="stop" />
         </button>
@@ -48,7 +48,7 @@
       >
         <div class="player-float__bar-fill" :style="{ transform: `scaleX(${barPct / 100})` }" />
       </div>
-      <QuickInfo v-if="showScrub" fixed :text="loopOn ? $t('player.loopOn') : $t('player.loopOff')">
+      <QuickInfo v-if="showScrub" :text="loopOn ? $t('player.loopOn') : $t('player.loopOff')">
         <button
           class="player-float__btn"
           type="button"
@@ -59,7 +59,7 @@
         </button>
       </QuickInfo>
 
-      <QuickInfo v-if="!isRemote" fixed :text="$t('player.record')">
+      <QuickInfo v-if="!isRemote" :text="$t('player.record')">
         <button
           class="player-float__btn player-float__btn--record"
           type="button"
@@ -72,7 +72,7 @@
         </button>
       </QuickInfo>
 
-      <QuickInfo v-if="overlapSounds && !isRemote" fixed :text="$t('player.playlist')">
+      <QuickInfo v-if="overlapSounds && !isRemote" :text="$t('player.playlist')">
         <button
           class="player-float__btn"
           type="button"

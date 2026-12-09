@@ -9,7 +9,7 @@
 .context-menu {
   position: fixed;
   z-index: $z-menu;
-  background: $color-bg;
+  background: var(--color-bg, #{$color-bg});
   border: 0.12rem solid var(--primary_color);
   border-radius: 0.48rem;
   min-width: 16rem;
@@ -74,11 +74,20 @@
     }
   }
 
+  // A button, reset to a plain row. The focused row is the highlighted one:
+  // the mouse moves the focus too (onMenuPointerMove in menuNav.ts), so there is no
+  // separate hover look that could mark a second row.
   &__item {
+    appearance: none;
     display: flex;
     align-items: center;
     gap: 0.55rem;
     box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    background: none;
+    text-align: start;
     min-height: 2.48rem;
     padding: 0.28rem 0.96rem 0.28rem 0.8rem;
     font-family: $fontRegular;
@@ -90,20 +99,18 @@
     transition: background 0.1s, color 0.1s;
     position: relative;
 
-    &:hover,
-    &:focus-visible,
+    &:focus,
     &--flyout-open {
       background: var(--primary_color);
-      color: $color-bg;
+      color: var(--color-bg, #{$color-bg});
     }
 
     &--danger {
       color: $warn;
 
-      &:hover,
-      &:focus-visible {
+      &:focus {
         background: $warn;
-        color: $color-bg;
+        color: var(--color-bg, #{$color-bg});
       }
     }
 
@@ -111,16 +118,9 @@
       color: var(--primary_color);
     }
 
-    &--checked:hover .context-menu__icon,
-    &--checked:focus-visible .context-menu__icon {
+    &--checked:focus .context-menu__icon {
       color: inherit;
     }
-  }
-
-  &__check {
-    flex-shrink: 0;
-    font-size: 0.9em;
-    opacity: 0.85;
   }
 
   &__label {
@@ -164,10 +164,6 @@
     color: color-mix(in srgb, var(--color-text, #{$white}) 78%, transparent);
   }
 
-  &__check {
-    font-size: 1.2rem;
-  }
-
   &__chevron {
     flex: 0 0 auto;
     margin-left: auto;
@@ -185,25 +181,11 @@
     font-size: 0.95em;
     color: color-mix(in srgb, var(--color-text, #{$white}) 90%, transparent);
 
-    input[type='color'] {
-      -webkit-appearance: none;
-      appearance: none;
+    .color-field {
       width: 2rem;
       height: 2rem;
       border: 0.12rem solid var(--primary_color);
       border-radius: 0.32rem;
-      background: transparent;
-      cursor: pointer;
-      padding: 0;
-
-      &::-webkit-color-swatch-wrapper {
-        padding: 0;
-      }
-
-      &::-webkit-color-swatch {
-        border: none;
-        border-radius: 0.25rem;
-      }
     }
   }
 
@@ -221,32 +203,7 @@
 
     &:hover {
       background: var(--primary_color);
-      color: $color-bg;
-    }
-  }
-
-  &__colorpicker {
-    flex: 1;
-    height: 2rem;
-    border: none;
-    background: none;
-    cursor: pointer;
-    padding: 0;
-  }
-
-  &__reset-color {
-    background: transparent;
-    border: 0.1rem solid var(--primary_color);
-    color: var(--primary_color);
-    border-radius: 0.3rem;
-    padding: 0.1rem 0.4rem;
-    cursor: pointer;
-    font-size: 1rem;
-    transition: background 0.15s;
-
-    &:hover {
-      background: var(--primary_color);
-      color: $color-bg;
+      color: var(--color-bg, #{$color-bg});
     }
   }
 
@@ -259,7 +216,7 @@
   &__flyout {
     position: fixed;
     z-index: $z-menu + 1;
-    background: $color-bg;
+    background: var(--color-bg, #{$color-bg});
     border: 0.12rem solid var(--primary_color);
     border-radius: 0.48rem;
     min-width: 12rem;
@@ -552,8 +509,6 @@
   }
 
   &__wheel {
-    -webkit-appearance: none;
-    appearance: none;
     width: 2.4rem;
     height: 2.4rem;
     flex-shrink: 0;
@@ -570,20 +525,6 @@
       border-color: var(--tab-border-hover, var(--primary-hover, var(--primary_color)));
     }
 
-    &::-webkit-color-swatch-wrapper {
-      padding: 0;
-    }
-
-    // Inner color fill stays square; only the outer input border is rounded.
-    &::-webkit-color-swatch {
-      border: none;
-      border-radius: 0;
-    }
-
-    &::-moz-color-swatch {
-      border: none;
-      border-radius: 0;
-    }
   }
 
   &__row-reset {

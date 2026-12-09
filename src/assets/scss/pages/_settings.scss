@@ -279,8 +279,7 @@
   > .settings-row,
   > .settings-select,
   > .settings-input,
-  > .ui-select,
-  > .capture-dropdown {
+  > .ui-select {
     flex: 1 1 0;
     min-width: 0;
   }
@@ -300,7 +299,7 @@
       min-height: 0;
     }
 
-    .font-dropdown {
+    > .ui-select {
       width: 100%;
     }
 
@@ -568,20 +567,60 @@
   opacity: 0.5;
 }
 
-.ui-select__list {
+// The open list, with the search field above it when there is one.
+.ui-select__popup {
   position: absolute;
   top: calc(100% + 0.4rem);
   left: 0;
   right: 0;
   z-index: $z-dropdown;
-  max-height: 24rem;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   background-color: var(--color-bg, #{$color-bg});
-  background-image: none;
   border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
   border-radius: 0.64rem;
   box-shadow: 0 0.8rem 2.4rem rgba(0, 0, 0, 0.5);
   color-scheme: dark;
+  overflow: hidden;
+
+  .ui-select--up & {
+    top: auto;
+    bottom: calc(100% + 0.4rem);
+  }
+}
+
+.ui-select__search {
+  flex: none;
+  padding: 0.64rem 0.8rem;
+  border-bottom: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 8%, transparent);
+}
+
+.ui-select__search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.48rem 0.8rem;
+  background: color-mix(in srgb, var(--color-text, #{$white}) 7%, transparent);
+  border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
+  border-radius: 0.48rem;
+  color: var(--color-text, #{$white});
+  font-family: $fontRegular;
+  font-size: 1.36rem;
+
+  &:focus {
+    border-color: var(--primary_color);
+  }
+}
+
+.ui-select__empty {
+  padding: 0.72rem 1.2rem;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 50%, transparent);
+  font-size: var(--font-size-sm);
+}
+
+.ui-select__list {
+  max-height: 24rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 
   &::-webkit-scrollbar { width: 0.6rem; }
   &::-webkit-scrollbar-track { background: transparent; }
@@ -623,7 +662,7 @@
   text-overflow: ellipsis;
   transition: background-color 0.1s, color 0.1s;
 
-  &:hover,
+  // The highlighted option: the arrow keys and the mouse move the same highlight.
   &.is-key {
     background: color-mix(in srgb, var(--color-text, #{$white}) 8%, transparent);
     color: var(--color-text, #{$white});
@@ -632,6 +671,10 @@
   &.active {
     background: var(--primary_color);
     color: var(--color-bg, #{$color-bg});
+  }
+
+  &.active.is-key {
+    box-shadow: inset 0 0 0 0.2rem var(--color-bg, #{$color-bg});
   }
 }
 
@@ -643,7 +686,7 @@
   white-space: nowrap;
   cursor: pointer;
   padding-right: 3.2rem;
-  // Match capture-dropdown arrow (muted chevron).
+  // The same muted chevron as the app's own list (.ui-select__arrow).
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' stroke='%23eeeeee' stroke-opacity='0.5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 1.2rem center;
@@ -658,7 +701,7 @@
   align-items: center;
 
   .settings-select,
-  .capture-dropdown {
+  .ui-select {
     flex: 1 1 0;
     min-width: 0;
   }
@@ -766,8 +809,6 @@
 }
 
 .settings-color {
-  -webkit-appearance: none;
-  appearance: none;
   width: 4rem;
   height: 4rem;
   border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 20%, transparent);
@@ -775,16 +816,6 @@
   padding: 0;
   cursor: pointer;
   background: transparent;
-
-  &::-webkit-color-swatch-wrapper {
-    padding: 0;
-    border-radius: 0.56rem;
-    overflow: hidden;
-  }
-
-  &::-webkit-color-swatch {
-    border: none;
-  }
 }
 
 .settings-color-value {
@@ -860,7 +891,7 @@
     }
   }
 
-  // Match native selects / text fields to font-dropdown__trigger sizing.
+  // Native selects and text fields as tall as the app's own list (.ui-select__trigger).
   .settings-group--stacked {
     > .settings-select,
     > .settings-input {
@@ -873,110 +904,6 @@
       line-height: 1.2;
       border-radius: 0.64rem;
     }
-  }
-}
-
-// ── Font dropdown ─────────────────────────────────────────────────────────────
-.font-dropdown {
-  position: relative;
-  width: 100%;
-}
-
-.font-dropdown__trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.72rem 1.2rem;
-  background: color-mix(in srgb, var(--color-text, #{$white}) 5%, transparent);
-  border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
-  border-radius: 0.64rem;
-  cursor: pointer;
-  color: var(--color-text, #{$white});
-  font-size: var(--font-size-sm);
-  transition: border-color 0.15s;
-  gap: 0.8rem;
-
-  &:hover {
-    border-color: var(--primary_color);
-  }
-
-  span:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.font-dropdown__arrow {
-  flex-shrink: 0;
-  opacity: 0.5;
-  font-style: normal;
-}
-
-.font-dropdown__list {
-  position: absolute;
-  top: calc(100% + 0.4rem);
-  left: 0;
-  right: 0;
-  z-index: $z-dropdown;
-  max-height: 22rem;
-  overflow-y: auto;
-  background: var(--color-bg, #{$color-bg});
-  border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
-  border-radius: 0.64rem;
-  box-shadow: 0 0.8rem 2.4rem rgba(0, 0, 0, 0.5);
-
-  &::-webkit-scrollbar { width: 0.6rem; }
-  &::-webkit-scrollbar-track { background: transparent; }
-  &::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
-    border-radius: 0.3rem;
-  }
-}
-
-.font-dropdown__option {
-  padding: 0.72rem 1.2rem;
-  font-size: var(--font-size-sm);
-  color: color-mix(in srgb, var(--color-text, #{$white}) 75%, transparent);
-  cursor: pointer;
-  transition: background 0.1s;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  &:hover {
-    background: color-mix(in srgb, var(--color-text, #{$white}) 8%, transparent);
-    color: var(--color-text, #{$white});
-  }
-
-  &.active {
-    background: var(--primary_color);
-    color: var(--color-bg, #{$color-bg});
-  }
-}
-
-.font-dropdown__search {
-  padding: 0.64rem 0.8rem;
-  border-bottom: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 8%, transparent);
-  position: sticky;
-  top: 0;
-  background: var(--color-bg, #{$color-bg});
-  z-index: 1;
-}
-
-.font-dropdown__search-input {
-  width: 100%;
-  background: color-mix(in srgb, var(--color-text, #{$white}) 7%, transparent);
-  border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
-  border-radius: 0.48rem;
-  color: var(--color-text, #{$white});
-  font-family: $fontRegular;
-  font-size: 1.36rem;
-  padding: 0.48rem 0.8rem;
-  box-sizing: border-box;
-
-  &:focus {
-    border-color: var(--primary_color);
   }
 }
 
@@ -1359,10 +1286,21 @@
 }
 
 // ── Info icon with CSS tooltip ────────────────────────────────────────────────
-.settings-info-icon {
-  position: relative;
+.settings-info {
   display: inline-flex;
   align-items: center;
+}
+
+// The "i" next to a setting's label: a button that shows the hint.
+.settings-info-icon {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem;
+  margin: -0.2rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
   cursor: help;
   color: color-mix(in srgb, var(--color-text, #{$white}) 30%, transparent);
   transition: color 0.15s;
@@ -1373,36 +1311,39 @@
     height: 1.44rem;
   }
 
-  &:hover {
+  &:hover,
+  &[aria-expanded='true'] {
     color: var(--primary_color);
-
-    .settings-info-icon__tip {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-      pointer-events: auto;
-    }
   }
+}
 
-  &__tip {
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 0.8rem);
-    transform: translateX(-50%) translateY(0.6rem);
-    background: rgba(18, 18, 28, 0.97);
-    border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
-    border-radius: 0.64rem;
-    padding: 0.8rem 1.2rem;
-    font-family: $fontRegular;
-    font-size: 1.28rem;
-    color: color-mix(in srgb, var(--color-text, #{$white}) 85%, transparent);
-    width: 23rem;
-    white-space: normal;
-    line-height: 1.5;
-    z-index: 50;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s, transform 0.15s;
-    text-align: left;
+.settings-info-icon__tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: $z-tooltip-fixed;
+  box-sizing: border-box;
+  width: min(23rem, calc(100vw - 1.6rem));
+  background: rgba(18, 18, 28, 0.97);
+  border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
+  border-radius: 0.64rem;
+  padding: 0.8rem 1.2rem;
+  font-family: $fontRegular;
+  font-size: 1.28rem;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 85%, transparent);
+  white-space: normal;
+  line-height: 1.5;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s, visibility 0s linear 0.15s;
+
+  &.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 0.15s;
   }
 }
 
@@ -1613,10 +1554,6 @@
   margin: 0.4rem 0 1rem 4rem;
   align-items: center;
   gap: 1rem;
-
-  &__tip {
-    flex-shrink: 0;
-  }
 }
 
 .tc-toolbar-btn {

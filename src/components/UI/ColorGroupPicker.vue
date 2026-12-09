@@ -58,11 +58,11 @@
         class="color-group-picker__row"
       >
         <label class="color-group-picker__row-label">{{ $t(row.labelKey) }}</label>
-        <input
-          type="color"
-          class="color-group-picker__wheel"
-          :value="wheelValue(row.key)"
-          @input="onWheel(row.key, $event)"
+        <ColorField
+          field-class="color-group-picker__wheel"
+          :model-value="wheelValue(row.key)"
+          :label="$t(row.labelKey)"
+          @update:model-value="onWheel(row.key, $event)"
           @change="flushEmit"
         />
         <button
@@ -121,11 +121,11 @@
             >
               <label class="color-group-picker__row-label">{{ $t(row.labelKey) }}</label>
               <div class="color-group-picker__row-tools">
-                <input
-                  type="color"
-                  class="color-group-picker__wheel"
-                  :value="wheelValue(row.key)"
-                  @input="onWheel(row.key, $event)"
+                <ColorField
+                  field-class="color-group-picker__wheel"
+                  :model-value="wheelValue(row.key)"
+                  :label="$t(row.labelKey)"
+                  @update:model-value="onWheel(row.key, $event)"
                   @change="flushEmit"
                 />
                 <button
@@ -188,11 +188,11 @@
           class="color-group-picker__row"
         >
           <label class="color-group-picker__row-label">{{ $t(row.labelKey) }}</label>
-          <input
-            type="color"
-            class="color-group-picker__wheel"
-            :value="wheelValue(row.key)"
-            @input="onWheel(row.key, $event)"
+          <ColorField
+            field-class="color-group-picker__wheel"
+            :model-value="wheelValue(row.key)"
+            :label="$t(row.labelKey)"
+            @update:model-value="onWheel(row.key, $event)"
             @change="flushEmit"
           />
           <button
@@ -413,8 +413,7 @@ function setScheme(next: ColorScheme) {
   emitNow(applyScheme(local.value, next, effectiveHex('text')))
 }
 
-function onWheel(key: keyof ColorOverride, e: Event) {
-  const hex = (e.target as HTMLInputElement).value
+function onWheel(key: keyof ColorOverride, hex: string) {
   if (appSettings.basicButtonColors && key === 'text') {
     emitValue(applyBasicPick(local.value, hex, scheme.value))
     return
@@ -482,6 +481,8 @@ function onPointerDown(e: PointerEvent) {
   if (!(t instanceof Node)) return
   if (rootEl.value?.contains(t)) return
   if (panelEl.value?.contains(t)) return
+  // The picker of one of its colour fields floats outside the panel.
+  if (t instanceof Element && t.closest('.color-field__panel')) return
   open.value = false
 }
 

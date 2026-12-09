@@ -218,3 +218,105 @@ progress.ui-progress::-moz-progress-bar {
     translate: 100cqi;
   }
 }
+
+// ── Colour field (ColorField.vue) ─────────────────────────────────────────────
+// The swatch is a button; its size and border come from the class the caller
+// gives it (.settings-color, .filter-panel__color and so on). :where() keeps
+// these defaults at no weight, so that class wins wherever its file loads.
+:where(.color-field) {
+  appearance: none;
+  display: inline-flex;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  overflow: hidden;
+  border: 0.12rem solid color-mix(in srgb, var(--color-text, #{$white}) 20%, transparent);
+  border-radius: 0.4rem;
+  background: transparent;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.color-field__swatch {
+  flex: 1;
+  background: var(--color-field-value, transparent);
+}
+
+.color-field__panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: $z-picker-popup;
+  box-sizing: border-box;
+  width: 22rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.2rem;
+  background: var(--color-bg-2, var(--color-bg, #{$color-bg}));
+  border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
+  border-radius: 0.8rem;
+  box-shadow: 0 0.8rem 2.4rem rgba(0, 0, 0, 0.5);
+}
+
+// White to the hue from left to right, black to the bottom.
+.color-field__area {
+  position: relative;
+  height: 14rem;
+  border-radius: 0.4rem;
+  cursor: crosshair;
+  // The finger drags the colour, not the page.
+  touch-action: none;
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, var(--color-field-hue, red));
+}
+
+.color-field__thumb {
+  position: absolute;
+  width: 1.4rem;
+  height: 1.4rem;
+  box-sizing: border-box;
+  border: 0.2rem solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.1rem rgba(0, 0, 0, 0.6);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.color-field__row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.color-field__preview {
+  flex: none;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 0.4rem;
+  border: 0.12rem solid color-mix(in srgb, var(--color-text, #{$white}) 20%, transparent);
+}
+
+.color-field__hex {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.5rem 0.8rem;
+  background: color-mix(in srgb, var(--color-text, #{$white}) 7%, transparent);
+  border: 0.16rem solid color-mix(in srgb, var(--color-text, #{$white}) 15%, transparent);
+  border-radius: 0.48rem;
+  color: var(--color-text, #{$white});
+  font-family: 'Consolas', monospace;
+  font-size: 1.36rem;
+
+  &:focus {
+    border-color: var(--primary_color);
+  }
+}

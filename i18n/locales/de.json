@@ -396,6 +396,7 @@
     "conflictReloadHint": "Verwirft die Änderungen in diesem Fenster und lädt die Datei von der Festplatte."
   },
   "common": {
+    "moreAbout": "Mehr zu {name}",
     "saving": "Wird gespeichert…",
     "loading": "Wird geladen…",
     "failedOpenProject": "Projekt konnte nicht geöffnet werden",
@@ -436,11 +437,18 @@
     "skipped": "{count} Einträge übersprungen",
     "nothingToImport": "Keine neuen Audiodateien zum Importieren."
   },
+  "colorPicker": {
+    "area": "Sättigung und Helligkeit",
+    "saturation": "Sättigung",
+    "brightness": "Helligkeit",
+    "hex": "Hex-Code"
+  },
   "titlebar": {
     "minimize": "Minimieren",
     "restore": "Wiederherstellen",
     "maximize": "Maximieren",
-    "close": "Schließen"
+    "close": "Schließen",
+    "menuBar": "Menüleiste"
   },
   "noHost": {
     "title": "Diese Seite gehört zur App Sound Ninja",

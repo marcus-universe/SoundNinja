@@ -396,6 +396,7 @@
     "conflictReloadHint": "Abandonne les modifications de cette fenêtre et charge le fichier du disque."
   },
   "common": {
+    "moreAbout": "En savoir plus sur {name}",
     "saving": "Enregistrement du projet…",
     "loading": "Chargement…",
     "failedOpenProject": "Échec de l’ouverture du projet",
@@ -436,11 +437,18 @@
     "skipped": "{count} éléments ignorés",
     "nothingToImport": "Aucun nouveau fichier audio à importer."
   },
+  "colorPicker": {
+    "area": "Saturation et luminosité",
+    "saturation": "Saturation",
+    "brightness": "Luminosité",
+    "hex": "Code hexadécimal"
+  },
   "titlebar": {
     "minimize": "Réduire",
     "restore": "Restaurer",
     "maximize": "Agrandir",
-    "close": "Fermer"
+    "close": "Fermer",
+    "menuBar": "Barre de menus"
   },
   "noHost": {
     "title": "Cette page fait partie de l'application Sound Ninja",

@@ -38,53 +38,14 @@
 
     <!-- Input / Capture Device -->
     <div class="settings-group" :class="{ 'settings-group--compact': compact }">
-      <div class="settings-label-info">
-        <label class="settings-label">{{ $t('settings.audio.inputDevice') }}</label>
-        <span v-if="!compact" class="settings-info-icon">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-          <span class="settings-info-icon__tip">{{ $t('settings.audio.inputDeviceHint') }}</span>
-        </span>
-      </div>
+      <SettingsTipLabel :tip="compact ? '' : $t('settings.audio.inputDeviceHint')">{{ $t('settings.audio.inputDevice') }}</SettingsTipLabel>
       <div class="settings-row">
-        <div ref="inputDropdownRef" class="capture-dropdown">
-          <button
-            type="button"
-            class="capture-dropdown__trigger"
-            :aria-expanded="inputDropdownOpen"
-            @click="inputDropdownOpen = !inputDropdownOpen"
-          >
-            <span>{{ inputSelectedLabel }}</span>
-            <span class="capture-dropdown__arrow" aria-hidden="true">▾</span>
-          </button>
-          <div v-show="inputDropdownOpen" class="capture-dropdown__list" role="listbox">
-            <div v-if="inputCaptureDevices.length" class="capture-dropdown__group">
-              <div class="capture-dropdown__sep">{{ $t('settings.audio.inputDevicesGroup') }}</div>
-              <button
-                v-for="device in inputCaptureDevices"
-                :key="device.name"
-                type="button"
-                class="capture-dropdown__option"
-                :class="{ active: inputSelected === device.name }"
-                role="option"
-                :aria-selected="inputSelected === device.name"
-                @click="pickInputDevice(device.name)"
-              >{{ device.name }}</button>
-            </div>
-            <div v-if="outputCaptureDevices.length" class="capture-dropdown__group">
-              <div class="capture-dropdown__sep">{{ $t('settings.audio.outputDevicesGroup') }}</div>
-              <button
-                v-for="device in outputCaptureDevices"
-                :key="device.name"
-                type="button"
-                class="capture-dropdown__option"
-                :class="{ active: inputSelected === device.name }"
-                role="option"
-                :aria-selected="inputSelected === device.name"
-                @click="pickInputDevice(device.name)"
-              >{{ loopbackLabel(device.name) }}</button>
-            </div>
-          </div>
-        </div>
+        <UISelect
+          :model-value="inputSelected"
+          :options="inputOptions"
+          :aria-label="$t('settings.audio.inputDevice')"
+          @update:model-value="pickInputDevice"
+        />
         <button type="button" class="settings-btn settings-btn--icon" @click="loadInputDevices" :title="$t('settings.audio.refresh')">&#x21BB;</button>
       </div>
     </div>
@@ -93,13 +54,7 @@
       <!-- Output Volume -->
       <div class="settings-group settings-group--stacked">
         <div class="settings-slider-header">
-          <div class="settings-label-info">
-            <label class="settings-label">{{ $t('settings.audio.outputVolume') }}</label>
-            <span v-if="!compact" class="settings-info-icon">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-              <span class="settings-info-icon__tip">{{ $t('settings.audio.outputVolumeHint') }}</span>
-            </span>
-          </div>
+          <SettingsTipLabel :tip="compact ? '' : $t('settings.audio.outputVolumeHint')">{{ $t('settings.audio.outputVolume') }}</SettingsTipLabel>
           <div class="settings-unit-input">
             <input
               type="number"
@@ -134,13 +89,7 @@
       <!-- Input / Capture Volume -->
       <div class="settings-group settings-group--stacked">
         <div class="settings-slider-header">
-          <div class="settings-label-info">
-            <label class="settings-label">{{ $t('settings.audio.inputVolume') }}</label>
-            <span v-if="!compact" class="settings-info-icon">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-              <span class="settings-info-icon__tip">{{ $t('settings.audio.inputVolumeHint') }}</span>
-            </span>
-          </div>
+          <SettingsTipLabel :tip="compact ? '' : $t('settings.audio.inputVolumeHint')">{{ $t('settings.audio.inputVolume') }}</SettingsTipLabel>
           <div class="settings-unit-input">
             <input
               type="number"
@@ -256,6 +205,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 
+const { t } = useI18n()
 const appSettings = useAppSettingsStore()
 const appStore = useAppStore()
 
@@ -287,8 +237,20 @@ const asioInLeft = ref<number | null>(null)
 const asioInRight = ref<number | null>(null)
 const asioInfoOpen = ref(false)
 
-const inputCaptureDevices = computed(() => inputDevices.value.filter((d) => !d.loopback))
-const outputCaptureDevices = computed(() => inputDevices.value.filter((d) => d.loopback))
+/** Microphones and line inputs first, then what the system plays, each under its own heading. */
+const inputOptions = computed(() => {
+  const inputs = t('settings.audio.inputDevicesGroup')
+  const outputs = t('settings.audio.outputDevicesGroup')
+  const options = [
+    ...inputDevices.value.filter((d) => !d.loopback).map((d) => ({ value: d.name, label: d.name, group: inputs })),
+    ...inputDevices.value.filter((d) => d.loopback).map((d) => ({ value: d.name, label: loopbackLabel(d.name), group: outputs })),
+  ]
+  // A saved device that is not plugged in still shows as the current choice.
+  if (inputSelected.value && !options.some((opt) => opt.value === inputSelected.value)) {
+    options.unshift({ value: inputSelected.value, label: inputSelected.value, group: '' })
+  }
+  return options
+})
 const currentInputIsLoopback = computed(() => {
   const d = inputDevices.value.find((x) => x.name === inputSelected.value)
   return !!d?.loopback
@@ -297,30 +259,9 @@ const showAsioInputMatrix = computed(() => {
   return isAsioHost(hostSelected.value) && asioInputs.value.length > 0 && !currentInputIsLoopback.value
 })
 
-const inputDropdownOpen = ref(false)
-const inputDropdownRef = ref<HTMLElement | null>(null)
-
-function onCaptureDropdownPointerDown(e: PointerEvent) {
-  const el = inputDropdownRef.value
-  if (!el || !inputDropdownOpen.value) return
-  if (e.target instanceof Node && !el.contains(e.target)) {
-    inputDropdownOpen.value = false
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onCaptureDropdownPointerDown, true)
-})
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onCaptureDropdownPointerDown, true)
   if (outputVolumeFrame) cancelAnimationFrame(outputVolumeFrame)
   if (inputVolumeFrame) cancelAnimationFrame(inputVolumeFrame)
-})
-
-const inputSelectedLabel = computed(() => {
-  const d = inputDevices.value.find((x) => x.name === inputSelected.value)
-  if (!d) return inputSelected.value || '—'
-  return d.loopback ? loopbackLabel(d.name) : d.name
 })
 
 /** Drop trailing " (PC Audio)" — group label already says Output Devices. */
@@ -458,7 +399,6 @@ async function pickOutput(value: string) {
 
 async function pickInputDevice(name: string) {
   inputSelected.value = name
-  inputDropdownOpen.value = false
   const info = inputDevices.value.find((d) => d.name === name)
   await appSettings.setInputSource(name, info?.loopback ?? false)
   await loadAsioChannels()

@@ -32,7 +32,13 @@
 // start in the right place. A ring around a whole pane says nothing.
 .modal-base:focus-visible,
 .settings-content:focus-visible,
-// A menu item shows the focus by filling its whole row.
-.context-menu__item:focus-visible {
+// A menu item shows the focus by filling its whole row, and the menu itself
+// holds the focus only until an arrow key moves it onto an item.
+.context-menu:focus-visible,
+.context-menu__flyout:focus-visible,
+.context-menu__item:focus-visible,
+.menubar__dropdown:focus-visible,
+.menubar__subdropdown:focus-visible,
+.menubar__entry:focus-visible {
   outline: none !important;
 }

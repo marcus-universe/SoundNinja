@@ -19,6 +19,11 @@ if (typeof window !== 'undefined') {
   window.addEventListener('focusin', () => { focusedByKeyboard = keyboardLast }, true)
 }
 
+/** True when the last thing the user did was press a key, not point at something. */
+export function keyboardUsedLast(): boolean {
+  return keyboardLast
+}
+
 /**
  * True when the key press is meant for the focused control: in a dialog,
  * where the focus is put on a button for exactly that, and wherever the

@@ -1,122 +1,5 @@
 @use '../abstracts/variables' as *;
 
-// Custom capture-device picker (native optgroup can't style separators).
-.capture-dropdown {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-  width: 100%;
-}
-
-.capture-dropdown__trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  width: 100%;
-  height: var(--settings-control-h, var(--control-h));
-  box-sizing: border-box;
-  padding: 0 1.2rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 0.16rem solid rgba(255, 255, 255, 0.15);
-  border-radius: 0.64rem;
-  color: $white;
-  font-family: $fontRegular;
-  font-size: var(--font-size-sm);
-  line-height: 1.2;
-  cursor: pointer;
-  transition: border-color 0.15s;
-  text-align: left;
-
-  &:hover,
-  &:focus {
-    border-color: var(--primary_color);
-  }
-
-  span:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
-}
-
-.capture-dropdown__arrow {
-  flex-shrink: 0;
-  opacity: 0.5;
-  font-style: normal;
-}
-
-.capture-dropdown__list {
-  position: absolute;
-  top: calc(100% + 0.4rem);
-  left: 0;
-  right: 0;
-  z-index: $z-dropdown;
-  max-height: 24rem;
-  overflow-y: auto;
-  background: var(--color-bg, #{$color-bg});
-  border: 0.16rem solid rgba(255, 255, 255, 0.15);
-  border-radius: 0.64rem;
-  box-shadow: 0 0.8rem 2.4rem rgba(0, 0, 0, 0.5);
-
-  &::-webkit-scrollbar { width: 0.6rem; }
-  &::-webkit-scrollbar-track { background: transparent; }
-  &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.15);
-    border-radius: 0.3rem;
-  }
-}
-
-.capture-dropdown__sep {
-  // Same panel BG as options — readable via padding + sound-button accent line.
-  padding: 0.85rem 1.2rem 0.55rem;
-  margin: 0;
-  background: var(--color-bg, #{$color-bg});
-  color: rgba(238, 238, 238, 0.9);
-  font-family: $fontRegular;
-  font-size: 1.2rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border-bottom: 0.16rem solid var(--btn-border, var(--primary_color));
-  pointer-events: none;
-  user-select: none;
-}
-
-.capture-dropdown__group + .capture-dropdown__group .capture-dropdown__sep {
-  margin-top: 0.35rem;
-  padding-top: 1rem;
-  border-top: 0.16rem solid var(--btn-border, var(--primary_color));
-}
-
-.capture-dropdown__option {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.72rem 1.2rem;
-  border: none;
-  background: var(--color-bg, #{$color-bg});
-  color: rgba(238, 238, 238, 0.75);
-  font-family: $fontRegular;
-  font-size: var(--font-size-sm);
-  text-align: left;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background 0.1s, color 0.1s;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: $white;
-  }
-
-  &.active {
-    background: var(--primary_color);
-    color: var(--color-bg, #{$color-bg});
-  }
-}
-
 .asio-channel-group {
   align-items: stretch;
 
@@ -234,7 +117,7 @@
   }
 
   .settings-select,
-  .capture-dropdown {
+  .ui-select {
     flex: 1 1 auto;
     min-width: 12rem;
     max-width: none;

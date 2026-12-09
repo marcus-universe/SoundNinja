@@ -71,17 +71,15 @@
           >
             <SettingsTipLabel fluid :tip="$t(row.labelKey + 'Hint')">{{ $t(row.labelKey) }}</SettingsTipLabel>
             <div class="settings-color-row">
-              <input type="color" class="settings-color" :value="colorPickerValue(row.key)" @input="onColorWheel(row.key, $event)" />
+              <ColorField field-class="settings-color" :model-value="colorPickerValue(row.key)" :label="$t(row.labelKey)" @update:model-value="onColorWheel(row.key, $event)" />
               <input type="text" class="settings-color-text" v-model="themeCreator[row.key]" @change="fixColorInput(row.key)" maxlength="9" spellcheck="false" />
             </div>
           </div>
 
           <div class="settings-row theme-creator-font-upload">
-            <button type="button" class="settings-btn" :title="$t('settings.themeCreator.uploadFontHint')" @click="uploadFont">{{ $t('settings.themeCreator.uploadFont') }}</button>
-            <span class="settings-info-icon theme-creator-font-upload__tip">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-              <span class="settings-info-icon__tip">{{ $t('settings.themeCreator.uploadFontHint') }}</span>
-            </span>
+            <QuickInfo :text="$t('settings.themeCreator.uploadFontHint')">
+              <button type="button" class="settings-btn" @click="uploadFont">{{ $t('settings.themeCreator.uploadFont') }}</button>
+            </QuickInfo>
             <span v-if="fontUploadMsg" class="settings-hint">{{ fontUploadMsg }}</span>
           </div>
         </template>
@@ -112,7 +110,7 @@
           >
             <SettingsTipLabel fluid :tip="$t(row.labelKey + 'Hint')">{{ $t(row.labelKey) }}</SettingsTipLabel>
             <div class="settings-color-row">
-              <input type="color" class="settings-color" :value="colorPickerValue(row.key)" @input="onColorWheel(row.key, $event)" />
+              <ColorField field-class="settings-color" :model-value="colorPickerValue(row.key)" :label="$t(row.labelKey)" @update:model-value="onColorWheel(row.key, $event)" />
               <input type="text" class="settings-color-text" v-model="themeCreator[row.key]" @change="fixColorInput(row.key)" maxlength="9" spellcheck="false" />
             </div>
           </div>
@@ -121,25 +119,14 @@
 
           <div class="settings-group settings-group--stacked">
             <SettingsTipLabel fluid :tip="$t('settings.themeCreator.buttonFontHint')">{{ $t('settings.themeCreator.buttonFont') }}</SettingsTipLabel>
-            <div class="font-dropdown" ref="btnFontDropdownRef">
-              <div class="font-dropdown__trigger" @click="btnFontOpen = !btnFontOpen">
-                <span :style="{ fontFamily: themeCreator.btnFontFamily }">{{ themeCreator.btnFontFamily }}</span>
-                <span class="font-dropdown__arrow">▾</span>
-              </div>
-              <div v-show="btnFontOpen" class="font-dropdown__list">
-                <div class="font-dropdown__search">
-                  <input v-model="btnFontSearch" type="text" class="font-dropdown__search-input" :placeholder="$t('settings.themeCreator.searchFont')" />
-                </div>
-                <div
-                  v-for="font in filteredBtnFonts"
-                  :key="'btn-' + font"
-                  class="font-dropdown__option"
-                  :class="{ active: themeCreator.btnFontFamily === font }"
-                  :style="{ fontFamily: font }"
-                  @click="themeCreator.btnFontFamily = font; btnFontOpen = false"
-                >{{ font }}</div>
-              </div>
-            </div>
+            <UISelect
+              v-model="themeCreator.btnFontFamily"
+              :options="fontOptions"
+              :aria-label="$t('settings.themeCreator.buttonFont')"
+              :search-label="$t('settings.themeCreator.searchFont')"
+              searchable
+              preview-font
+            />
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
@@ -286,7 +273,7 @@
           >
             <SettingsTipLabel fluid :tip="$t(row.labelKey + 'Hint')">{{ $t(row.labelKey) }}</SettingsTipLabel>
             <div class="settings-color-row">
-              <input type="color" class="settings-color" :value="colorPickerValue(row.key)" @input="onColorWheel(row.key, $event)" />
+              <ColorField field-class="settings-color" :model-value="colorPickerValue(row.key)" :label="$t(row.labelKey)" @update:model-value="onColorWheel(row.key, $event)" />
               <input type="text" class="settings-color-text" v-model="themeCreator[row.key]" @change="fixColorInput(row.key)" maxlength="9" spellcheck="false" />
             </div>
           </div>
@@ -295,25 +282,14 @@
 
           <div class="settings-group settings-group--stacked">
             <SettingsTipLabel fluid :tip="$t('settings.themeCreator.tabFontHint')">{{ $t('settings.themeCreator.tabFont') }}</SettingsTipLabel>
-            <div class="font-dropdown" ref="tabFontDropdownRef">
-              <div class="font-dropdown__trigger" @click="tabFontOpen = !tabFontOpen">
-                <span :style="{ fontFamily: themeCreator.tabFontFamily }">{{ themeCreator.tabFontFamily }}</span>
-                <span class="font-dropdown__arrow">▾</span>
-              </div>
-              <div v-show="tabFontOpen" class="font-dropdown__list">
-                <div class="font-dropdown__search">
-                  <input v-model="tabFontSearch" type="text" class="font-dropdown__search-input" :placeholder="$t('settings.themeCreator.searchFont')" />
-                </div>
-                <div
-                  v-for="font in filteredTabFonts"
-                  :key="'tab-' + font"
-                  class="font-dropdown__option"
-                  :class="{ active: themeCreator.tabFontFamily === font }"
-                  :style="{ fontFamily: font }"
-                  @click="themeCreator.tabFontFamily = font; tabFontOpen = false"
-                >{{ font }}</div>
-              </div>
-            </div>
+            <UISelect
+              v-model="themeCreator.tabFontFamily"
+              :options="fontOptions"
+              :aria-label="$t('settings.themeCreator.tabFont')"
+              :search-label="$t('settings.themeCreator.searchFont')"
+              searchable
+              preview-font
+            />
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
@@ -565,7 +541,7 @@ function pickLoadTheme(value: string) {
   onLoadTheme()
 }
 
-/** Native color input only accepts #rrggbb — strip alpha for the wheel. */
+/** The colour picker speaks #rrggbb: strip the alpha a tab tint may carry. */
 function colorPickerValue(key: ThemeTokenKey): string {
   const v = themeCreator[key] || '#000000'
   if (/^#[0-9a-f]{8}$/i.test(v)) return v.slice(0, 7)
@@ -573,8 +549,7 @@ function colorPickerValue(key: ThemeTokenKey): string {
   return cssColorToHex(v)
 }
 
-function onColorWheel(key: ThemeTokenKey, e: Event) {
-  const hex = (e.target as HTMLInputElement).value
+function onColorWheel(key: ThemeTokenKey, hex: string) {
   // Preserve alpha if the previous value had one (tab tints).
   const prev = themeCreator[key]
   if (/^#[0-9a-f]{8}$/i.test(prev)) {
@@ -823,43 +798,7 @@ function cancelClose() {
 }
 
 // ── Font dropdown state ───────────────────────────────────────────────────────
-const btnFontOpen = ref(false)
-const tabFontOpen = ref(false)
-const btnFontDropdownRef = ref<HTMLElement | null>(null)
-const tabFontDropdownRef = ref<HTMLElement | null>(null)
-
-function onFontDropdownPointerDown(e: PointerEvent) {
-  const t = e.target
-  if (!(t instanceof Node)) return
-  if (btnFontOpen.value && btnFontDropdownRef.value && !btnFontDropdownRef.value.contains(t)) {
-    btnFontOpen.value = false
-  }
-  if (tabFontOpen.value && tabFontDropdownRef.value && !tabFontDropdownRef.value.contains(t)) {
-    tabFontOpen.value = false
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onFontDropdownPointerDown, true)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onFontDropdownPointerDown, true)
-})
-
-const btnFontSearch = ref('')
-const tabFontSearch = ref('')
-watch(btnFontOpen, (v) => { if (!v) btnFontSearch.value = '' })
-watch(tabFontOpen, (v) => { if (!v) tabFontSearch.value = '' })
-
-const filteredBtnFonts = computed(() => {
-  const q = btnFontSearch.value.trim().toLowerCase()
-  return q ? allFonts.value.filter((f) => f.toLowerCase().includes(q)) : allFonts.value
-})
-
-const filteredTabFonts = computed(() => {
-  const q = tabFontSearch.value.trim().toLowerCase()
-  return q ? allFonts.value.filter((f) => f.toLowerCase().includes(q)) : allFonts.value
-})
+const fontOptions = computed(() => allFonts.value.map((font) => ({ value: font, label: font })))
 
 // ── Export / save ─────────────────────────────────────────────────────────────
 function currentTokens(): ThemeTokens {

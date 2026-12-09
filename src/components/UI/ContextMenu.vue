@@ -4,13 +4,20 @@
       v-if="appStore.contextMenu.visible"
       ref="menuEl"
       class="context-menu"
+      role="menu"
+      :aria-label="menuLabel"
+      tabindex="-1"
+      data-menu-level
       :style="{ top: menuY + 'px', left: menuX + 'px' }"
       @click.stop
+      @keydown="onMenuKey"
+      @pointermove="onMenuPointerMove"
     >
-      <ul class="context-menu__list" role="menu">
+      <ul class="context-menu__list" role="none">
         <li
           v-if="isSound"
           class="context-menu__volume"
+          role="none"
           @click.stop
           @mousedown.stop
         >
@@ -31,223 +38,240 @@
             @dblclick.prevent="resetVolume"
           />
         </li>
-        <li
-          v-if="isSound"
-          class="context-menu__item"
-          :class="{ 'context-menu__item--checked': soundLooping }"
-          role="menuitemcheckbox"
-          :aria-checked="soundLooping"
-          @click="toggleSoundLoop"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="loop" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.loop') }}</span>
-          <span v-if="soundLooping" class="context-menu__check" aria-hidden="true">✓</span>
+        <li v-if="isSound" role="none">
+          <button
+            type="button"
+            class="context-menu__item"
+            :class="{ 'context-menu__item--checked': soundLooping }"
+            role="menuitemcheckbox"
+            :aria-checked="soundLooping"
+            tabindex="-1"
+            @click="toggleSoundLoop"
+          >
+            <span class="context-menu__icon">
+              <Icons icon="loop" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.loop') }}</span>
+            <span v-if="soundLooping" class="context-menu__check" aria-hidden="true">
+              <Icons icon="check" custom-class="context-menu__icon-svg" />
+            </span>
+          </button>
         </li>
         <li v-if="isSound" class="context-menu__sep" role="separator" />
-        <li
-          v-if="isTab || isSound"
-          class="context-menu__item"
-          role="menuitem"
-          @click="openRename"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="rename" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.rename') }}</span>
+        <li v-if="isTab || isSound" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="openRename">
+            <span class="context-menu__icon">
+              <Icons icon="rename" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.rename') }}</span>
+          </button>
         </li>
-        <li
-          v-if="appStore.contextMenu.type === 'separator'"
-          class="context-menu__item"
-          role="menuitem"
-          @click="openRenameGroup"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="rename" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.renameGroup') }}</span>
+        <li v-if="isSeparator" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="openRenameGroup">
+            <span class="context-menu__icon">
+              <Icons icon="rename" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.renameGroup') }}</span>
+          </button>
         </li>
-        <li v-if="isTab || isSound || isSeparator" class="context-menu__item context-menu__item--danger" role="menuitem" @click="remove">
-          <span class="context-menu__icon">
-            <Icons icon="delete" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{
-            appStore.contextMenu.type === 'separator' ? $t('contextMenu.removeGroup') : $t('contextMenu.remove')
-          }}</span>
+        <li v-if="isTab || isSound || isSeparator" role="none">
+          <button
+            type="button"
+            class="context-menu__item context-menu__item--danger"
+            role="menuitem"
+            tabindex="-1"
+            @click="remove"
+          >
+            <span class="context-menu__icon">
+              <Icons icon="delete" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{
+              isSeparator ? $t('contextMenu.removeGroup') : $t('contextMenu.remove')
+            }}</span>
+          </button>
         </li>
         <li v-if="!isBoard" class="context-menu__sep" role="separator" />
-        <li
-          v-if="isSound"
-          ref="moveToTabRowEl"
-          class="context-menu__item"
-          :class="{ 'context-menu__item--flyout-open': activeFlyout === 'tabs' }"
-          role="menuitem"
-          aria-haspopup="menu"
-          :aria-expanded="activeFlyout === 'tabs'"
-          @click="openFlyout('tabs', true)"
-          @mouseenter="onFlyoutRowEnter('tabs')"
-          @mouseleave="onFlyoutRowLeave"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="tab" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.moveToTab') }}</span>
-          <span class="context-menu__chevron">{{ flyoutChevron('tabs') }}</span>
+        <li v-if="isSound" role="none">
+          <button
+            ref="moveToTabRowEl"
+            type="button"
+            class="context-menu__item"
+            :class="{ 'context-menu__item--flyout-open': activeFlyout === 'tabs' }"
+            role="menuitem"
+            aria-haspopup="menu"
+            :aria-expanded="activeFlyout === 'tabs'"
+            tabindex="-1"
+            @click="onFlyoutRowClick('tabs', $event)"
+            @mouseenter="onFlyoutRowEnter('tabs')"
+            @mouseleave="onFlyoutRowLeave"
+          >
+            <span class="context-menu__icon">
+              <Icons icon="tab" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.moveToTab') }}</span>
+            <span class="context-menu__chevron" aria-hidden="true">{{ flyoutChevron('tabs') }}</span>
+          </button>
         </li>
-        <li
-          v-if="appStore.contextMenu.type === 'sound'"
-          ref="tagsRowEl"
-          class="context-menu__item"
-          :class="{ 'context-menu__item--flyout-open': activeFlyout === 'tags' }"
-          role="menuitem"
-          aria-haspopup="menu"
-          :aria-expanded="activeFlyout === 'tags'"
-          @click="openFlyout('tags', true)"
-          @mouseenter="onFlyoutRowEnter('tags')"
-          @mouseleave="onFlyoutRowLeave"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="filter" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.tags') }}</span>
-          <span class="context-menu__chevron">{{ flyoutChevron('tags') }}</span>
+        <li v-if="isSound" role="none">
+          <button
+            ref="tagsRowEl"
+            type="button"
+            class="context-menu__item"
+            :class="{ 'context-menu__item--flyout-open': activeFlyout === 'tags' }"
+            role="menuitem"
+            aria-haspopup="menu"
+            :aria-expanded="activeFlyout === 'tags'"
+            tabindex="-1"
+            @click="onFlyoutRowClick('tags', $event)"
+            @mouseenter="onFlyoutRowEnter('tags')"
+            @mouseleave="onFlyoutRowLeave"
+          >
+            <span class="context-menu__icon">
+              <Icons icon="filter" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.tags') }}</span>
+            <span class="context-menu__chevron" aria-hidden="true">{{ flyoutChevron('tags') }}</span>
+          </button>
         </li>
-        <li
-          v-if="isSound || isBoard"
-          class="context-menu__item"
-          role="menuitem"
-          @click="addGroup"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="page-separator" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.addGroup') }}</span>
-        </li>
-        <li v-if="appStore.contextMenu.type === 'sound'" class="context-menu__sep" role="separator" />
-        <li
-          v-if="appStore.contextMenu.type === 'sound'"
-          class="context-menu__item"
-          role="menuitem"
-          @click="copySoundId"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="rename" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.copyId') }}</span>
-        </li>
-        <li
-          v-if="appStore.contextMenu.type === 'sound'"
-          class="context-menu__item"
-          role="menuitem"
-          @click="assignHotkey"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="settings" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.assignHotkey') }}</span>
+        <li v-if="isSound || isBoard" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="addGroup">
+            <span class="context-menu__icon">
+              <Icons icon="page-separator" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.addGroup') }}</span>
+          </button>
         </li>
         <li v-if="isSound" class="context-menu__sep" role="separator" />
-        <li
-          v-if="isSound && !isRemote"
-          class="context-menu__item"
-          role="menuitem"
-          @click="showInFolder"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="folder" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.showInFolder') }}</span>
+        <li v-if="isSound" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="copySoundId">
+            <span class="context-menu__icon">
+              <Icons icon="rename" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.copyId') }}</span>
+          </button>
         </li>
-        <li
-          v-if="isSound"
-          class="context-menu__item"
-          role="menuitem"
-          @click="copySoundPath"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="rename" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.copyPath') }}</span>
+        <li v-if="isSound" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="assignHotkey">
+            <span class="context-menu__icon">
+              <Icons icon="settings" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.assignHotkey') }}</span>
+          </button>
         </li>
-        <li
-          v-if="isSound && !isRemote"
-          class="context-menu__item"
-          role="menuitem"
-          @click="replaceAudio"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="audio-file" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.replaceAudio') }}</span>
+        <li v-if="isSound" class="context-menu__sep" role="separator" />
+        <li v-if="isSound && !isRemote" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="showInFolder">
+            <span class="context-menu__icon">
+              <Icons icon="folder" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.showInFolder') }}</span>
+          </button>
+        </li>
+        <li v-if="isSound" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="copySoundPath">
+            <span class="context-menu__icon">
+              <Icons icon="rename" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.copyPath') }}</span>
+          </button>
+        </li>
+        <li v-if="isSound && !isRemote" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="replaceAudio">
+            <span class="context-menu__icon">
+              <Icons icon="audio-file" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.replaceAudio') }}</span>
+          </button>
         </li>
         <li v-if="isSound" class="context-menu__sep" role="separator" />
 
-        <!-- Tab button alignment -->
-        <li
-          v-if="appStore.contextMenu.type === 'tab'"
-          class="context-menu__item"
-          role="menuitem"
-          @click="toggleTabAlign"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="tab" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.tabButtonAlign') }}</span>
-          <span class="context-menu__chevron">{{ tabAlignOpen ? '▲' : '▼' }}</span>
-        </li>
-        <template v-if="tabAlignOpen && appStore.contextMenu.type === 'tab'">
-          <li
-            v-for="opt in alignOptions"
-            :key="'tab-' + opt.value"
-            class="context-menu__item context-menu__tab-row"
-            role="menuitemradio"
-            @click.stop="setTabAlign(opt.value)"
+        <!-- Tab: how its buttons line up. The choices unfold in the menu itself. -->
+        <li v-if="isTab" role="none">
+          <button
+            type="button"
+            class="context-menu__item"
+            role="menuitem"
+            :aria-expanded="tabAlignOpen"
+            tabindex="-1"
+            @click="toggleTabAlign"
           >
-            <span class="context-menu__check">{{ currentTabAlign === opt.value ? '☑' : '☐' }}</span>
-            <span class="context-menu__label">{{ opt.label }}</span>
+            <span class="context-menu__icon">
+              <Icons icon="tab" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.tabButtonAlign') }}</span>
+            <span class="context-menu__chevron" aria-hidden="true">{{ tabAlignOpen ? '▲' : '▼' }}</span>
+          </button>
+        </li>
+        <template v-if="tabAlignOpen && isTab">
+          <li v-for="opt in alignOptions" :key="'tab-' + opt.value" role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitemradio"
+              :aria-checked="currentTabAlign === opt.value"
+              tabindex="-1"
+              @click.stop="setTabAlign(opt.value)"
+            >
+              <span class="context-menu__check" aria-hidden="true">
+                <Icons v-if="currentTabAlign === opt.value" icon="check" custom-class="context-menu__icon-svg" />
+              </span>
+              <span class="context-menu__label">{{ opt.label }}</span>
+            </button>
           </li>
         </template>
-        <li v-if="appStore.contextMenu.type === 'tab'" class="context-menu__sep" role="separator" />
+        <li v-if="isTab" class="context-menu__sep" role="separator" />
 
-        <!-- Group alignment + colors -->
-        <li
-          v-if="appStore.contextMenu.type === 'separator'"
-          class="context-menu__item"
-          role="menuitem"
-          @click="toggleGroupAlign"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="tab" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.groupAlign') }}</span>
-          <span class="context-menu__chevron">{{ groupAlignOpen ? '▲' : '▼' }}</span>
-        </li>
-        <template v-if="groupAlignOpen && appStore.contextMenu.type === 'separator'">
-          <li
-            v-for="opt in groupAlignOptions"
-            :key="'g-' + String(opt.value)"
-            class="context-menu__item context-menu__tab-row"
-            role="menuitemradio"
-            @click.stop="setGroupAlign(opt.value)"
+        <!-- Group: alignment and colours, unfolding the same way. -->
+        <li v-if="isSeparator" role="none">
+          <button
+            type="button"
+            class="context-menu__item"
+            role="menuitem"
+            :aria-expanded="groupAlignOpen"
+            tabindex="-1"
+            @click="toggleGroupAlign"
           >
-            <span class="context-menu__check">{{ currentGroupAlign === opt.value ? '☑' : '☐' }}</span>
-            <span class="context-menu__label">{{ opt.label }}</span>
+            <span class="context-menu__icon">
+              <Icons icon="tab" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.groupAlign') }}</span>
+            <span class="context-menu__chevron" aria-hidden="true">{{ groupAlignOpen ? '▲' : '▼' }}</span>
+          </button>
+        </li>
+        <template v-if="groupAlignOpen && isSeparator">
+          <li v-for="opt in groupAlignOptions" :key="'g-' + String(opt.value)" role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitemradio"
+              :aria-checked="currentGroupAlign === opt.value"
+              tabindex="-1"
+              @click.stop="setGroupAlign(opt.value)"
+            >
+              <span class="context-menu__check" aria-hidden="true">
+                <Icons v-if="currentGroupAlign === opt.value" icon="check" custom-class="context-menu__icon-svg" />
+              </span>
+              <span class="context-menu__label">{{ opt.label }}</span>
+            </button>
           </li>
         </template>
-        <li v-if="appStore.contextMenu.type === 'separator'" class="context-menu__sep" role="separator" />
+        <li v-if="isSeparator" class="context-menu__sep" role="separator" />
 
-        <li
-          v-if="appStore.contextMenu.type === 'separator'"
-          class="context-menu__item context-menu__item--color"
-          role="menuitem"
-          @click="toggleGroupColors"
-        >
-          <span class="context-menu__swatch" :style="{ background: activeGroup?.borderColor || 'var(--primary_color)' }" />
-          <span class="context-menu__label">{{ $t('contextMenu.groupColors') }}</span>
-          <span class="context-menu__chevron">{{ groupColorsOpen ? '▲' : '▼' }}</span>
+        <li v-if="isSeparator" role="none">
+          <button
+            type="button"
+            class="context-menu__item context-menu__item--color"
+            role="menuitem"
+            :aria-expanded="groupColorsOpen"
+            tabindex="-1"
+            @click="toggleGroupColors"
+          >
+            <span class="context-menu__swatch" :style="{ background: activeGroup?.borderColor || 'var(--primary_color)' }" />
+            <span class="context-menu__label">{{ $t('contextMenu.groupColors') }}</span>
+            <span class="context-menu__chevron" aria-hidden="true">{{ groupColorsOpen ? '▲' : '▼' }}</span>
+          </button>
         </li>
-        <li v-if="groupColorsOpen && appStore.contextMenu.type === 'separator'" class="context-menu__color-panel" @click.stop>
+        <li v-if="groupColorsOpen && isSeparator" class="context-menu__color-panel" role="none" @click.stop>
           <div class="context-menu__hue" :title="$t('contextMenu.colorHueHint')">
             <div class="context-menu__hue-head">
               <span>{{ $t('contextMenu.colorHue') }}</span>
@@ -262,55 +286,52 @@
               @drag-end="endGroupHue"
             />
           </div>
-          <label class="context-menu__color-row">
+          <div class="context-menu__color-row">
             <span>{{ $t('contextMenu.groupBgColor') }}</span>
-            <input type="color" :value="activeGroup?.bgColor || groupFallback.bg" @input="onGroupBgColor" />
-          </label>
-          <label class="context-menu__color-row">
+            <ColorField :model-value="activeGroup?.bgColor || groupFallback.bg" :label="$t('contextMenu.groupBgColor')" @update:model-value="onGroupBgColor" />
+          </div>
+          <div class="context-menu__color-row">
             <span>{{ $t('contextMenu.groupBorderColor') }}</span>
-            <input type="color" :value="activeGroup?.borderColor || groupFallback.border" @input="onGroupBorderColor" />
-          </label>
-          <label class="context-menu__color-row">
+            <ColorField :model-value="activeGroup?.borderColor || groupFallback.border" :label="$t('contextMenu.groupBorderColor')" @update:model-value="onGroupBorderColor" />
+          </div>
+          <div class="context-menu__color-row">
             <span>{{ $t('contextMenu.groupNameColor') }}</span>
-            <input type="color" :value="activeGroup?.nameColor || groupFallback.name" @input="onGroupNameColor" />
-          </label>
+            <ColorField :model-value="activeGroup?.nameColor || groupFallback.name" :label="$t('contextMenu.groupNameColor')" @update:model-value="onGroupNameColor" />
+          </div>
           <button type="button" class="context-menu__reset-colors" @click="resetGroupColors">
             {{ $t('contextMenu.resetColor') }}
           </button>
         </li>
 
-        <li
-          v-if="isTab || isSound"
-          ref="colorsRowEl"
-          class="context-menu__item context-menu__item--color"
-          :class="{ 'context-menu__item--flyout-open': activeFlyout === 'colors' }"
-          role="menuitem"
-          aria-haspopup="menu"
-          :aria-expanded="activeFlyout === 'colors'"
-          @click="openFlyout('colors', true)"
-          @mouseenter="onFlyoutRowEnter('colors')"
-          @mouseleave="onFlyoutRowLeave"
-        >
-          <span
-            class="context-menu__swatch"
-            :style="swatchStyle"
-          />
-          <span class="context-menu__label">{{ $t('contextMenu.colors') }}</span>
-          <span class="context-menu__chevron">{{ flyoutChevron('colors') }}</span>
+        <li v-if="isTab || isSound" role="none">
+          <button
+            ref="colorsRowEl"
+            type="button"
+            class="context-menu__item context-menu__item--color"
+            :class="{ 'context-menu__item--flyout-open': activeFlyout === 'colors' }"
+            role="menuitem"
+            :aria-expanded="activeFlyout === 'colors'"
+            tabindex="-1"
+            @click="onFlyoutRowClick('colors', $event)"
+            @mouseenter="onFlyoutRowEnter('colors')"
+            @mouseleave="onFlyoutRowLeave"
+          >
+            <span class="context-menu__swatch" :style="swatchStyle" />
+            <span class="context-menu__label">{{ $t('contextMenu.colors') }}</span>
+            <span class="context-menu__chevron" aria-hidden="true">{{ flyoutChevron('colors') }}</span>
+          </button>
         </li>
-        <li
-          v-if="appStore.contextMenu.type === 'sound' && !isRemote"
-          class="context-menu__item"
-          role="menuitem"
-          @click="openGifPicker"
-        >
-          <span class="context-menu__icon">
-            <Icons icon="gif" custom-class="context-menu__icon-svg" />
-          </span>
-          <span class="context-menu__label">{{ $t('contextMenu.gifBg') }}</span>
+        <li v-if="isSound && !isRemote" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="openGifPicker">
+            <span class="context-menu__icon">
+              <Icons icon="gif" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.gifBg') }}</span>
+          </button>
         </li>
       </ul>
     </div>
+    <!-- What a row of the menu leads to: a second menu, or the colour fields. -->
     <div
       v-if="appStore.contextMenu.visible && activeFlyout"
       ref="flyoutEl"
@@ -320,44 +341,62 @@
         'context-menu__flyout--ready': flyoutReady,
       }"
       :style="{ top: flyoutPos.y + 'px', left: flyoutPos.x + 'px' }"
-      role="menu"
+      :role="activeFlyout === 'colors' ? 'group' : 'menu'"
+      :aria-label="flyoutLabel"
+      tabindex="-1"
+      data-menu-level
       @click.stop
       @contextmenu.prevent.stop
+      @keydown="onFlyoutKey"
+      @pointermove="onMenuPointerMove"
       @mouseenter="onFlyoutEnter"
       @mouseleave="onFlyoutLeave"
     >
       <div class="context-menu__flyout-inner">
-        <ul v-if="activeFlyout === 'tabs'" class="context-menu__list">
-          <li
-            v-for="tab in allTabs"
-            :key="tab.name"
-            class="context-menu__item context-menu__tab-row"
-            role="menuitemcheckbox"
-            @click.stop="toggleSoundTab(tab.name)"
-          >
-            <span class="context-menu__check">{{ soundTabs.includes(tab.name) ? '☑' : '☐' }}</span>
-            <span class="context-menu__label">{{ tab.name }}</span>
+        <ul v-if="activeFlyout === 'tabs'" class="context-menu__list" role="none">
+          <li v-for="tab in allTabs" :key="tab.name" role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitemcheckbox"
+              :aria-checked="soundTabs.includes(tab.name)"
+              tabindex="-1"
+              @click.stop="toggleSoundTab(tab.name)"
+            >
+              <span class="context-menu__check" aria-hidden="true">
+                <Icons v-if="soundTabs.includes(tab.name)" icon="check" custom-class="context-menu__icon-svg" />
+              </span>
+              <span class="context-menu__label">{{ tab.name }}</span>
+            </button>
           </li>
         </ul>
-        <ul v-else-if="activeFlyout === 'tags'" class="context-menu__list">
-          <li
-            v-for="tag in projectTags"
-            :key="tag.id"
-            class="context-menu__item context-menu__tab-row"
-            role="menuitemcheckbox"
-            @click.stop="toggleSoundTag(tag.id)"
-          >
-            <span class="context-menu__check">{{ soundTagIds.includes(tag.id) ? '☑' : '☐' }}</span>
-            <span class="filter-panel__swatch" :style="{ background: tag.color }" />
-            <span class="context-menu__label">{{ tag.name }}</span>
+        <ul v-else-if="activeFlyout === 'tags'" class="context-menu__list" role="none">
+          <li v-for="tag in projectTags" :key="tag.id" role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitemcheckbox"
+              :aria-checked="soundTagIds.includes(tag.id)"
+              tabindex="-1"
+              @click.stop="toggleSoundTag(tag.id)"
+            >
+              <span class="context-menu__check" aria-hidden="true">
+                <Icons v-if="soundTagIds.includes(tag.id)" icon="check" custom-class="context-menu__icon-svg" />
+              </span>
+              <span class="filter-panel__swatch" :style="{ background: tag.color }" />
+              <span class="context-menu__label">{{ tag.name }}</span>
+            </button>
           </li>
-          <li
-            v-if="!projectTags.length"
-            class="context-menu__item context-menu__tab-row"
-            role="menuitem"
-            @click.stop="openFilterForTags"
-          >
-            <span class="context-menu__label">{{ $t('contextMenu.manageTags') }}</span>
+          <li v-if="!projectTags.length" role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitem"
+              tabindex="-1"
+              @click.stop="openFilterForTags"
+            >
+              <span class="context-menu__label">{{ $t('contextMenu.manageTags') }}</span>
+            </button>
           </li>
         </ul>
         <div v-else-if="activeFlyout === 'colors'" class="context-menu__color-panel" @click.stop>
@@ -371,7 +410,7 @@
         </div>
       </div>
     </div>
-    <!-- invisible backdrop to close on outside click -->
+    <!-- Invisible, under the menu: a click anywhere else closes it. -->
     <div
       v-if="appStore.contextMenu.visible"
       class="context-menu__backdrop"
@@ -400,6 +439,8 @@ import { overlayHost } from '~/utils/overlayHost'
 import { invoke } from '@tauri-apps/api/core'
 import { isRemote } from '~/utils/runtime'
 import { requestStop } from '~/utils/boardCommands'
+import { keyboardUsedLast } from '~/utils/keyTarget'
+import { onMenuKeydown, onMenuPointerMove, stopsOf } from '~/utils/menuNav'
 
 const { t: $t } = useI18n()
 const appStore = useAppStore()
@@ -426,11 +467,32 @@ const FLYOUT_CLOSE_MS = 150
 let flyoutCloseTimer = null
 let ignoreRowLeaveUntil = 0
 
+// What had the focus when the menu opened. It gets the focus back.
+let origin = null
+let openedByKeyboard = false
+// Set when a key opened a flyout that is not laid out yet.
+let focusFlyoutWhenReady = false
+
 const menuType = computed(() => appStore.contextMenu.type)
 const isTab = computed(() => menuType.value === 'tab')
 const isSound = computed(() => menuType.value === 'sound')
 const isSeparator = computed(() => menuType.value === 'separator')
 const isBoard = computed(() => menuType.value === 'board')
+
+/** The menu is named after what it is for: the sound, tab or group, or the tab under the board. */
+const menuLabel = computed(() => {
+  const { type, targetName, targetIndex } = appStore.contextMenu
+  if (type === 'sound') return projectStore.configFile.files[targetIndex]?.name ?? targetName
+  if (type === 'separator') return activeGroup.value?.name || $t('contextMenu.groupColors')
+  if (type === 'board') return appStore.currentTab
+  return targetName
+})
+
+const flyoutLabel = computed(() => {
+  if (activeFlyout.value === 'tabs') return $t('contextMenu.moveToTab')
+  if (activeFlyout.value === 'tags') return $t('contextMenu.tags')
+  return $t('contextMenu.colors')
+})
 
 const allTabs = computed(() => projectStore.configFile.tabList)
 const soundTabs = computed(() => {
@@ -530,13 +592,43 @@ function clearFlyoutClose() {
   }
 }
 
+function closeFlyout() {
+  clearFlyoutClose()
+  focusFlyoutWhenReady = false
+  activeFlyout.value = null
+  flyoutReady.value = false
+}
+
 function scheduleFlyoutClose() {
   clearFlyoutClose()
-  flyoutCloseTimer = setTimeout(() => {
-    activeFlyout.value = null
-    flyoutReady.value = false
-    flyoutCloseTimer = null
-  }, FLYOUT_CLOSE_MS)
+  flyoutCloseTimer = setTimeout(closeFlyout, FLYOUT_CLOSE_MS)
+}
+
+function focusFlyout() {
+  const flyout = flyoutEl.value
+  if (!flyout) return
+  const first = stopsOf(flyout)[0] ?? flyout
+  first.focus({ preventScroll: true })
+}
+
+function onFlyoutRowClick(kind, e) {
+  openFlyout(kind, true)
+  // A click without a pointer is Enter, Space or Arrow Right: the keyboard
+  // goes into what it opened. The mouse keeps the focus on the row.
+  if (e.detail !== 0) return
+  if (flyoutReady.value) focusFlyout()
+  else focusFlyoutWhenReady = true
+}
+
+const menuKeys = { back: close, leave: close, beforeMove: closeFlyout }
+const flyoutKeys = { back: closeFlyout, leave: close, submenu: true }
+
+function onMenuKey(e) {
+  onMenuKeydown(e, menuKeys)
+}
+
+function onFlyoutKey(e) {
+  onMenuKeydown(e, flyoutKeys)
 }
 
 function openFlyout(kind, fromClick = false) {
@@ -593,6 +685,11 @@ function applyFlyoutPosition() {
   flyoutPos.value = { x: left, y: top }
   flyoutSide.value = side
   flyoutReady.value = true
+  if (focusFlyoutWhenReady) {
+    focusFlyoutWhenReady = false
+    // Hidden until it is placed, and what is hidden cannot take the focus.
+    nextTick(focusFlyout)
+  }
   return true
 }
 
@@ -680,19 +777,19 @@ function onGroupHue(next) {
   })
 }
 
-function onGroupBgColor(e) {
+function onGroupBgColor(hex) {
   const id = appStore.contextMenu.targetName
-  projectStore.updateSeparator(id, { bgColor: e.target.value })
+  projectStore.updateSeparator(id, { bgColor: hex })
 }
 
-function onGroupBorderColor(e) {
+function onGroupBorderColor(hex) {
   const id = appStore.contextMenu.targetName
-  projectStore.updateSeparator(id, { borderColor: e.target.value })
+  projectStore.updateSeparator(id, { borderColor: hex })
 }
 
-function onGroupNameColor(e) {
+function onGroupNameColor(hex) {
   const id = appStore.contextMenu.targetName
-  projectStore.updateSeparator(id, { nameColor: e.target.value })
+  projectStore.updateSeparator(id, { nameColor: hex })
 }
 
 function resetGroupColors() {
@@ -769,6 +866,48 @@ watch(activeFlyout, (kind) => {
   if (kind) positionFlyout()
 }, { flush: 'post' })
 
+// A flyout that closes under the focus hands it to the row it hung from.
+// Checked the moment it closes, while its entries are still on the page.
+watch(activeFlyout, (kind, before) => {
+  if (!before || !flyoutEl.value?.contains(document.activeElement)) return
+  const row = flyoutAnchor(before) ?? menuEl.value
+  row?.focus({ preventScroll: true })
+}, { flush: 'sync' })
+
+// On opening, the focus goes into the menu: on its first entry when a key
+// opened it, on the menu itself after a click, where no entry should look
+// chosen yet. On closing it goes back where it was, at once, so that a dialog
+// an entry opens finds it there and returns it there in turn.
+watch(() => appStore.contextMenu.visible, (visible) => {
+  if (visible) {
+    const active = document.activeElement
+    origin = active instanceof HTMLElement && active !== document.body ? active : null
+    openedByKeyboard = keyboardUsedLast()
+    return
+  }
+  const back = origin
+  origin = null
+  if (back?.isConnected) back.focus({ preventScroll: true })
+}, { flush: 'sync' })
+
+watch(
+  () => [
+    appStore.contextMenu.visible,
+    appStore.contextMenu.x,
+    appStore.contextMenu.y,
+    appStore.contextMenu.type,
+    appStore.contextMenu.targetName,
+    appStore.contextMenu.targetIndex,
+  ],
+  ([visible]) => {
+    const menu = menuEl.value
+    if (!visible || !menu) return
+    const first = openedByKeyboard ? menu.querySelector('.context-menu__item') : null
+    ;(first ?? menu).focus({ preventScroll: true })
+  },
+  { flush: 'post' },
+)
+
 watch(
   () => [
     appStore.contextMenu.x,
@@ -778,10 +917,7 @@ watch(
     appStore.contextMenu.targetIndex,
   ],
   () => {
-    if (!appStore.contextMenu.visible) return
-    activeFlyout.value = null
-    flyoutReady.value = false
-    clearFlyoutClose()
+    if (appStore.contextMenu.visible) closeFlyout()
   },
 )
 
@@ -905,9 +1041,7 @@ function remove() {
 }
 
 function resetPanels() {
-  clearFlyoutClose()
-  activeFlyout.value = null
-  flyoutReady.value = false
+  closeFlyout()
   tabAlignOpen.value = false
   groupAlignOpen.value = false
   groupColorsOpen.value = false
@@ -990,7 +1124,8 @@ function openGifPicker() {
 
 onMounted(() => {
   // Escape closes the menu and stops there: a dialog the menu was opened in
-  // stays open.
+  // stays open. The menu handles the key itself while it has the focus; this
+  // is for a focus that is somewhere else.
   const handler = (e) => {
     if (e.key !== 'Escape' || !appStore.contextMenu.visible) return
     e.preventDefault()

@@ -46,10 +46,11 @@ $z-marquee: 50;
 $z-filter-panel: 55;
 $z-navbar: 60;
 $z-picker: 70;
-$z-tooltip: 80;
 // The open list of a select.
 $z-dropdown: 300;
 $z-menu: 1000;
+// The colour picker, also when it opens from a menu.
+$z-picker-popup: 1100;
 // A dialog its parent is fading out: closed, so an ordinary box again.
 $z-dialog-leaving: 9000;
 $z-titlebar: 9999;

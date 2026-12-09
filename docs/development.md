@@ -116,6 +116,22 @@ A modal dialog makes everything outside it inert and is drawn above it, whatever
 
 When a dialog opens, the focus goes to the element marked `autofocus`, else to the first control of the content. Give `autofocus` to a safe button when the first one throws work away.
 
+### Menus
+
+The context menu (`src/components/UI/ContextMenu.vue`) and the menu bar in `TitleBar.vue` share their keyboard handling: `src/utils/menuNav.ts`. A menu is an element marked `data-menu-level` with `onMenuKeydown` on `keydown` and `onMenuPointerMove` on `pointermove`; its entries are `<button role="menuitem" tabindex="-1">`. The handler walks whatever can take the focus inside the level, so a slider or a colour field between the entries is reached with the arrow keys too.
+
+- The highlighted entry is the focused one. The mouse moves the focus, and the styles use `:focus`, not `:hover`. Only the row whose submenu is open stays lit beside it.
+- Tab leaves a menu: `leave` closes it and puts the focus back where the menu came from, and the browser moves on from there.
+- A row that opens something does it in its `click` handler. Enter, Space and Arrow Right all arrive there; `event.detail === 0` tells a key from a pointer, and only a key moves the focus into what opened.
+- While the focus is in a menu, the app's shortcuts stand down (`inMenu` in `useAppHotkeys.ts`), so that a typed letter finds an entry and does not play a sound.
+- The menus are placed by script. CSS anchor positioning, `popover` with invoker commands and `focusgroup` are not available in all three web views (see "Browser support" in `AGENTS.md`).
+
+### Lists and tips
+
+- `UISelect.vue` is the one drop-down list. It is the system's `<select>` on Windows and macOS, and a list of the app's own on Linux and wherever it has a search field (`searchable`). Give it `group` on options for headings.
+- `QuickInfo.vue` is the tooltip of an icon button, `SettingsTipLabel.vue` the label of a setting with an "i" that explains it. Both use `src/composables/useTip.ts`: hover, keyboard focus, long press (and a click for the "i"), Escape hides. The tip is teleported and placed by script. `linkTip` makes the tip the name of a button that has none, or its description.
+- `ColorField.vue` is the one colour field: a swatch that opens the app's own picker (saturation and brightness field, `HueSlider`, hex input). Do not use `<input type="color">`: its system dialog does not open under gamescope and cannot be driven with a controller. It emits `update:modelValue` while the colour changes and `change` when it is set; the colour maths is in `src/utils/hsv.ts`. A panel that closes on an outside press should ignore `.color-field__panel`, which is teleported.
+
 ## Tests
 
 - **Frontend:** [Vitest](https://vitest.dev/), specs next to the code (`src/**/*.spec.ts`). They run in Node without a browser, which is why logic lives in `src/utils/` and components stay thin.

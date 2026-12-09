@@ -80,8 +80,18 @@
   padding: 0 0.4rem;
   border-top: 0.08rem solid color-mix(in srgb, var(--color-text, #{$white}) 6%, transparent);
 
-  &__item {
+  // One of File, Edit, Help with the menu that drops from it.
+  &__group {
     position: relative;
+    height: 100%;
+    display: flex;
+    align-items: center;
+  }
+
+  &__item {
+    appearance: none;
+    border: 0;
+    background: none;
     height: 100%;
     display: flex;
     align-items: center;
@@ -97,6 +107,11 @@
     &.active {
       background: color-mix(in srgb, var(--color-text, #{$white}) 8%, transparent);
       color: var(--color-text, #{$white});
+    }
+
+    // Drawn inside the entry: the bar sits at the window's edge, with no room around it.
+    &:focus-visible {
+      outline-offset: calc(var(--focus-ring-width) * -1);
     }
   }
 
@@ -122,7 +137,20 @@
     margin-left: 0;
   }
 
+  // The row of a submenu together with the list that opens beside it.
+  &__sub {
+    position: relative;
+  }
+
+  // A button, reset to a plain row. The focused row is the highlighted one;
+  // the mouse moves the focus too (see menuNav.ts).
   &__entry {
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
+    border: 0;
+    background: none;
+    text-align: start;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -135,32 +163,15 @@
     white-space: nowrap;
     transition: background 0.1s, color 0.1s;
 
-    &:hover {
+    &:focus,
+    &.is-open {
       background: var(--primary_color);
       color: var(--color-bg, #{$color-bg});
-
-      .menubar__subdropdown {
-        display: block;
-      }
     }
 
     &--disabled {
       opacity: 0.35;
       cursor: default;
-
-      &:hover {
-        background: transparent;
-        color: color-mix(in srgb, var(--color-text, #{$white}) 35%, transparent);
-      }
-    }
-
-    &--sub .menubar__subdropdown {
-      display: none;
-    }
-
-    &--sub:hover .menubar__subdropdown,
-    &--sub.is-open .menubar__subdropdown {
-      display: block;
     }
   }
 

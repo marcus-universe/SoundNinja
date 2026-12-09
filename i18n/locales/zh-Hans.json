@@ -396,6 +396,7 @@
     "conflictReloadHint": "丢弃此窗口中的更改，并加载磁盘上的文件。"
   },
   "common": {
+    "moreAbout": "关于{name}的更多信息",
     "saving": "保存中…",
     "loading": "加载中…",
     "failedOpenProject": "打开项目失败",
@@ -436,11 +437,18 @@
     "skipped": "已跳过 {count} 项",
     "nothingToImport": "没有可导入的新音频文件。"
   },
+  "colorPicker": {
+    "area": "饱和度和亮度",
+    "saturation": "饱和度",
+    "brightness": "亮度",
+    "hex": "十六进制代码"
+  },
   "titlebar": {
     "minimize": "最小化",
     "restore": "还原",
     "maximize": "最大化",
-    "close": "关闭"
+    "close": "关闭",
+    "menuBar": "菜单栏"
   },
   "noHost": {
     "title": "此页面属于 Sound Ninja 应用",

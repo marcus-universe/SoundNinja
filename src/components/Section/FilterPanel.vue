@@ -32,12 +32,11 @@
                 @click.stop
               />
             </button>
-            <input
-              type="color"
-              class="filter-panel__color"
-              :value="tag.color"
-              :aria-label="$t('filter.tagColor')"
-              @input="onColor(tag.id, $event)"
+            <ColorField
+              field-class="filter-panel__color"
+              :model-value="tag.color"
+              :label="$t('filter.tagColor')"
+              @update:model-value="onColor(tag.id, $event)"
             />
             <button
               type="button"
@@ -65,11 +64,10 @@
             :placeholder="$t('filter.tagName')"
             maxlength="32"
           />
-          <input
+          <ColorField
             v-model="newColor"
-            class="filter-panel__color"
-            type="color"
-            :aria-label="$t('filter.tagColor')"
+            field-class="filter-panel__color"
+            :label="$t('filter.tagColor')"
           />
           <button type="submit" class="filter-panel__add-btn">{{ $t('filter.addTag') }}</button>
         </form>
@@ -138,8 +136,7 @@ function commitEdit(tag) {
   if (name && name !== tag.name) projectStore.updateTag(tag.id, { name })
 }
 
-function onColor(id, e) {
-  const color = e.target?.value
+function onColor(id, color) {
   if (color) projectStore.updateTag(id, { color })
 }
 
@@ -158,7 +155,8 @@ function onDocPointerDown(e) {
     appStore.setFilterPanelOpen(false)
     return
   }
-  if (el.closest('.filter-panel') || el.closest('.filter-toggle')) return
+  // The colour picker of a tag floats outside the panel.
+  if (el.closest('.filter-panel, .filter-toggle, .color-field__panel')) return
   appStore.setFilterPanelOpen(false)
 }
 
