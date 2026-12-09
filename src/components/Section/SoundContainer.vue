@@ -142,10 +142,10 @@
                         :options="bulkTabOptions"
                         @update:model-value="pickBulkTab"
                     />
-                    <button class="bulk-bar__btn bulk-bar__btn--danger" :disabled="appStore.selectedSoundPaths.length === 0" @click="applyBulkDelete">
+                    <button type="button" class="bulk-bar__btn bulk-bar__btn--danger" :disabled="appStore.selectedSoundPaths.length === 0" @click="applyBulkDelete">
                         {{ $t('bulk.delete') }}
                     </button>
-                    <button class="bulk-bar__btn bulk-bar__btn--primary" @click="appStore.setMultiSelectActive(false)">{{ $t('bulk.done') }}</button>
+                    <button type="button" class="bulk-bar__btn bulk-bar__btn--primary" @click="appStore.setMultiSelectActive(false)">{{ $t('bulk.done') }}</button>
                 </div>
                 <div class="bulk-bar__palette" data-bulk-palette></div>
             </div>

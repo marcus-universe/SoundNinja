@@ -404,21 +404,6 @@
   width: 100%;
 }
 
-.stems-progress__bar {
-  width: 100%;
-  height: 0.56rem;
-  border-radius: 999px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--color-text, #{$white}) 12%, transparent);
-}
-
-.stems-progress__fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--primary_color);
-  transition: width 0.12s linear;
-}
-
 .settings-hotkeys__hint {
   padding-left: 4rem;
   margin: 0 0 0.8rem;

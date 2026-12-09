@@ -32,7 +32,7 @@
           :aria-label="$t('settings.audio.outputDevice')"
           @update:model-value="pickOutput"
         />
-        <button class="settings-btn settings-btn--icon" @click="loadOutputDevices" :title="$t('settings.audio.refresh')">&#x21BB;</button>
+        <button type="button" class="settings-btn settings-btn--icon" @click="loadOutputDevices" :title="$t('settings.audio.refresh')">&#x21BB;</button>
       </div>
     </div>
 
@@ -85,7 +85,7 @@
             </div>
           </div>
         </div>
-        <button class="settings-btn settings-btn--icon" @click="loadInputDevices" :title="$t('settings.audio.refresh')">&#x21BB;</button>
+        <button type="button" class="settings-btn settings-btn--icon" @click="loadInputDevices" :title="$t('settings.audio.refresh')">&#x21BB;</button>
       </div>
     </div>
 

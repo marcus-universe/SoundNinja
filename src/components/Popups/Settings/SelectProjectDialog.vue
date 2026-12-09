@@ -25,6 +25,7 @@
               <span class="project-list__name">{{ proj.name }}</span>
               <span v-if="projectStore.currentProjectPath === proj.dbPath" class="project-list__check">✓</span>
               <button
+                type="button"
                 class="project-list__remove"
                 :title="$t('project.removeRecent')"
                 @click.stop="removeFromRecent(proj)"
@@ -39,8 +40,9 @@
 
         <div class="project-dialog__footer" data-dialog-content>
           <div class="new-project-row">
-            <button class="settings-btn" @click="openExisting">{{ $t('project.openExisting') }}</button>
+            <button type="button" class="settings-btn" @click="openExisting">{{ $t('project.openExisting') }}</button>
             <button
+              type="button"
               v-if="projectStore.missingPaths?.length"
               class="settings-btn"
               @click="appStore.setRelinkActive(true)"
@@ -55,6 +57,7 @@
               @keyup.enter="createProject"
             />
             <button
+              type="button"
               class="settings-btn settings-btn--primary"
               :disabled="!newProjectName.trim()"
               @click="createProject"

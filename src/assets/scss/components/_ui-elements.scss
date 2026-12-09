@@ -18,6 +18,16 @@
   &.ui-btn--full {
     width: 100%;
   }
+
+  // An answer that throws work away.
+  &.ui-btn--danger {
+    border-color: $warn;
+    color: $warn;
+
+    &:hover {
+      background: color-mix(in srgb, $warn 14%, transparent);
+    }
+  }
 }
 
 .ui-checkbox {
@@ -132,4 +142,79 @@
   height: 1.6rem !important;
   min-width: unset !important;
   min-height: unset !important;
+}
+
+// The progress bar (components/UI/UIProgress.vue): a native <progress>,
+// restyled. Without a value a piece of the bar travels along the track.
+progress.ui-progress {
+  --progress-bar-radius: 999px;
+  // Length of the moving piece while there is no value, and its pace.
+  --progress-bar-indeterminate-size: 30%;
+  --progress-bar-indeterminate-animation-duration: 1.5s;
+
+  display: block;
+  width: 100%;
+  height: 0.6rem;
+  // `appearance: none` is what makes the rest of this take effect.
+  appearance: none;
+  border: 0 solid;
+  border-radius: var(--progress-bar-radius);
+  // Clips the fill to the rounded track.
+  overflow: clip;
+  background: color-mix(in srgb, var(--color-text, #{$white}) 12%, transparent);
+  // The moving piece is placed in units of the track's width.
+  container-type: inline-size;
+
+  @media (prefers-reduced-motion: reduce) {
+    --progress-bar-indeterminate-animation-duration: 10s;
+  }
+}
+
+progress.ui-progress:indeterminate {
+  --progress-bar-animation:
+    ui-progress-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear;
+}
+
+progress.ui-progress:dir(rtl) {
+  --progress-bar-indeterminate-animation-direction: reverse;
+}
+
+progress.ui-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+// Never grouped with the rule below: a browser drops a whole rule when it
+// does not know one of its pseudo-elements.
+progress.ui-progress::-webkit-progress-value {
+  background: var(--primary_color);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.12s linear;
+  animation: var(--progress-bar-animation, revert-rule);
+  animation-direction: var(--progress-bar-indeterminate-animation-direction, normal);
+}
+
+progress.ui-progress::-moz-progress-bar {
+  background: var(--primary_color);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.12s linear;
+  animation: var(--progress-bar-animation, revert-rule);
+  animation-direction: var(--progress-bar-indeterminate-animation-direction, normal);
+}
+
+@keyframes ui-progress-indeterminate {
+  from,
+  to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    // Pinned to the physical left, where the browser would otherwise put
+    // the piece at the start of the line.
+    margin-right: auto;
+  }
+
+  from {
+    translate: -100%;
+  }
+
+  to {
+    translate: 100cqi;
+  }
 }

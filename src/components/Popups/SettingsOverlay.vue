@@ -39,6 +39,7 @@
         <!-- Sidebar -->
         <aside :class="['settings-sidebar', { 'settings-sidebar--collapsed': sidebarCollapsed && !phone }]">
           <button
+            type="button"
             v-if="!phone"
             class="settings-collapse-btn"
             :title="sidebarCollapsed ? $t('settings.expand') : $t('settings.collapse')"
@@ -57,6 +58,7 @@
 
           <nav class="settings-nav">
             <button
+              type="button"
               v-for="tab in tabs"
               :key="tab.id"
               :class="['settings-nav__item', { active: !phone && activeTab === tab.id }]"

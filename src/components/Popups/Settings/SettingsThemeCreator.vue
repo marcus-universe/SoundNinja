@@ -12,16 +12,16 @@
         @update:model-value="pickLoadTheme"
       />
       <div class="theme-creator-toolbar__actions">
-        <button class="tc-toolbar-btn" :title="$t('settings.themeCreator.importCssHint')" @click="importThemeFromFile">
+        <button type="button" class="tc-toolbar-btn" :title="$t('settings.themeCreator.importCssHint')" @click="importThemeFromFile">
           <Icons icon="upload" customClass="tc-toolbar-icon" />
         </button>
-        <button class="tc-toolbar-btn" :title="$t('settings.themeCreator.exportCssHint')" @click="exportTheme">
+        <button type="button" class="tc-toolbar-btn" :title="$t('settings.themeCreator.exportCssHint')" @click="exportTheme">
           <Icons icon="folder" customClass="tc-toolbar-icon" />
         </button>
-        <button class="tc-toolbar-btn" :title="$t('settings.themeCreator.addToThemesHint')" @click="saveThemeToFolder">
+        <button type="button" class="tc-toolbar-btn" :title="$t('settings.themeCreator.addToThemesHint')" @click="saveThemeToFolder">
           <Icons icon="check" customClass="tc-toolbar-icon" />
         </button>
-        <button class="tc-toolbar-btn" :title="$t('settings.themeCreator.resetHint')" @click="resetToDefaults">
+        <button type="button" class="tc-toolbar-btn" :title="$t('settings.themeCreator.resetHint')" @click="resetToDefaults">
           <Icons icon="reset" customClass="tc-toolbar-icon" />
         </button>
       </div>
@@ -77,7 +77,7 @@
           </div>
 
           <div class="settings-row theme-creator-font-upload">
-            <button class="settings-btn" :title="$t('settings.themeCreator.uploadFontHint')" @click="uploadFont">{{ $t('settings.themeCreator.uploadFont') }}</button>
+            <button type="button" class="settings-btn" :title="$t('settings.themeCreator.uploadFontHint')" @click="uploadFont">{{ $t('settings.themeCreator.uploadFont') }}</button>
             <span class="settings-info-icon theme-creator-font-upload__tip">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
               <span class="settings-info-icon__tip">{{ $t('settings.themeCreator.uploadFontHint') }}</span>
@@ -351,9 +351,9 @@
     >
       <p class="dialog-text">{{ $t('settings.themeCreator.closeMessage') }}</p>
       <div class="flex_c_h gap1 dialog-actions">
-        <button class="settings-btn settings-btn--primary" @click="saveAndClose">{{ $t('dialog.save') }}</button>
-        <button class="settings-btn" @click="discardAndClose">{{ $t('dialog.discard') }}</button>
-        <button class="settings-btn" @click="cancelClose">{{ $t('dialog.cancel') }}</button>
+        <button type="button" class="settings-btn settings-btn--primary" @click="saveAndClose">{{ $t('dialog.save') }}</button>
+        <button type="button" class="settings-btn" @click="discardAndClose">{{ $t('dialog.discard') }}</button>
+        <button type="button" class="settings-btn" @click="cancelClose">{{ $t('dialog.cancel') }}</button>
       </div>
     </DialogField>
   </section>

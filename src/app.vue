@@ -41,6 +41,7 @@
             v-for="choice in appStore.choicePrompt.choices"
             :key="choice.id"
             :autofocus="choice.id === choiceFocusId"
+            :variant="choice.danger ? 'danger' : 'default'"
             @click="appStore.resolveChoice(choice.id)"
           >{{ choice.label }}</UIButton>
         </div>

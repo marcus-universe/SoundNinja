@@ -7,12 +7,7 @@
         <span v-if="percent != null" class="project-progress__pct">{{ percent }}%</span>
       </div>
       <!-- Without a value the bar shows that work is going on, not how far it is. -->
-      <progress
-        class="project-progress__bar"
-        max="100"
-        :value="percent ?? undefined"
-        :aria-labelledby="labelId"
-      />
+      <UIProgress :value="percent" :labelledby="labelId" />
     </div>
   </DialogField>
 </template>

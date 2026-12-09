@@ -37,7 +37,7 @@
         <span class="settings-label">{{ $t('settings.main.cacheStatus') }}</span>
         <span class="settings-hint">{{ cacheStatsText }}</span>
       </div>
-      <button class="settings-btn" style="flex: 0; white-space: nowrap" @click="onClearCache">{{ $t('settings.main.clearCache') }}</button>
+      <button type="button" class="settings-btn" style="flex: 0; white-space: nowrap" @click="onClearCache">{{ $t('settings.main.clearCache') }}</button>
     </div>
 
     <div class="settings-group settings-group--toggle">
@@ -45,7 +45,7 @@
         <span class="settings-label">{{ $t('settings.main.gifsnapCache') }}</span>
         <span class="settings-hint">{{ $t('settings.main.gifsnapCacheHint') }}</span>
       </div>
-      <button class="settings-btn" style="flex: 0; white-space: nowrap" @click="onClearGifsnapCache">{{ $t('settings.main.clearGifsnapCache') }}</button>
+      <button type="button" class="settings-btn" style="flex: 0; white-space: nowrap" @click="onClearGifsnapCache">{{ $t('settings.main.clearGifsnapCache') }}</button>
     </div>
 
     <div class="settings-group settings-group--toggle">
@@ -65,13 +65,12 @@
         <span class="settings-hint">{{ stemsModelHint }}</span>
       </div>
       <div v-if="stemsDownloading" class="stems-progress">
-        <div class="stems-progress__bar" role="progressbar" :aria-valuenow="stemsPct" aria-valuemin="0" aria-valuemax="100">
-          <div class="stems-progress__fill" :style="{ width: `${stemsPct}%` }" />
-        </div>
+        <UIProgress :value="stemsPct" :label="$t('recordEditor.stemsDownloading')" />
         <span class="settings-hint">{{ $t('recordEditor.stemsDownloading') }} {{ stemsPct }}%</span>
       </div>
       <div class="settings-row">
         <button
+          type="button"
           v-if="stemsAvailable && !stemsModelReady"
           class="settings-btn"
           style="flex: 0; white-space: nowrap"

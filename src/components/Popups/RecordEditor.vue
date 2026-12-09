@@ -302,9 +302,7 @@
         {{ $t('recordEditor.stemsEngineMissing') }}
       </p>
       <div v-if="stemsDownloading" class="stems-progress">
-        <div class="stems-progress__bar" role="progressbar" :aria-valuenow="Math.round(stemsDownloadPct ?? 0)" aria-valuemin="0" aria-valuemax="100">
-          <div class="stems-progress__fill" :style="{ width: `${Math.round(stemsDownloadPct ?? 0)}%` }" />
-        </div>
+        <UIProgress :value="Math.round(stemsDownloadPct ?? 0)" :label="$t('recordEditor.stemsDownloading')" />
         <p class="settings-hint">
           {{ $t('recordEditor.stemsDownloading') }}
           {{ Math.round(stemsDownloadPct ?? 0) }}%

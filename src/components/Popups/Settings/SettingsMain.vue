@@ -42,7 +42,7 @@
           :aria-label="$t('settings.main.theme')"
           @update:model-value="pickTheme"
         />
-        <button v-if="!isRemote" class="settings-btn settings-btn--primary settings-btn--icon-only" :title="$t('settings.main.openThemeCreator')" @click="openThemeCreator">
+        <button type="button" v-if="!isRemote" class="settings-btn settings-btn--primary settings-btn--icon-only" :title="$t('settings.main.openThemeCreator')" @click="openThemeCreator">
           <Icons icon="palette" custom-class="settings-btn-icon" />
         </button>
       </div>
@@ -53,7 +53,7 @@
         <label class="settings-label">{{ $t('settings.main.customCss') }}</label>
         <p class="settings-hint">{{ $t('settings.main.importCssHint') }}</p>
         <div class="settings-row" style="margin-top: 0.5rem">
-          <button v-if="!isRemote" class="settings-btn" @click="importCustomCssFile">{{ $t('settings.main.importCssFile') }}</button>
+          <button type="button" v-if="!isRemote" class="settings-btn" @click="importCustomCssFile">{{ $t('settings.main.importCssFile') }}</button>
         </div>
         <p v-if="importError" class="settings-error" style="margin-top:0.5rem">{{ importError }}</p>
         <p v-if="importSuccess" class="settings-success" style="margin-top:0.5rem">{{ importSuccess }}</p>
@@ -75,7 +75,7 @@
         @keyup.enter="confirmNameDialog"
       />
       <div class="settings-row" style="margin-top: 0.75rem">
-        <button class="settings-btn settings-btn--primary" @click="confirmNameDialog" :disabled="!nameDialogInput.trim()">{{ $t('settings.main.themeNoNameConfirm') }}</button>
+        <button type="button" class="settings-btn settings-btn--primary" @click="confirmNameDialog" :disabled="!nameDialogInput.trim()">{{ $t('settings.main.themeNoNameConfirm') }}</button>
       </div>
     </DialogField>
 

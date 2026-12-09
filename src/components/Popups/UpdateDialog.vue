@@ -50,9 +50,7 @@
 
       <template v-else-if="phase === 'downloading'">
         <p class="dialog-text">{{ $t('updater.downloading') }}</p>
-        <div class="update-dialog__bar" role="progressbar" :aria-valuenow="progressPct" aria-valuemin="0" aria-valuemax="100">
-          <div class="update-dialog__bar-fill" :style="{ width: `${progressPct}%` }" />
-        </div>
+        <UIProgress :value="progressPct" :label="$t('updater.downloading')" />
         <p class="dialog-text update-dialog__pct">{{ progressPct }}%</p>
       </template>
     </div>
@@ -264,20 +262,6 @@ defineExpose({ checkOnStart, checkManual })
   overflow-y: auto;
   white-space: pre-wrap;
   opacity: 0.9;
-}
-
-.update-dialog__bar {
-  width: 100%;
-  height: 0.6rem;
-  border-radius: 0.4rem;
-  background: color-mix(in srgb, var(--primary_color) 20%, transparent);
-  overflow: hidden;
-}
-
-.update-dialog__bar-fill {
-  height: 100%;
-  background: var(--primary_color);
-  transition: width 0.15s ease;
 }
 
 .update-dialog__pct {
