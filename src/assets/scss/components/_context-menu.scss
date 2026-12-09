@@ -3,12 +3,12 @@
 .context-menu__backdrop {
   position: fixed;
   inset: 0;
-  z-index: 999;
+  z-index: $z-menu - 1;
 }
 
 .context-menu {
   position: fixed;
-  z-index: 1000;
+  z-index: $z-menu;
   background: $color-bg;
   border: 0.12rem solid var(--primary_color);
   border-radius: 0.48rem;
@@ -258,7 +258,7 @@
 
   &__flyout {
     position: fixed;
-    z-index: 1001;
+    z-index: $z-menu + 1;
     background: $color-bg;
     border: 0.12rem solid var(--primary_color);
     border-radius: 0.48rem;
@@ -528,7 +528,7 @@
     border-radius: 0.75rem;
     padding: 1rem 1.1rem;
     box-shadow: 0 0.4rem 2rem color-mix(in srgb, var(--color-bg, #000) 55%, transparent);
-    z-index: 70;
+    z-index: $z-picker;
   }
 
   &__row {

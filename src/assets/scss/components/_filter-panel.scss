@@ -6,7 +6,7 @@
   bottom: 0;
   left: var(--navbar-offset);
   width: 24rem;
-  z-index: 55;
+  z-index: $z-filter-panel;
   box-sizing: border-box;
   padding: 1.2rem 1.2rem 1.6rem;
   overflow-y: auto;

@@ -5,7 +5,7 @@
   top: 0;
   left: 0;
   right: 0;
-  z-index: 9999;
+  z-index: $z-titlebar;
   background: var(--color-bg, #{$color-bg});
   border-bottom: 0.12rem solid var(--primary_color);
   user-select: none;
@@ -110,7 +110,7 @@
     border-radius: 0.48rem;
     box-shadow: 0 0.8rem 2.4rem rgba(0, 0, 0, 0.5);
     padding: 0.4rem 0;
-    z-index: 10000;
+    z-index: $z-titlebar + 1;
   }
 
   &__subdropdown {

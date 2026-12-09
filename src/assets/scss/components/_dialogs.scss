@@ -33,7 +33,7 @@
   // The window can still be moved, minimised and closed while a dialog is
   // open: the title bar lies above the scrim and above what floats.
   > .titlebar-wrapper {
-    z-index: 12000;
+    z-index: $z-titlebar-in-dialog;
   }
 
   // Being faded out by its parent (see useModalDialog.ts): closed, so out of
@@ -41,7 +41,7 @@
   // title bar, which is back in the page by now.
   &--leaving {
     display: block;
-    z-index: 9000;
+    z-index: $z-dialog-leaving;
   }
 }
 

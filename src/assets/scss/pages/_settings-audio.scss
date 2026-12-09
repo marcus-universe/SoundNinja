@@ -52,7 +52,7 @@
   top: calc(100% + 0.4rem);
   left: 0;
   right: 0;
-  z-index: 300;
+  z-index: $z-dropdown;
   max-height: 24rem;
   overflow-y: auto;
   background: var(--color-bg, #{$color-bg});

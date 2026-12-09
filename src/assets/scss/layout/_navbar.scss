@@ -14,7 +14,7 @@ html {
   position: fixed;
   top: var(--topbar_height, 0px);
   // Above soundboard / player so side tooltips paint over buttons.
-  z-index: 60;
+  z-index: $z-navbar;
 
   // Default side is left; the navbar-left / navbar-right classes on <html>
   // (set at runtime from the app settings) drive the actual side.

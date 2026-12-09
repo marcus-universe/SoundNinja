@@ -615,7 +615,7 @@ body > .Soundbtn.sound-drag-stack__card {
 .select-marquee {
   position: fixed;
   pointer-events: none;
-  z-index: 50;
+  z-index: $z-marquee;
   box-sizing: border-box;
   border: 0.14rem dashed var(--primary_color);
   background: color-mix(in srgb, var(--primary_color) 16%, transparent);
@@ -628,7 +628,7 @@ body > .Soundbtn.sound-drag-stack__card {
   left: 50%;
   top: 0;
   transform: translateX(-50%);
-  z-index: 45;
+  z-index: $z-bulk-bar;
   width: max-content;
   max-width: calc(100% - 1.2rem);
   min-width: 0;

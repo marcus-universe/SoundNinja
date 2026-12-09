@@ -29,3 +29,35 @@ $Nunito-Bl: $fontBlack;
 // Change $navbar-position to 'left' or 'right' to reposition the navbar
 // ########################################
 $navbar-position: left;
+
+// ########################################
+// Layers
+// What lies over what in the window, back to front. A number that only
+// orders the parts inside one component stays a plain small number there.
+//
+// A modal dialog is not on this list. The browser draws it above the whole
+// page, whatever the z-index, and what has to show over a dialog is put
+// inside it (src/utils/overlayHost.ts). The same numbers then order those
+// things inside the dialog.
+// ########################################
+$z-player: 40;
+$z-bulk-bar: 45;
+$z-marquee: 50;
+$z-filter-panel: 55;
+$z-navbar: 60;
+$z-picker: 70;
+$z-tooltip: 80;
+// The open list of a select.
+$z-dropdown: 300;
+$z-menu: 1000;
+// A dialog its parent is fading out: closed, so an ordinary box again.
+$z-dialog-leaving: 9000;
+$z-titlebar: 9999;
+$z-splash: 9999;
+// Shown while files are dragged over the window.
+$z-drop-hint: 10050;
+// Inside a dialog the title bar lies above the drop hint: the window can
+// still be moved and closed.
+$z-titlebar-in-dialog: 12000;
+// A tooltip that has left its parent, so that nothing clips it.
+$z-tooltip-fixed: 20000;
