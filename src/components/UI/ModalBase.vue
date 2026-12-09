@@ -10,15 +10,11 @@
   beside the scrim while the dialog is open (see `utils/overlayHost.ts`);
   that is why the dialog must not be what is dimmed or blurred: a filter on
   it would make those neighbours scroll and clip with it.
-
-  tabindex="-1": a dialog with no control of its own (a progress bar) takes
-  the focus itself, see `focusStart` in useModalDialog.ts.
 -->
 <template>
   <dialog
     ref="el"
     class="modal-base"
-    tabindex="-1"
     :aria-labelledby="labelledby || undefined"
     :aria-label="labelledby ? undefined : label || undefined"
     @cancel="onCancel"

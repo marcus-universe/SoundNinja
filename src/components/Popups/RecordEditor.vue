@@ -302,7 +302,7 @@
         {{ $t('recordEditor.stemsEngineMissing') }}
       </p>
       <div v-if="stemsDownloading" class="stems-progress">
-        <UIProgress :value="Math.round(stemsDownloadPct ?? 0)" :label="$t('recordEditor.stemsDownloading')" />
+        <UIProgress :value="stemsDownloadPct == null ? null : Math.round(stemsDownloadPct)" :label="$t('recordEditor.stemsDownloading')" />
         <p class="settings-hint">
           {{ $t('recordEditor.stemsDownloading') }}
           {{ Math.round(stemsDownloadPct ?? 0) }}%
@@ -356,6 +356,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { platform } from '@tauri-apps/plugin-os'
 import { formatLostSeconds, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
 import { modalOpen } from '~/utils/overlayHost'
+import { pressesFocusedControl } from '~/utils/keyTarget'
 import { isStemsEngineMissing, stemsStatusLine, type StemsProgress } from '~/utils/stemsStatus'
 
 const { t, locale } = useI18n()
@@ -1506,6 +1507,8 @@ function onKeyDown(e: KeyboardEvent) {
   if (modalOpen()) return
   const tag = (e.target as HTMLElement)?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+  // Space is play and stop, except on a button the keyboard went to.
+  if (pressesFocusedControl(e)) return
 
   const ctrl = e.ctrlKey || e.metaKey
   const key = e.key.toLowerCase()

@@ -44,7 +44,8 @@ const LEAVING_CLASS = 'modal-base--leaving'
  * Only the dialog's own content counts, its first child. The title bar is
  * put into the dialog beside it, and a dialog with nothing to press (a
  * progress bar) would otherwise start on the button that closes the window.
- * Such a dialog takes the focus itself.
+ * Such a dialog takes the focus itself, for which it needs a `tabindex`;
+ * a dialog with controls is left as the browser made it.
  */
 function focusStart(dialog: HTMLDialogElement): void {
   const own = dialog.firstElementChild ?? dialog
@@ -52,8 +53,12 @@ function focusStart(dialog: HTMLDialogElement): void {
   const start = own.querySelector<HTMLElement>('[autofocus]:not([disabled])')
     ?? own.querySelector<HTMLElement>(`[data-dialog-content] :is(${controls})`)
     ?? own.querySelector<HTMLElement>(controls)
-    ?? dialog
-  start.focus()
+  if (start) {
+    start.focus()
+    return
+  }
+  dialog.tabIndex = -1
+  dialog.focus()
 }
 
 /**

@@ -51,7 +51,7 @@
       <template v-else-if="phase === 'downloading'">
         <p class="dialog-text">{{ $t('updater.downloading') }}</p>
         <UIProgress :value="progressPct" :label="$t('updater.downloading')" />
-        <p class="dialog-text update-dialog__pct">{{ progressPct }}%</p>
+        <p v-if="progressPct != null" class="dialog-text update-dialog__pct">{{ progressPct }}%</p>
       </template>
     </div>
   </DialogField>
@@ -87,7 +87,8 @@ const currentVersion = ref('')
 const latestVersion = ref('')
 const notes = ref('')
 const errorMessage = ref('')
-const progressPct = ref(0)
+/** How far the download is, or null while the server has not said how large it is. */
+const progressPct = ref<number | null>(0)
 // Shallow: `Update` is a handle to a native resource, not data to make reactive.
 const pending = shallowRef<Update | null>(null)
 const manualUrl = ref('')
@@ -197,7 +198,7 @@ async function install() {
       if (event.event === 'Started') {
         contentLength = event.data.contentLength ?? undefined
         downloaded = 0
-        progressPct.value = 0
+        progressPct.value = contentLength ? 0 : null
       } else if (event.event === 'Progress') {
         downloaded += event.data.chunkLength
         if (contentLength && contentLength > 0) {

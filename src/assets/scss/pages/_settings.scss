@@ -223,7 +223,8 @@
 // ── Content area ──────────────────────────────────────────────────────────────
 .settings-content {
   flex: 1;
-  padding: 0;
+  // A box that scrolls clips: room below for the ring of the last control.
+  padding: 0 0 var(--focus-ring-room);
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;
@@ -987,6 +988,16 @@
   align-items: flex-start;
   gap: 2.4rem;
   text-align: center;
+
+  // Indented like the rows of the other panes. Flush with the pane's edge,
+  // the focus ring of a link would be cut off.
+  > :not(.settings-content__title) {
+    margin-inline-start: 4rem;
+  }
+
+  .settings-content__title {
+    text-align: start;
+  }
 }
 
 .about-logo {
@@ -1125,7 +1136,7 @@
   display: flex;
   flex-direction: column;
   gap: 1.2rem;
-  width: 100%;
+  align-self: stretch;
 }
 
 .about-link {
@@ -1142,6 +1153,8 @@
   text-decoration: none;
   background: none;
   width: 100%;
+  // Links and buttons of the list are the same width.
+  box-sizing: border-box;
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 

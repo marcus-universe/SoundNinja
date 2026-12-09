@@ -1,3 +1,5 @@
+import { overlayHost } from '~/utils/overlayHost'
+
 /** Copy text to clipboard. Web API first, textarea fallback. */
 export async function copyText(text: string): Promise<boolean> {
   if (!text) return false
@@ -11,10 +13,14 @@ export async function copyText(text: string): Promise<boolean> {
     el.setAttribute('readonly', '')
     el.style.position = 'fixed'
     el.style.left = '-9999px'
-    document.body.appendChild(el)
+    // Into the dialog in front when one is open: the page behind it is
+    // inert, and a field there can be neither selected nor copied from.
+    const host = overlayHost()
+    const parent = typeof host === 'string' ? document.body : host
+    parent.appendChild(el)
     el.select()
     const ok = document.execCommand('copy')
-    document.body.removeChild(el)
+    el.remove()
     return ok
   } catch {
     return false

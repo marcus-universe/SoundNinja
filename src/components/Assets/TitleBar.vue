@@ -3,7 +3,7 @@
        into the open dialog, so the window can still be dragged, minimised
        and closed; the menu bar stays switched off until the dialog is gone. -->
   <Teleport :to="overlayHost()" :disabled="!modalOpen()">
-  <div v-if="showCustomBar" class="titlebar-wrapper">
+  <div v-if="showCustomBar" class="titlebar-wrapper" :class="{ 'titlebar-wrapper--tool': !isMainWindow }">
     <!-- Top row: app title + window controls -->
     <div class="titlebar" data-tauri-drag-region>
       <span class="titlebar__title" data-tauri-drag-region>{{ shownTitle }}</span>

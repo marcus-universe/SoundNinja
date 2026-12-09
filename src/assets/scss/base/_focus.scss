@@ -2,7 +2,8 @@
 //
 // `:focus-visible` is where the browser itself would show a ring: on a
 // control reached with the keyboard, and in a text field however it was
-// reached. A button that was clicked with the mouse gets none.
+// reached. A button that was clicked with the mouse shows none until the
+// keyboard is used.
 //
 // A theme changes the ring through the first three variables.
 :root {
@@ -10,7 +11,8 @@
   --focus-ring-width: 0.24rem;
   --focus-ring-offset: 0.2rem;
   // How far the ring reaches beyond its control. A box that scrolls clips
-  // what goes beyond it, and leaves this much room around its content.
+  // what goes beyond it; where a control lies at its edge the box has to
+  // leave this much room (the content of a dialog and of the settings do).
   --focus-ring-room: calc(var(--focus-ring-width) + var(--focus-ring-offset));
 }
 

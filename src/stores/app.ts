@@ -96,6 +96,8 @@ export const useAppStore = defineStore('app', {
     gifPickerIndex: null as number | null,
     /** Question dialog awaiting an answer (see `askChoice`). */
     choicePrompt: null as ChoicePrompt | null,
+    /** Counts the questions asked, so that a new one is a new dialog and not the old one with other buttons. */
+    choicePromptId: 0,
     /** "What goes into the project file" dialog (see `askSaveOptions`). */
     saveOptionsPrompt: null as (SaveOptions & { firstSave: boolean }) | null,
     contextMenu: {
@@ -294,6 +296,7 @@ export const useAppStore = defineStore('app', {
       // A second question replaces the first, which then counts as cancelled.
       if (choiceResolver && this.choicePrompt) choiceResolver(this.choicePrompt.cancelId)
       this.choicePrompt = prompt
+      this.choicePromptId += 1
       return new Promise((resolve) => { choiceResolver = resolve })
     },
 

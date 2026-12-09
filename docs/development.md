@@ -30,7 +30,8 @@ Sound Ninja is a [Tauri 2](https://tauri.app/) app: a Rust process that owns the
 
 ```
 src/                      the interface
-  app.vue                 root component: decides which kind of window this is and starts it
+  app.vue                 root component: shows the interface, or a notice when the app is not behind the page
+  components/AppShell.vue the interface: decides which kind of window this is and starts it
   pages/                  index (the board), record-editor, theme-creator, playing-list
   components/             Section (board, navbar, tabs, player), Popups (dialogs, settings), UI (controls)
   composables/            the parts of the main window: start-up, hotkeys, theme, remote control
@@ -52,13 +53,17 @@ The interface calls the backend with `invoke('command_name', …)` and hears fro
 
 ### Three kinds of window, one bundle
 
-Every window loads the same bundle, and `src/app.vue` decides what it is:
+Every window loads the same bundle, and `src/components/AppShell.vue` decides what it is:
 
 - **The main window** owns the project, the menu, the hotkeys and the servers.
 - **Tool windows** (Record Editor, Theme Creator, Now Playing) have no project open. They ask the main window for what they need and hand results back, all through events. They are created in Rust (`src-tauri/src/toolwin.rs`), because on Windows a window built from JavaScript gets a web view that never comes alive.
 - **The web UI** is the same bundle served to a browser on the local network. There is no backend behind `invoke` there; `src/utils/runtime.ts` (`isRemote`) tells the two apart, and `src/utils/webuiHost.ts` carries state and commands over a WebSocket.
 
 On Windows and Linux the title bar with its menu is drawn in HTML by default (`src/components/Assets/TitleBar.vue`); macOS keeps the native one. Both menus emit the same `menu_*` events, so there is one place that handles them (`src/app.vue`).
+
+### Opened in a browser
+
+The address of the dev server (`http://127.0.0.1:3000`) in an ordinary browser shows a notice and nothing else. The interface calls the Rust side for everything, and outside the app's window there is nothing to call: `hasHost` in `src/utils/runtime.ts` is false there, and `src/app.vue` does not start the interface. Nuxt prints the errors of every page that has the dev server open in the terminal of `tauri:serve`, so a tab left open would otherwise fill it with errors that are not the app's.
 
 ## Project files
 
@@ -107,7 +112,7 @@ A theme is a set of CSS variables. Built-in themes and the per-project colours a
 
 Every modal is a native `<dialog>` opened with `showModal()`: `src/components/UI/ModalBase.vue`, with the behaviour in `src/composables/useModalDialog.ts`. `DialogField.vue` is the titled box most dialogs use; the settings, the project list and the language picker use `ModalBase` directly. The parent decides with `v-if` whether a dialog exists and removes it when it gets `close`; a dialog with `closable` off stays for as long as it is mounted.
 
-A modal dialog makes everything outside it inert and is drawn above it, whatever the `z-index`. So anything that leaves its parent to float (context menu, tooltip, colour picker, drop hint) and the title bar teleport to `overlayHost()` from `src/utils/overlayHost.ts`: the dialog in front, or `<body>` when none is open. A new floating element has to do the same, or it cannot be seen or clicked while a dialog is up.
+A modal dialog makes everything outside it inert and is drawn above it, whatever the `z-index`. So anything that leaves its parent to float (context menu, tooltip, colour picker, drop hint) and the title bar teleport to `overlayHost()` from `src/utils/overlayHost.ts`: the dialog in front, or `<body>` when none is open. A new floating element has to do the same, or it cannot be seen or clicked while a dialog is up. The same goes for anything a script appends to `<body>`, such as a helper field to copy text from: while a dialog is open it is inert there.
 
 When a dialog opens, the focus goes to the element marked `autofocus`, else to the first control of the content. Give `autofocus` to a safe button when the first one throws work away.
 

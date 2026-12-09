@@ -27,6 +27,7 @@
       <UpdateDialog ref="updateDialogRef" />
       <DialogField
         v-if="appStore.choicePrompt"
+        :key="appStore.choicePromptId"
         :title="appStore.choicePrompt.title"
         @close="appStore.resolveChoice()"
       >
@@ -222,7 +223,10 @@ watch(() => appStore.saveOptionsPrompt, (prompt) => {
 
 const choiceHints = computed(() => (appStore.choicePrompt?.choices ?? []).filter((c) => c.hint))
 /** The answer that has the focus when the question opens: the first that loses nothing. */
-const choiceFocusId = computed(() => appStore.choicePrompt?.choices.find((c) => !c.danger)?.id)
+const choiceFocusId = computed(() => {
+  const prompt = appStore.choicePrompt
+  return prompt?.choices.find((c) => !c.danger)?.id ?? prompt?.cancelId
+})
 
 /**
  * Runs a save the user asked for and reports how it went. `blocking`: the

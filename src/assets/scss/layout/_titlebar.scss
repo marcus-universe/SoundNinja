@@ -12,7 +12,9 @@
 }
 
 // Tool windows (Theme Creator, Record Editor, …) use Background 2 chrome.
-.soundninja--tool .titlebar-wrapper {
+// A class of its own and not one of the window's: the bar moves into a
+// dialog while one is open, away from the window's root element.
+.titlebar-wrapper--tool {
   background: var(--color-bg-2, var(--color-bg, #{$color-bg}));
 }
 
