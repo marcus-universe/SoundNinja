@@ -442,6 +442,10 @@
     "maximize": "最大化",
     "close": "閉じる"
   },
+  "noHost": {
+    "title": "このページは Sound Ninja アプリの一部です",
+    "hint": "アプリのウィンドウ内でのみ動作します。Sound Ninja を起動するか、このタブを閉じてください。"
+  },
   "firstRun": {
     "title": "言語を選択",
     "message": "Sound Ninja の言語を選んでください。後から設定で変更できます。",

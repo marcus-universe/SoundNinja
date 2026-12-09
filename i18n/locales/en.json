@@ -442,6 +442,10 @@
     "maximize": "Maximize",
     "close": "Close"
   },
+  "noHost": {
+    "title": "This page belongs to the Sound Ninja app",
+    "hint": "It only works inside the app's window. Start Sound Ninja, or close this tab."
+  },
   "firstRun": {
     "title": "Choose language",
     "message": "Select the language for Sound Ninja. You can change this later in Settings.",

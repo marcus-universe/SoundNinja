@@ -33,7 +33,8 @@ The documents that are kept up to date, and win over this file where they differ
 
 ```
 src/                        # Frontend
-  app.vue                   # Root component: decides which kind of window this is and starts it
+  app.vue                   # Root component: shows the interface, or a notice when the app is not behind the page
+  components/AppShell.vue   # The interface: decides which kind of window this is and starts it
   pages/                    # index (the board), record-editor, theme-creator, playing-list
   components/
     Assets/                 # Icons, Splash, TitleBar

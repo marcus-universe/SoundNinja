@@ -442,6 +442,10 @@
     "maximize": "最大化",
     "close": "关闭"
   },
+  "noHost": {
+    "title": "此页面属于 Sound Ninja 应用",
+    "hint": "它只能在应用窗口内使用。请启动 Sound Ninja，或关闭此标签页。"
+  },
   "firstRun": {
     "title": "选择语言",
     "message": "选择 Sound Ninja 的语言。之后可在设置中更改。",

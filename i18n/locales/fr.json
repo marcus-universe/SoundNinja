@@ -442,6 +442,10 @@
     "maximize": "Agrandir",
     "close": "Fermer"
   },
+  "noHost": {
+    "title": "Cette page fait partie de l'application Sound Ninja",
+    "hint": "Elle ne fonctionne que dans la fenêtre de l'application. Lancez Sound Ninja ou fermez cet onglet."
+  },
   "firstRun": {
     "title": "Choisir la langue",
     "message": "Sélectionnez la langue de Sound Ninja. Vous pourrez la modifier plus tard dans les Paramètres.",

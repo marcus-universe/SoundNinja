@@ -22,6 +22,21 @@ export const isRemote =
   && typeof window !== 'undefined'
   && !!(window as RemoteWindow).__SN_REMOTE__
 
+/**
+ * Whether the page in `win` has something to talk to: the desktop app's
+ * bridge, or the desktop behind the web UI. Neither is there when the dev
+ * server's address is opened in an ordinary browser.
+ */
+export function hasHostIn(win: object): boolean {
+  return '__TAURI_INTERNALS__' in win || !!(win as RemoteWindow).__SN_REMOTE__
+}
+
+/** {@link hasHostIn} for this page. Does not change while the page lives. */
+export const hasHost =
+  import.meta.client
+  && typeof window !== 'undefined'
+  && hasHostIn(window)
+
 /** Brings an interface scale into 0.5 to 2, rounded to two decimals. Anything that is not a finite number gives 1. */
 export function clampUiScale(n: number): number {
   if (!Number.isFinite(n)) return 1

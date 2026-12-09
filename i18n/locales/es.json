@@ -442,6 +442,10 @@
     "maximize": "Maximizar",
     "close": "Cerrar"
   },
+  "noHost": {
+    "title": "Esta página pertenece a la aplicación Sound Ninja",
+    "hint": "Solo funciona dentro de la ventana de la aplicación. Inicia Sound Ninja o cierra esta pestaña."
+  },
   "firstRun": {
     "title": "Elige el idioma",
     "message": "Selecciona el idioma de Sound Ninja. Puedes cambiarlo más tarde en Ajustes.",

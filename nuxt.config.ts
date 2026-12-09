@@ -196,7 +196,7 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      // Until the saved language is applied; app.vue keeps it in step after.
+      // Until the saved language is applied; AppShell.vue keeps it in step after.
       htmlAttrs: { lang: 'en' },
       title: 'Sound Ninja',
       meta: [
