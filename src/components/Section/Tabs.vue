@@ -17,7 +17,7 @@
 
         <div class="tab-list" ref="tabListRef">
             <TabItem
-                v-for="tab in jsonStore.configFile.tabList"
+                v-for="tab in projectStore.configFile.tabList"
                 :key="tab.name"
                 :tabName="tab.name"
                 :isActive="tab.name === appStore.currentTab"
@@ -44,7 +44,7 @@ import { isRemote } from '~/utils/runtime'
 import { DRAG_TOLERANCE_PX, createPressTracker } from '~/utils/dragClick'
 
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 
 const tabListRef = ref(null)
 const tabContainerRef = ref(null)
@@ -53,12 +53,12 @@ let sortable = null
 const press = createPressTracker()
 let detachPress = null
 
-const allowReorder = computed(() => jsonStore.configFile?.settings?.allowReorder !== false)
+const allowReorder = computed(() => projectStore.configFile?.settings?.allowReorder !== false)
 
 const activeTabUnderline = computed(() => {
   const name = appStore.currentTab
   if (!name || name === 'All') return ''
-  const tab = (jsonStore.configFile?.tabList ?? []).find((t) => t.name === name)
+  const tab = (projectStore.configFile?.tabList ?? []).find((t) => t.name === name)
   const o = parseOverride(tab?.color)
   return o.border || o.bg || ''
 })
@@ -94,19 +94,19 @@ onMounted(() => {
       // Undo SortableJS's DOM mutation so Vue owns the final order.
       from.removeChild(item)
       from.insertBefore(item, from.children[oldIndex] ?? null)
-      const list = jsonStore.configFile.tabList
+      const list = projectStore.configFile.tabList
       const fromTab = list[oldIndex]
       const toTab = list[newIndex]
       if (fromTab && toTab) {
-        jsonStore.reorderTabs(fromTab.name, toTab.name)
+        projectStore.reorderTabs(fromTab.name, toTab.name)
       }
     },
   })
 
   watch(
-    [() => jsonStore.configFile?.settings?.allowReorder],
+    [() => projectStore.configFile?.settings?.allowReorder],
     () => {
-      sortable?.option('disabled', jsonStore.configFile?.settings?.allowReorder === false)
+      sortable?.option('disabled', projectStore.configFile?.settings?.allowReorder === false)
     },
     { immediate: true }
   )

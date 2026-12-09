@@ -247,7 +247,7 @@ const PREVIEW_LRU = 36
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
 
 function emptyRemote() {
@@ -304,16 +304,16 @@ const canLoadMore = computed(() => {
 const targetPath = ref('')
 watch(
   () => appStore.gifPickerIndex,
-  (i) => { targetPath.value = (i == null ? undefined : jsonStore.configFile.files[i]?.path) ?? '' },
+  (i) => { targetPath.value = (i == null ? undefined : projectStore.configFile.files[i]?.path) ?? '' },
   { immediate: true },
 )
 const targetIndex = computed(() =>
-  targetPath.value ? jsonStore.configFile.files.findIndex((f) => f.path === targetPath.value) : -1,
+  targetPath.value ? projectStore.configFile.files.findIndex((f) => f.path === targetPath.value) : -1,
 )
 const existingGif = computed(() => {
   const i = targetIndex.value
   if (i == null || i < 0) return false
-  return !!jsonStore.configFile.files[i]?.gifId
+  return !!projectStore.configFile.files[i]?.gifId
 })
 const folderChips = computed(() => appSettings.gifLocalFolders)
 const filteredLocalItems = computed(() => {
@@ -799,7 +799,7 @@ function beginPosition(bytes, mime) {
     pendingMime.value = mime
   previewUrl.value = URL.createObjectURL(new Blob([bytes], { type: mime }))
   const i = targetIndex.value
-  const file = i != null ? jsonStore.configFile.files[i] : null
+  const file = i != null ? projectStore.configFile.files[i] : null
   posX.value = file?.gifPosX ?? 50
   posY.value = file?.gifPosY ?? 50
   step.value = 'position'
@@ -831,7 +831,7 @@ function backToBrowse() {
 
 async function applyGif() {
   const bytes = pendingBytes
-  const path = jsonStore.currentProjectPath
+  const path = projectStore.currentProjectPath
   const soundPath = targetPath.value
   if (!soundPath || targetIndex.value < 0 || !bytes || !path) return
   error.value = ''
@@ -854,7 +854,7 @@ async function applyGif() {
       byteLen: bytes.length,
     }
     await cacheGifRow(row)
-    await jsonStore.attachSoundGif(soundPath, row, posX.value, posY.value)
+    await projectStore.attachSoundGif(soundPath, row, posX.value, posY.value)
     close()
   } catch (e) {
     // A project file that was changed elsewhere has its own question, which
@@ -870,7 +870,7 @@ async function applyGif() {
 function removeGif() {
   const i = targetIndex.value
   if (i == null || i < 0) return
-  jsonStore.setSoundGif(i, null)
+  projectStore.setSoundGif(i, null)
   close()
 }
 
@@ -901,7 +901,7 @@ watch([localGridRef, () => filteredLocalItems.value.length, localQuery], () => {
 
 onMounted(async () => {
   const i = targetIndex.value
-  const file = i != null ? jsonStore.configFile.files[i] : null
+  const file = i != null ? projectStore.configFile.files[i] : null
   if (file?.gifId) {
     posX.value = file.gifPosX ?? 50
     posY.value = file.gifPosY ?? 50

@@ -94,7 +94,7 @@ import { PeakLayer, blitPeaks, drawPlayhead, startThrottledClock } from '~/utils
 import { fetchWaveform } from '~/utils/waveform'
 import type { PlayingInfo } from './PlayingList.vue'
 
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 
 const playing = ref<PlayingInfo[]>([])
 const loopOn = ref(false)
@@ -127,9 +127,9 @@ function scheduleScrubDraw() {
   })
 }
 
-const overlapSounds = computed(() => jsonStore.configFile.settings.overlapSounds ?? false)
-const playerLarge = computed(() => jsonStore.configFile.settings.playerLarge === true)
-const showWaveformSetting = computed(() => jsonStore.configFile.settings.showWaveform !== false)
+const overlapSounds = computed(() => projectStore.configFile.settings.overlapSounds ?? false)
+const playerLarge = computed(() => projectStore.configFile.settings.playerLarge === true)
+const showWaveformSetting = computed(() => projectStore.configFile.settings.showWaveform !== false)
 const hasPlaying = computed(() => playing.value.length > 0)
 const anyPaused = computed(() => hasPlaying.value && playing.value.every((p) => p.paused))
 const showScrub = computed(() => !overlapSounds.value && hasPlaying.value)
@@ -166,7 +166,7 @@ async function togglePlayPause() {
 async function stopAll() {
   try {
     await invoke('stop_all')
-    jsonStore.ReturnStatusAll()
+    projectStore.ReturnStatusAll()
     loopOn.value = false
     await refreshPlaying()
   } catch (e) {
@@ -200,7 +200,7 @@ async function toggleLoop() {
     })
     loopOn.value = next
     if (activePath.value) {
-      jsonStore.setSoundLoopByPath(activePath.value, next)
+      projectStore.setSoundLoopByPath(activePath.value, next)
     }
   } catch (e) {
     console.error(e)
@@ -208,7 +208,7 @@ async function toggleLoop() {
 }
 
 function fileDuration(path: string): number {
-  const f = jsonStore.configFile.files.find((x) => x.path === path)
+  const f = projectStore.configFile.files.find((x) => x.path === path)
   const d = Number(f?.durationSecs)
   return Number.isFinite(d) && d > 0 ? d : 0
 }

@@ -1,5 +1,5 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectStore } from '~/stores/project'
 import { settleUnsavedChanges } from '~/utils/projectOpen'
 import { projectOpsBusy, whenProjectOpsIdle } from '~/utils/projectSession'
 import type { Teardown } from '~/utils/teardown'
@@ -14,7 +14,7 @@ import type { Teardown } from '~/utils/teardown'
  * for before the window goes.
  */
 export function guardWindowClose(teardown: Teardown): void {
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const mainWindow = getCurrentWindow()
   // Set once the project is settled: the close that follows is our own.
   let allowClose = false
@@ -23,7 +23,7 @@ export function guardWindowClose(teardown: Teardown): void {
 
   mainWindow.onCloseRequested(async (event) => {
     // Nothing unsaved and nothing being written: let the window go.
-    if (allowClose || (!jsonStore.dirty && !projectOpsBusy())) return
+    if (allowClose || (!projectStore.dirty && !projectOpsBusy())) return
     event.preventDefault()
     if (closing) return
     closing = true
@@ -32,7 +32,7 @@ export function guardWindowClose(teardown: Teardown): void {
       if (!(await settleUnsavedChanges())) return
       // A save or a project switch still under way finishes first.
       await whenProjectOpsIdle()
-      if (jsonStore.dirty && !(await settleUnsavedChanges())) return
+      if (projectStore.dirty && !(await settleUnsavedChanges())) return
       allowClose = true
       await mainWindow.destroy()
     } finally {

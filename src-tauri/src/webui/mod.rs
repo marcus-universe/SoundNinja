@@ -634,7 +634,7 @@ pub(crate) fn rpc_allowed(cmd: &str) -> bool {
 }
 
 /// Store actions a browser may have the desktop run: `store` is the Pinia
-/// store (`jsonHandeling` or `appSettings`), `name` one of its actions.
+/// store (`project` or `appSettings`), `name` one of its actions.
 /// Everything else is dropped in the server without an answer.
 ///
 /// The list is what makes the board editable from a browser, and what keeps
@@ -643,7 +643,7 @@ pub(crate) fn rpc_allowed(cmd: &str) -> bool {
 /// from the web UI until it is listed here.
 pub(crate) fn action_allowed(store: &str, name: &str) -> bool {
     match store {
-        "jsonHandeling" => matches!(
+        "project" => matches!(
             name,
             "renameSound"
                 | "removeSound"

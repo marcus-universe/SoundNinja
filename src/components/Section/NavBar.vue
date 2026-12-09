@@ -25,7 +25,7 @@
               type="text"
               :placeholder="$t('navbar.search')"
               v-model="appStore.Searchbar.SearchbarContent"
-              @input="jsonStore.filterSounds(appStore.Searchbar.SearchbarContent)"
+              @input="projectStore.filterSounds(appStore.Searchbar.SearchbarContent)"
             />
             <button
               v-if="canClear"
@@ -103,7 +103,7 @@ import { BOARD_EVENTS } from '~/utils/boardCommands'
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
 const searchInput = ref(null)
 
@@ -142,12 +142,12 @@ async function focusSearchInput() {
   })
 }
 
-const projectTags = computed(() => jsonStore.configFile.tags ?? [])
+const projectTags = computed(() => projectStore.configFile.tags ?? [])
 const searchChips = ref(null)
 const canClear = computed(() =>
   !!appStore.Searchbar.SearchbarContent
   || appStore.selectedTagIds.length > 0
-  || (jsonStore.configFile.settings?.sortMode && jsonStore.configFile.settings.sortMode !== 'user'),
+  || (projectStore.configFile.settings?.sortMode && projectStore.configFile.settings.sortMode !== 'user'),
 )
 
 function syncSearchExtra() {

@@ -8,7 +8,7 @@
  */
 import { watch } from 'vue'
 import { useAppSettingsStore } from '~/stores/appSettings'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectStore } from '~/stores/project'
 import { requestPlay, requestStop, requestStopAll } from '~/utils/boardCommands'
 import { publishRemoteState } from '~/utils/remote'
 import type { Listen } from '~/utils/tauriEvents'
@@ -26,7 +26,7 @@ interface RemoteCommand {
 
 /** Call during setup; `start` then brings up the servers that are switched on. */
 export function useRemoteControl() {
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appSettings = useAppSettingsStore()
 
   function onCommand(command: RemoteCommand | null | undefined): void {
@@ -46,7 +46,7 @@ export function useRemoteControl() {
     publishTimer = setTimeout(() => {
       publishTimer = null
       if (!appSettings.remoteEnabled) return
-      publishRemoteState(jsonStore.configFile?.files).catch(() => {})
+      publishRemoteState(projectStore.configFile?.files).catch(() => {})
     }, PUBLISH_DELAY_MS)
   }
 
@@ -69,7 +69,7 @@ export function useRemoteControl() {
     // Deep only while the remote is on: off, the getter yields a constant and
     // nothing is traversed when a sound starts or stops.
     teardown.add(watch(
-      () => (appSettings.remoteEnabled ? jsonStore.configFile?.files : null),
+      () => (appSettings.remoteEnabled ? projectStore.configFile?.files : null),
       () => { schedulePublish() },
       { deep: true },
     ))

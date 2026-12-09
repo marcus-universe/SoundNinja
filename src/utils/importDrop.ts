@@ -4,7 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { tt } from '~/utils/tt'
 import { pickOpenPaths } from '~/utils/projects'
 import { useAppStore } from '~/stores/app'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectStore } from '~/stores/project'
 import {
   AUDIO_EXTENSIONS,
   NEW_TAB_DEST,
@@ -50,8 +50,8 @@ function dedupeByPath<T extends { path: string }>(items: T[]): T[] {
 }
 
 function boardPathSet(): Set<string> {
-  const jsonStore = useJsonHandelingStore()
-  return new Set((jsonStore.configFile.files ?? []).map((f) => pathKey(f.path)))
+  const projectStore = useProjectStore()
+  return new Set((projectStore.configFile.files ?? []).map((f) => pathKey(f.path)))
 }
 
 function filterScan(scan: ImportDropScan): ImportDropScan {
@@ -112,9 +112,9 @@ function mergeReviewState(current: ImportReviewState, incoming: ImportReviewStat
 }
 
 function addLooseFilesToAll(files: ScannedAudioFile[]) {
-  const jsonStore = useJsonHandelingStore()
-  const indexLength = jsonStore.configFile.files.length
-  jsonStore.addFiles(
+  const projectStore = useProjectStore()
+  const indexLength = projectStore.configFile.files.length
+  projectStore.addFiles(
     files.map((file, index) => ({
       name: audioDisplayName(file.fileName),
       path: file.path,
@@ -142,7 +142,7 @@ function addLooseFilesToAll(files: ScannedAudioFile[]) {
  */
 export async function presentImportPaths(paths: string[]) {
   const appStore = useAppStore()
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   if (!paths.length) return
 
   let scan: ImportDropScan
@@ -159,7 +159,7 @@ export async function presentImportPaths(paths: string[]) {
     return
   }
 
-  const namedTabs = jsonStore.configFile.tabList ?? []
+  const namedTabs = projectStore.configFile.tabList ?? []
   const reviewOpen = !!appStore.importReview
   if (!scan.folders.length && namedTabs.length === 0 && !reviewOpen) {
     addLooseFilesToAll(scan.files)

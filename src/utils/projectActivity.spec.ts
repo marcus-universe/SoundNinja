@@ -32,7 +32,7 @@ vi.mock('@tauri-apps/api/event', () => ({
   }),
 }))
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ setTitle: fake.setTitle }) }))
-vi.mock('~/stores/jsonHandeling', () => ({ useJsonHandelingStore: () => fake.json }))
+vi.mock('~/stores/project', () => ({ useProjectStore: () => fake.json }))
 
 import { useProjectActivityStore } from '~/stores/projectActivity'
 import { runProjectOp, whenProjectOpsIdle } from '~/utils/projectSession'

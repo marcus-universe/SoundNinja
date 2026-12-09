@@ -124,7 +124,7 @@ import { applyUiScale, clampUiScale, isRemote, REMOTE_LOCALE_KEY, REMOTE_SCALE_K
 
 const { t, locale, locales: availableLocales, setLocale } = useI18n()
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
 
 async function openThemeCreator() {
@@ -232,7 +232,7 @@ async function changeLanguage() {
 
 function applyTheme() {
   const id = selectedTheme.value
-  jsonStore.setTheme(id)
+  projectStore.setTheme(id)
   if (id === 'custom') {
     clearInlineThemeVars()
     return
@@ -248,8 +248,8 @@ function applyTheme() {
   removeThemeCss()
   const theme = builtinThemes.find((t) => t.id === id)
   if (!theme) return
-  jsonStore.setThemeColors(theme.tokens)
-  applyThemeTokens(jsonStore.configFile?.settings as unknown as Record<string, unknown>, theme.extras)
+  projectStore.setThemeColors(theme.tokens)
+  applyThemeTokens(projectStore.configFile?.settings as unknown as Record<string, unknown>, theme.extras)
 }
 
 async function loadSavedThemes() {
@@ -337,7 +337,7 @@ async function onCheckUpdatesOnStart(val: boolean) {
 async function syncFromStore() {
   if (!appSettings.loaded) await appSettings.load()
   await loadSavedThemes()
-  selectedTheme.value = normalizeThemeId(jsonStore.configFile?.settings?.theme)
+  selectedTheme.value = normalizeThemeId(projectStore.configFile?.settings?.theme)
   checkUpdatesOnStart.value = appSettings.checkUpdatesOnStart !== false
   autosave.value = appSettings.autosave !== false
   autosaveInterval.value = appSettings.autosaveIntervalSec || 0
@@ -351,10 +351,10 @@ watch(() => appStore.activeOverlay, async (val) => {
 })
 
 watch(
-  () => [jsonStore.configFile?.settings?.theme, appSettings.checkUpdatesOnStart],
+  () => [projectStore.configFile?.settings?.theme, appSettings.checkUpdatesOnStart],
   () => {
     if (appStore.activeOverlay !== 'settings') return
-    selectedTheme.value = normalizeThemeId(jsonStore.configFile?.settings?.theme)
+    selectedTheme.value = normalizeThemeId(projectStore.configFile?.settings?.theme)
     checkUpdatesOnStart.value = appSettings.checkUpdatesOnStart !== false
   },
 )

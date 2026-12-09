@@ -220,7 +220,7 @@ import { normalizeTabTransition, type TabTransition } from '~/utils/db'
 import { isRemote } from '~/utils/runtime'
 
 const { t } = useI18n()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appStore = useAppStore()
 const appSettings = useAppSettingsStore()
 
@@ -274,48 +274,48 @@ async function onNavbarSide() {
 
 function onStopOnRetrigger(val: boolean) {
   stopOnRetrigger.value = val
-  jsonStore.setStopOnRetrigger(val)
+  projectStore.setStopOnRetrigger(val)
 }
 
 function onOverlapSounds(val: boolean) {
   overlapSounds.value = val
-  jsonStore.setOverlapSounds(val)
+  projectStore.setOverlapSounds(val)
 }
 
 function onShowPlayer(val: boolean) {
   showPlayer.value = val
-  jsonStore.setSetting('showPlayer', val)
+  projectStore.setSetting('showPlayer', val)
 }
 
 function onPlayerLarge(val: boolean) {
   playerLarge.value = val
-  jsonStore.setSetting('playerLarge', val)
+  projectStore.setSetting('playerLarge', val)
 }
 
 function onShowWaveform(val: boolean) {
   showWaveform.value = val
-  jsonStore.setSetting('showWaveform', val)
+  projectStore.setSetting('showWaveform', val)
 }
 
 function onUniformButtonHeight(val: boolean) {
   uniformButtonHeight.value = val
-  jsonStore.setUniformButtonHeight(val)
+  projectStore.setUniformButtonHeight(val)
 }
 
 function onAllowReorder(val: boolean) {
   allowReorder.value = val
-  jsonStore.setAllowReorder(val)
+  projectStore.setAllowReorder(val)
 }
 
 function onGifPlayOnHover(val: boolean) {
   gifPlayOnHover.value = val
-  jsonStore.setGifPlayOnHover(val)
+  projectStore.setGifPlayOnHover(val)
 }
 
 function onTabTransition() {
   const val = normalizeTabTransition(tabTransition.value)
   tabTransition.value = val
-  jsonStore.setSetting('tabTransition', val)
+  projectStore.setSetting('tabTransition', val)
 }
 
 async function onKlipyApiKey(val: string) {
@@ -404,16 +404,16 @@ async function syncFromStore() {
 
 function applyBehaviorFields() {
   navbarSide.value = appSettings.navbarSide
-  stopOnRetrigger.value = jsonStore.configFile?.settings?.stopOnRetrigger ?? true
-  overlapSounds.value = jsonStore.configFile?.settings?.overlapSounds ?? false
-  showPlayer.value = jsonStore.configFile?.settings?.showPlayer !== false
-  playerLarge.value = jsonStore.configFile?.settings?.playerLarge === true
-  showWaveform.value = jsonStore.configFile?.settings?.showWaveform !== false
-  uniformButtonHeight.value = jsonStore.configFile?.settings?.uniformButtonHeight ?? false
-  allowReorder.value = jsonStore.configFile?.settings?.allowReorder ?? true
+  stopOnRetrigger.value = projectStore.configFile?.settings?.stopOnRetrigger ?? true
+  overlapSounds.value = projectStore.configFile?.settings?.overlapSounds ?? false
+  showPlayer.value = projectStore.configFile?.settings?.showPlayer !== false
+  playerLarge.value = projectStore.configFile?.settings?.playerLarge === true
+  showWaveform.value = projectStore.configFile?.settings?.showWaveform !== false
+  uniformButtonHeight.value = projectStore.configFile?.settings?.uniformButtonHeight ?? false
+  allowReorder.value = projectStore.configFile?.settings?.allowReorder ?? true
   basicButtonColors.value = !!appSettings.basicButtonColors
-  gifPlayOnHover.value = jsonStore.configFile?.settings?.gifPlayOnHover !== false
-  tabTransition.value = normalizeTabTransition(jsonStore.configFile?.settings?.tabTransition)
+  gifPlayOnHover.value = projectStore.configFile?.settings?.gifPlayOnHover !== false
+  tabTransition.value = normalizeTabTransition(projectStore.configFile?.settings?.tabTransition)
   klipyApiKey.value = appSettings.klipyApiKey || ''
   navbarTooltips.value = appSettings.navbarTooltips !== false
   showTagBadges.value = appSettings.showTagBadges !== false
@@ -424,7 +424,7 @@ function applyBehaviorFields() {
 }
 
 watch(
-  () => jsonStore.configFile?.settings,
+  () => projectStore.configFile?.settings,
   () => {
     if (appStore.activeOverlay !== 'settings') return
     applyBehaviorFields()

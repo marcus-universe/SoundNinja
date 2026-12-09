@@ -19,14 +19,14 @@ const dialogTitle = computed(() => {
   }
 })
 
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 
 // Pre-fill with current name when renaming
 watch(() => appStore.PopupActive, ({ active, type }) => {
   if (active && (type === 'renameTab' || type === 'renameSound')) {
     typedName.value = appStore.contextMenu.targetName
   } else if (active && type === 'renameGroup') {
-    const sep = (jsonStore.configFile.separators ?? []).find(
+    const sep = (projectStore.configFile.separators ?? []).find(
       (s) => s.id === appStore.contextMenu.targetName,
     )
     typedName.value = sep?.name ?? ''

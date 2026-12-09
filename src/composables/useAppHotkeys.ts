@@ -10,7 +10,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { watch } from 'vue'
 import { useAppSettingsStore } from '~/stores/appSettings'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectStore } from '~/stores/project'
 import { requestPlay, requestSearch, requestStopAll } from '~/utils/boardCommands'
 import { eventToCombo, type AppHotkeyAction } from '~/utils/hotkeys'
 import type { Listen } from '~/utils/tauriEvents'
@@ -39,7 +39,7 @@ function isEditable(target: EventTarget | null): boolean {
 
 /** Call during setup; `start` then begins listening once the project is open. */
 export function useAppHotkeys(actions: HotkeyActions) {
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appSettings = useAppSettingsStore()
 
   let lastActionAt = 0
@@ -60,10 +60,10 @@ export function useAppHotkeys(actions: HotkeyActions) {
         actions.saveAs()
         break
       case 'undo':
-        jsonStore.undo()
+        projectStore.undo()
         break
       case 'redo':
-        jsonStore.redo()
+        projectStore.redo()
         break
       case 'search':
         requestSearch()
@@ -81,7 +81,7 @@ export function useAppHotkeys(actions: HotkeyActions) {
   }
 
   function soundTriggers() {
-    return jsonStore.configFile?.settings?.soundHotkeys || []
+    return projectStore.configFile?.settings?.soundHotkeys || []
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -139,7 +139,7 @@ export function useAppHotkeys(actions: HotkeyActions) {
     teardown.add(watch(
       () => [
         appSettings.soundTriggersGlobal,
-        jsonStore.currentProjectPath,
+        projectStore.currentProjectPath,
         JSON.stringify(soundTriggers()),
       ],
       () => { void syncGlobalSoundHotkeys() },

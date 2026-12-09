@@ -66,10 +66,10 @@ import { pickFoldersAndPresent } from '~/utils/importDrop'
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 
 const review = computed(() => appStore.importReview)
-const namedTabs = computed(() => jsonStore.configFile.tabList ?? [])
+const namedTabs = computed(() => projectStore.configFile.tabList ?? [])
 const showFileSelects = computed(() => namedTabs.value.length > 0)
 const showApplyAll = computed(() =>
   showFileSelects.value && (review.value?.files.length ?? 0) > 0,
@@ -126,7 +126,7 @@ function close() {
 
 function commit() {
   if (!review.value) return
-  jsonStore.commitImportReview(review.value)
+  projectStore.commitImportReview(review.value)
   close()
 }
 </script>

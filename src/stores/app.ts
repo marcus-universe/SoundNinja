@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { tt } from '~/utils/tt'
-import { useJsonHandelingStore } from './jsonHandeling'
+import { useProjectStore } from './project'
 import type { ImportReviewState } from '~/utils/importReview'
 
 interface ContextMenuState {
@@ -110,7 +110,7 @@ export const useAppStore = defineStore('app', {
     },
 
     setRenameContent({ name }: { name: string }) {
-      const jsonStore = useJsonHandelingStore()
+      const projectStore = useProjectStore()
       // Groups may clear the name (empty → untitled placeholder).
       if (name === '' && this.PopupActive.type !== 'renameGroup') {
         this.ErrorMessage = tt('rename.emptyField')
@@ -119,19 +119,19 @@ export const useAppStore = defineStore('app', {
       this.RenameContent = name
       this.ErrorMessage = ''
       if (this.PopupActive.type === 'addTab') {
-        jsonStore.addTab(name)
+        projectStore.addTab(name)
       } else if (this.PopupActive.type === 'renameTab') {
-        jsonStore.renameTab(this.contextMenu.targetName, name)
+        projectStore.renameTab(this.contextMenu.targetName, name)
         if (this.currentTab === this.contextMenu.targetName) {
           this.currentTab = name
         }
       } else if (this.PopupActive.type === 'renameSound') {
-        jsonStore.renameSound(this.contextMenu.targetIndex, name)
+        projectStore.renameSound(this.contextMenu.targetIndex, name)
       } else if (this.PopupActive.type === 'renameGroup') {
-        jsonStore.updateSeparator(this.contextMenu.targetName, { name })
+        projectStore.updateSeparator(this.contextMenu.targetName, { name })
         return
       }
-      jsonStore.writeConfig()
+      projectStore.writeConfig()
     },
 
     setErrorActive(val: string | boolean) {
@@ -165,17 +165,17 @@ export const useAppStore = defineStore('app', {
       const i = this.selectedTagIds.indexOf(id)
       if (i === -1) this.selectedTagIds.push(id)
       else this.selectedTagIds.splice(i, 1)
-      const jsonStore = useJsonHandelingStore()
-      jsonStore.persistSelectedTagIds([...this.selectedTagIds])
+      const projectStore = useProjectStore()
+      projectStore.persistSelectedTagIds([...this.selectedTagIds])
     },
 
     clearBoardFilters() {
       this.Searchbar.SearchbarContent = ''
       this.selectedTagIds = []
-      const jsonStore = useJsonHandelingStore()
-      jsonStore.persistSelectedTagIds([])
-      jsonStore.setSortMode('user')
-      jsonStore.applyBoardFilter('')
+      const projectStore = useProjectStore()
+      projectStore.persistSelectedTagIds([])
+      projectStore.setSortMode('user')
+      projectStore.applyBoardFilter('')
     },
 
     setSelectProjectActive(val: boolean) {

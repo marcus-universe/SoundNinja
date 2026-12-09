@@ -2,7 +2,7 @@ import { reactive, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { useAppSettingsStore } from '~/stores/appSettings'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectStore } from '~/stores/project'
 import { requestPlay, requestStop, requestStopAll } from '~/utils/boardCommands'
 import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
 import { THEME_STYLE_ID } from '~/utils/themeDom'
@@ -129,14 +129,14 @@ function diff(prev: unknown, next: unknown, base: string, ops: Op[]) {
 }
 
 function boardState() {
-  const json = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appSettings = useAppSettingsStore()
   const settings: Record<string, unknown> = {}
   for (const key of WEBUI_SETTING_KEYS) settings[key] = appSettings[key]
   settings.locale = appSettings.locale
   return JSON.parse(JSON.stringify({
-    config: json.configFile,
-    projectPath: json.currentProjectPath,
+    config: projectStore.configFile,
+    projectPath: projectStore.currentProjectPath,
     settings,
   }))
 }
@@ -227,16 +227,16 @@ function writeAt(root: Record<string, unknown>, parts: string[], op: Op) {
 }
 
 function applyOps(ops: Op[]) {
-  const json = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appSettings = useAppSettingsStore()
   for (const op of ops) {
     const parts = tokens(op.path || '')
     if (!parts.length) continue
     if (parts[0] === 'projectPath') {
-      if (op.op === 'set') json.currentProjectPath = (op.value as string) || ''
+      if (op.op === 'set') projectStore.currentProjectPath = (op.value as string) || ''
       continue
     }
-    if (parts[0] === 'config') writeAt(json.configFile as unknown as Record<string, unknown>, parts.slice(1), op)
+    if (parts[0] === 'config') writeAt(projectStore.configFile as unknown as Record<string, unknown>, parts.slice(1), op)
     else if (parts[0] === 'settings') writeAt(appSettings as unknown as Record<string, unknown>, parts.slice(1), op)
   }
 }
@@ -291,17 +291,17 @@ function onRemoteMessage(msg: {
     if (typeof msg.seq === 'number') seq = msg.seq
     const state = msg.state
     if (state?.config) {
-      const json = useJsonHandelingStore()
+      const projectStore = useProjectStore()
       const appSettings = useAppSettingsStore()
       applying = true
-      json.configFile = state.config as typeof json.configFile
-      json.currentProjectPath = state.projectPath || ''
+      projectStore.configFile = state.config as typeof projectStore.configFile
+      projectStore.currentProjectPath = state.projectPath || ''
       const settings = state.settings || {}
       for (const key of WEBUI_SETTING_KEYS) {
         if (key in settings) (appSettings as unknown as Record<string, unknown>)[key] = settings[key]
       }
-      try { json.applyBoardFilter() } catch { /* board not ready */ }
-      try { json.syncFilterSessionFromSettings() } catch { /* tags optional */ }
+      try { projectStore.applyBoardFilter() } catch { /* board not ready */ }
+      try { projectStore.syncFilterSessionFromSettings() } catch { /* tags optional */ }
       applying = false
       if (!sawSnapshot) {
         sawSnapshot = true
@@ -324,9 +324,9 @@ function onRemoteMessage(msg: {
     applying = true
     applyOps(msg.ops || [])
     try {
-      const json = useJsonHandelingStore()
-      json.applyBoardFilter()
-      json.syncFilterSessionFromSettings()
+      const projectStore = useProjectStore()
+      projectStore.applyBoardFilter()
+      projectStore.syncFilterSessionFromSettings()
     } catch { /* ignore */ }
     applying = false
   }
@@ -394,7 +394,7 @@ const SOUND_PATH_ARG: Record<string, string | undefined> = {
 
 function pathAllowed(cmd: string, args: Record<string, unknown>) {
   const appSettings = useAppSettingsStore()
-  const json = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const themes = appSettings.themesPath || ''
   if (cmd === 'read_text_file_abs' || cmd === 'read_file_base64_abs') {
     return under(String(args.path || ''), themes)
@@ -408,16 +408,16 @@ function pathAllowed(cmd: string, args: Record<string, unknown>) {
     // nothing; it has to work for a sound that left the board while playing.
     if (cmd === 'play_sound' && args.active === true) return true
     const path = args[sound]
-    return typeof path === 'string' && json.configFile.files.some((file) => file.path === path)
+    return typeof path === 'string' && projectStore.configFile.files.some((file) => file.path === path)
   }
   if (cmd === 'gif_cache_paths') {
-    return normPath(String(args.projectDb || '')) === normPath(json.currentProjectPath || '')
+    return normPath(String(args.projectDb || '')) === normPath(projectStore.currentProjectPath || '')
   }
   return true
 }
 
 async function runAction(storeName: string, name: string, args: unknown) {
-  const store = storeName === 'appSettings' ? useAppSettingsStore() : useJsonHandelingStore()
+  const store = storeName === 'appSettings' ? useAppSettingsStore() : useProjectStore()
   const fn = (store as unknown as Record<string, unknown>)[name]
   if (typeof fn !== 'function') return
   const list = Array.isArray(args) ? args : []
@@ -479,7 +479,7 @@ export function startWebuiHost(): () => void {
     void onHostMessage((e?.payload || {}) as Parameters<typeof onHostMessage>[0])
   }).then((off) => stops.push(off)).catch(() => {})
 
-  const json = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appSettings = useAppSettingsStore()
 
   for (const name of RELAY) {
@@ -497,7 +497,7 @@ export function startWebuiHost(): () => void {
   const startMirror = () => {
     if (stopMirror) return
     last = null
-    const offJson = json.$subscribe(() => scheduleDiff(), { detached: true })
+    const offJson = projectStore.$subscribe(() => scheduleDiff(), { detached: true })
     const offSettings = appSettings.$subscribe(() => scheduleDiff(), { detached: true })
     stopMirror = () => {
       offJson()

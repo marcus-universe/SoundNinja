@@ -8,7 +8,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { BaseDirectory, readTextFile, rename } from '@tauri-apps/plugin-fs'
 import { useAppStore } from '~/stores/app'
 import { useAppSettingsStore } from '~/stores/appSettings'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectStore } from '~/stores/project'
 import { inspectProject } from '~/utils/db'
 import { errorText } from '~/utils/errorText'
 import { legacyToProjectConfig } from '~/utils/legacyConfig'
@@ -24,7 +24,7 @@ export function useProjectBoot() {
   const { t } = useI18n()
   const appStore = useAppStore()
   const appSettings = useAppSettingsStore()
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
 
   /** `base`, or `base 2`, `base 3`… : the first name no project folder has yet. */
   async function freeProjectName(base: string): Promise<string> {
@@ -59,7 +59,7 @@ export function useProjectBoot() {
         dbPath = await createProjectFolder(appSettings.projectsPath, await freeProjectName(DEFAULT_PROJECT))
       }
       try {
-        await jsonStore.importConfig(config, dbPath)
+        await projectStore.importConfig(config, dbPath)
       } catch (e) {
         // Nothing was switched over and the old file is untouched. Startup goes
         // on with an empty project, so this has to be said: it is not tried

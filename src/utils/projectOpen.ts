@@ -10,7 +10,7 @@ import { sameFilePath } from '~/utils/osName'
 import { tt } from '~/utils/tt'
 import { useAppStore } from '~/stores/app'
 import { useAppSettingsStore } from '~/stores/appSettings'
-import { isEditedDuringOpen, useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { isEditedDuringOpen, useProjectStore } from '~/stores/project'
 import { useProjectActivityStore } from '~/stores/projectActivity'
 
 function isFolderLayout(dbPath: string): boolean {
@@ -45,11 +45,11 @@ export async function siblingCopyPath(dbPath: string, suffix: string): Promise<s
  * False means the user cancelled and the caller must not switch projects.
  */
 export async function settleUnsavedChanges(): Promise<boolean> {
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appStore = useAppStore()
-  if (!jsonStore.dirty || !jsonStore.currentProjectPath) return true
+  if (!projectStore.dirty || !projectStore.currentProjectPath) return true
   let choice = 'save'
-  if (!jsonStore.autosave) {
+  if (!projectStore.autosave) {
     choice = await appStore.askChoice({
       title: tt('dialog.unsavedTitle'),
       message: tt('dialog.unsavedMessage'),
@@ -63,12 +63,12 @@ export async function settleUnsavedChanges(): Promise<boolean> {
   }
   if (choice === 'cancel') return false
   if (choice === 'discard') {
-    await jsonStore.discardChanges()
+    await projectStore.discardChanges()
     return true
   }
   try {
     // The user waits for this save: what they asked for comes after it.
-    await useProjectActivityStore().manualSave(() => jsonStore.persistNow(), { blocking: true })
+    await useProjectActivityStore().manualSave(() => projectStore.persistNow(), { blocking: true })
     return true
   } catch (e) {
     // The file changed underneath: that has its own question.
@@ -84,7 +84,7 @@ export async function settleUnsavedChanges(): Promise<boolean> {
       ],
     })
     if (next !== 'discard') return false
-    await jsonStore.discardChanges()
+    await projectStore.discardChanges()
     return true
   }
 }
@@ -105,9 +105,9 @@ export function resolveSaveConflict(): Promise<boolean> {
 }
 
 async function askAboutConflict(): Promise<boolean> {
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appStore = useAppStore()
-  const path = jsonStore.currentProjectPath
+  const path = projectStore.currentProjectPath
   if (!path) return false
   const choice = await appStore.askChoice({
     title: tt('project.conflictTitle'),
@@ -124,12 +124,12 @@ async function askAboutConflict(): Promise<boolean> {
     // Both are saves the user just asked for, and the copy is one to wait for.
     const activity = useProjectActivityStore()
     if (choice === 'overwrite') {
-      await activity.manualSave(() => jsonStore.persistNow({ force: true }))
+      await activity.manualSave(() => projectStore.persistNow({ force: true }))
       return true
     }
     if (choice === 'copy') {
       const target = await siblingCopyPath(path, 'copy')
-      await activity.manualSave(() => jsonStore.saveAs(target), { blocking: true })
+      await activity.manualSave(() => projectStore.saveAs(target), { blocking: true })
       await useAppSettingsStore().touchRecent(target, projectNameFromDbPath(target)).catch(() => {})
       return true
     }
@@ -296,7 +296,7 @@ export interface OpenFlowOptions {
  * opened; the project that was open before then stays open, unchanged.
  */
 export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}): Promise<boolean> {
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appStore = useAppStore()
   const appSettings = useAppSettingsStore()
 
@@ -311,7 +311,7 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
   // replaced by its backup. This window still holds it as it was before the
   // damage, which is often the newer of the two: the user says which one
   // goes on. Putting the question off keeps what is on screen.
-  const open = jsonStore.currentProjectPath
+  const open = projectStore.currentProjectPath
   if (settled.restored != null && open && sameFilePath(open, dbPath)) {
     restoreTold = true
     const choice = await appStore.askChoice({
@@ -326,7 +326,7 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
     if (choice !== 'backup') {
       // Written over the backup that was just put in place; that one stays
       // available as the project's `.bak`.
-      await useProjectActivityStore().manualSave(() => jsonStore.persistNow({ force: true }))
+      await useProjectActivityStore().manualSave(() => projectStore.persistNow({ force: true }))
       return true
     }
     discard = true
@@ -367,7 +367,7 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
       return false
     }
     try {
-      await jsonStore.openProject(target, { create: !!opts.create, discardEdits: discard })
+      await projectStore.openProject(target, { create: !!opts.create, discardEdits: discard })
       break
     } catch (e) {
       if (isEditedDuringOpen(e) && attempt < OPEN_ATTEMPTS) continue
@@ -383,13 +383,13 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
     console.error('Failed to update recent projects', e)
   }
 
-  const report = jsonStore.lastOpenReport
+  const report = projectStore.lastOpenReport
   if (settled.restored != null) {
     if (!restoreTold) {
       await appStore.askChoice({
         title: tt('project.recoveredTitle'),
         message: tt('project.restoredBackup', {
-          count: jsonStore.configFile.files.length,
+          count: projectStore.configFile.files.length,
           path: settled.restored,
         }).trim(),
         cancelId: 'ok',
@@ -409,14 +409,14 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
       title: tt('project.recoveredTitle'),
       message: tt(
         report.recovered === 'snapshot' ? 'project.recoveredSnapshot' : 'project.recoveredBackup',
-        { count: jsonStore.configFile.files.length },
+        { count: projectStore.configFile.files.length },
       ),
       cancelId: 'ok',
       choices: [{ id: 'ok', label: tt('dialog.ok') }],
     })
   }
 
-  await jsonStore.validateSoundPaths()
-  if (jsonStore.missingPaths.length) appStore.setRelinkActive(true)
+  await projectStore.validateSoundPaths()
+  if (projectStore.missingPaths.length) appStore.setRelinkActive(true)
   return true
 }

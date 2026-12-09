@@ -6,7 +6,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { useAppSettingsStore } from '~/stores/appSettings'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectStore } from '~/stores/project'
 import { joinOsPath } from '~/utils/pathPortability'
 import type { Listen } from '~/utils/tauriEvents'
 import { clearInlineThemeVars, injectThemeCss, readAppliedTheme, removeThemeCss } from '~/utils/themeDom'
@@ -19,7 +19,7 @@ const FILE_THEME = 'file:'
 
 /** Call during setup. Nothing happens until one of the returned functions is called. */
 export function useAppTheme() {
-  const jsonStore = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const appSettings = useAppSettingsStore()
 
   /**
@@ -27,7 +27,7 @@ export function useAppTheme() {
    * A theme file that cannot be read leaves the page as it was.
    */
   async function applyProjectTheme(): Promise<void> {
-    const settings = jsonStore.configFile?.settings
+    const settings = projectStore.configFile?.settings
     const theme = normalizeThemeId(settings?.theme)
     if (theme === 'custom' || theme.startsWith(FILE_THEME)) {
       // CSS themes bring their own variables; the inline ones would outrank them.
@@ -69,7 +69,7 @@ export function useAppTheme() {
     listen<{ theme?: string }>('theme_apply', async (e) => {
       const theme = e?.payload?.theme
       if (!theme) return
-      jsonStore.setTheme(theme)
+      projectStore.setTheme(theme)
       removeThemeCss()
       await applyProjectTheme()
     })

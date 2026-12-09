@@ -5,7 +5,7 @@
 import { emit } from '@tauri-apps/api/event'
 import { computed } from 'vue'
 import { useAppStore } from '~/stores/app'
-import { useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { useProjectStore } from '~/stores/project'
 import { useProjectActivityStore } from '~/stores/projectActivity'
 import { statusBadge, type SaveNotes, type StatusBadge } from '~/utils/projectStatus'
 
@@ -26,18 +26,18 @@ const LISTED = 8
  */
 export function useProjectStatus() {
   const { t } = useI18n()
-  const json = useJsonHandelingStore()
+  const projectStore = useProjectStore()
   const activity = useProjectActivityStore()
   const app = useAppStore()
 
   const badge = computed<StatusBadge>(() => statusBadge({
     saving: activity.savingVisible,
-    conflict: json.saveConflict,
-    error: !!json.saveError,
+    conflict: projectStore.saveConflict,
+    error: !!projectStore.saveError,
     warning: !!activity.notes,
     // A change made right after the save: not saved any more, whether or
     // not it is shown as unsaved yet.
-    justSaved: activity.justSaved && !json.dirty,
+    justSaved: activity.justSaved && !projectStore.dirty,
     dirty: activity.unsavedShown,
   }))
 

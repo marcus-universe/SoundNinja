@@ -99,7 +99,7 @@ import { isRemote } from '~/utils/runtime'
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
 
 const cacheMaxSizeMib = ref(256)
@@ -187,7 +187,7 @@ async function onCacheConfig() {
   const maxEntry = Math.max(1, Math.min(500, Number(cacheMaxEntryMib.value) || 128))
   cacheMaxSizeMib.value = maxSize
   cacheMaxEntryMib.value = maxEntry
-  jsonStore.setCacheConfig(maxSize, maxEntry)
+  projectStore.setCacheConfig(maxSize, maxEntry)
   try {
     await invoke('set_cache_config', { maxSizeMib: maxSize, maxEntryMib: maxEntry })
   } catch (e) {
@@ -215,14 +215,14 @@ async function onClearGifsnapCache() {
 
 function onPreloadGifs(val: boolean) {
   preloadGifs.value = val
-  jsonStore.setPreloadGifs(val)
+  projectStore.setPreloadGifs(val)
 }
 
 async function syncFromStore() {
   if (!appSettings.loaded) await appSettings.load()
-  cacheMaxSizeMib.value = jsonStore.configFile?.settings?.cacheMaxSizeMib ?? 256
-  cacheMaxEntryMib.value = jsonStore.configFile?.settings?.cacheMaxEntryMib ?? 128
-  preloadGifs.value = jsonStore.configFile?.settings?.preloadGifs === true
+  cacheMaxSizeMib.value = projectStore.configFile?.settings?.cacheMaxSizeMib ?? 256
+  cacheMaxEntryMib.value = projectStore.configFile?.settings?.cacheMaxEntryMib ?? 128
+  preloadGifs.value = projectStore.configFile?.settings?.preloadGifs === true
   try {
     await invoke('set_cache_config', {
       maxSizeMib: cacheMaxSizeMib.value,
@@ -240,15 +240,15 @@ watch(() => appStore.activeOverlay, async (val) => {
 
 watch(
   () => [
-    jsonStore.configFile?.settings?.cacheMaxSizeMib,
-    jsonStore.configFile?.settings?.cacheMaxEntryMib,
-    jsonStore.configFile?.settings?.preloadGifs,
+    projectStore.configFile?.settings?.cacheMaxSizeMib,
+    projectStore.configFile?.settings?.cacheMaxEntryMib,
+    projectStore.configFile?.settings?.preloadGifs,
   ],
   () => {
     if (appStore.activeOverlay !== 'settings') return
-    cacheMaxSizeMib.value = jsonStore.configFile?.settings?.cacheMaxSizeMib ?? 256
-    cacheMaxEntryMib.value = jsonStore.configFile?.settings?.cacheMaxEntryMib ?? 128
-    preloadGifs.value = jsonStore.configFile?.settings?.preloadGifs === true
+    cacheMaxSizeMib.value = projectStore.configFile?.settings?.cacheMaxSizeMib ?? 256
+    cacheMaxEntryMib.value = projectStore.configFile?.settings?.cacheMaxEntryMib ?? 128
+    preloadGifs.value = projectStore.configFile?.settings?.preloadGifs === true
   },
 )
 

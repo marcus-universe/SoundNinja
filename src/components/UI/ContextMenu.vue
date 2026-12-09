@@ -402,7 +402,7 @@ import { requestStop } from '~/utils/boardCommands'
 
 const { t: $t } = useI18n()
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 
 const tabAlignOpen = ref(false)
 const groupAlignOpen = ref(false)
@@ -431,21 +431,21 @@ const isSound = computed(() => menuType.value === 'sound')
 const isSeparator = computed(() => menuType.value === 'separator')
 const isBoard = computed(() => menuType.value === 'board')
 
-const allTabs = computed(() => jsonStore.configFile.tabList)
+const allTabs = computed(() => projectStore.configFile.tabList)
 const soundTabs = computed(() => {
   const { targetIndex } = appStore.contextMenu
-  return jsonStore.configFile.files[targetIndex]?.tabs ?? []
+  return projectStore.configFile.files[targetIndex]?.tabs ?? []
 })
 
-const projectTags = computed(() => jsonStore.configFile.tags ?? [])
+const projectTags = computed(() => projectStore.configFile.tags ?? [])
 const soundTagIds = computed(() => {
   const { targetIndex } = appStore.contextMenu
-  return jsonStore.configFile.files[targetIndex]?.tagIds ?? []
+  return projectStore.configFile.files[targetIndex]?.tagIds ?? []
 })
 
 const activeGroup = computed(() => {
   if (appStore.contextMenu.type !== 'separator') return null
-  return (jsonStore.configFile.separators ?? []).find((s) => s.id === appStore.contextMenu.targetName) ?? null
+  return (projectStore.configFile.separators ?? []).find((s) => s.id === appStore.contextMenu.targetName) ?? null
 })
 
 const alignOptions = computed(() => [
@@ -460,19 +460,19 @@ const groupAlignOptions = computed(() => [
 ])
 
 const currentTabAlign = computed(() => {
-  const tab = jsonStore.configFile.tabList.find((t) => t.name === appStore.contextMenu.targetName)
+  const tab = projectStore.configFile.tabList.find((t) => t.name === appStore.contextMenu.targetName)
   return tab?.buttonAlign ?? 'left'
 })
 
 const currentGroupAlign = computed(() => activeGroup.value?.buttonAlign)
 
 const volumePct = computed(() => {
-  const sound = jsonStore.configFile.files[appStore.contextMenu.targetIndex]
+  const sound = projectStore.configFile.files[appStore.contextMenu.targetIndex]
   return Math.round((sound?.volume ?? 1) * 100)
 })
 
 const soundLooping = computed(() => {
-  const sound = jsonStore.configFile.files[appStore.contextMenu.targetIndex]
+  const sound = projectStore.configFile.files[appStore.contextMenu.targetIndex]
   return !!sound?.looping
 })
 
@@ -484,10 +484,10 @@ function onVolumePointerDown() {
 
 function applySoundVolume(pct) {
   const { targetIndex } = appStore.contextMenu
-  const sound = jsonStore.configFile.files[targetIndex]
+  const sound = projectStore.configFile.files[targetIndex]
   if (!sound) return
   const volume = Math.min(1, Math.max(0, pct / 100))
-  jsonStore.setSoundVolume(targetIndex, volume, { history: !volumeHistoryPushed })
+  projectStore.setSoundVolume(targetIndex, volume, { history: !volumeHistoryPushed })
   volumeHistoryPushed = true
   invoke('set_sound_volume', { soundPath: sound.path, volume }).catch(() => {})
 }
@@ -503,10 +503,10 @@ function resetVolume() {
 
 function toggleSoundLoop() {
   const { targetIndex } = appStore.contextMenu
-  const sound = jsonStore.configFile.files[targetIndex]
+  const sound = projectStore.configFile.files[targetIndex]
   if (!sound) return
   const next = !sound.looping
-  jsonStore.setSoundLoop(targetIndex, next)
+  projectStore.setSoundLoop(targetIndex, next)
   if (sound.active) {
     invoke('set_playing_loop', { looping: next, soundPath: sound.path }).catch(() => {})
   }
@@ -604,7 +604,7 @@ async function positionFlyout() {
 function toggleSoundTag(tagId) {
   const sound = currentSound()
   if (!sound?.path) return
-  jsonStore.toggleSoundTag(sound.path, tagId)
+  projectStore.toggleSoundTag(sound.path, tagId)
 }
 
 function openFilterForTags() {
@@ -625,12 +625,12 @@ function toggleGroupColors() {
 }
 
 function setTabAlign(align) {
-  jsonStore.setTabButtonAlign(appStore.contextMenu.targetName, align)
+  projectStore.setTabButtonAlign(appStore.contextMenu.targetName, align)
 }
 
 function setGroupAlign(align) {
   const id = appStore.contextMenu.targetName
-  jsonStore.updateSeparator(id, { buttonAlign: align })
+  projectStore.updateSeparator(id, { buttonAlign: align })
 }
 
 const groupFallback = computed(() => {
@@ -672,7 +672,7 @@ function onGroupHue(next) {
   groupHueDragging.value = true
   groupHueDragValue.value = next
   const shifted = shiftColorRecord(groupHueSnap, next - groupHueSnapHue)
-  jsonStore.updateSeparator(appStore.contextMenu.targetName, {
+  projectStore.updateSeparator(appStore.contextMenu.targetName, {
     bgColor: shifted.bg,
     borderColor: shifted.border,
     nameColor: shifted.name,
@@ -681,22 +681,22 @@ function onGroupHue(next) {
 
 function onGroupBgColor(e) {
   const id = appStore.contextMenu.targetName
-  jsonStore.updateSeparator(id, { bgColor: e.target.value })
+  projectStore.updateSeparator(id, { bgColor: e.target.value })
 }
 
 function onGroupBorderColor(e) {
   const id = appStore.contextMenu.targetName
-  jsonStore.updateSeparator(id, { borderColor: e.target.value })
+  projectStore.updateSeparator(id, { borderColor: e.target.value })
 }
 
 function onGroupNameColor(e) {
   const id = appStore.contextMenu.targetName
-  jsonStore.updateSeparator(id, { nameColor: e.target.value })
+  projectStore.updateSeparator(id, { nameColor: e.target.value })
 }
 
 function resetGroupColors() {
   const id = appStore.contextMenu.targetName
-  jsonStore.updateSeparator(id, { borderColor: undefined, nameColor: undefined, bgColor: undefined })
+  projectStore.updateSeparator(id, { borderColor: undefined, nameColor: undefined, bgColor: undefined })
 }
 
 function addGroup() {
@@ -705,8 +705,8 @@ function addGroup() {
   appStore.closeContextMenu()
   resetPanels()
   if (type === 'board') {
-    const seps = (jsonStore.configFile.separators ?? []).filter((s) => s.tab === tab)
-    const sounds = jsonStore.configFile.files.filter((f) => f.tabs.includes(tab))
+    const seps = (projectStore.configFile.separators ?? []).filter((s) => s.tab === tab)
+    const sounds = projectStore.configFile.files.filter((f) => f.tabs.includes(tab))
     let max = -1
     for (const s of seps) {
       if (Number.isFinite(s.position)) max = Math.max(max, s.position)
@@ -715,18 +715,18 @@ function addGroup() {
       const order = tab === 'All' ? (f.index ?? 0) : (f.tabIndexes?.[tab] ?? 0)
       if (Number.isFinite(order)) max = Math.max(max, order)
     }
-    jsonStore.addSeparator(tab, max + 1)
+    projectStore.addSeparator(tab, max + 1)
     return
   }
-  const sound = jsonStore.configFile.files[targetIndex]
+  const sound = projectStore.configFile.files[targetIndex]
   if (!sound) return
   const order = tab === 'All' ? (sound.index ?? 0) : (sound.tabIndexes?.[tab] ?? 0)
-  jsonStore.addSeparator(tab, order - 0.5)
+  projectStore.addSeparator(tab, order - 0.5)
 }
 
 function toggleSoundTab(tabName) {
   const { targetIndex } = appStore.contextMenu
-  const sound = jsonStore.configFile.files[targetIndex]
+  const sound = projectStore.configFile.files[targetIndex]
   if (!sound) return
   const tabs = [...sound.tabs]
   const idx = tabs.indexOf(tabName)
@@ -735,7 +735,7 @@ function toggleSoundTab(tabName) {
   } else {
     tabs.push(tabName)
   }
-  jsonStore.setSoundTabs(targetIndex, tabs)
+  projectStore.setSoundTabs(targetIndex, tabs)
 }
 
 async function measureMenu() {
@@ -798,11 +798,11 @@ const menuY = computed(() => {
 const rawColor = computed(() => {
   const { type, targetName, targetIndex } = appStore.contextMenu
   if (type === 'tab') {
-    const tab = jsonStore.configFile.tabList.find((t) => t.name === targetName)
+    const tab = projectStore.configFile.tabList.find((t) => t.name === targetName)
     return tab?.color ?? ''
   }
   if (type === 'sound') {
-    return jsonStore.configFile.files[targetIndex]?.color ?? ''
+    return projectStore.configFile.files[targetIndex]?.color ?? ''
   }
   return ''
 })
@@ -815,7 +815,7 @@ const baseColors = computed(() => {
   void appStore.contextMenu.targetName
   void appStore.contextMenu.targetIndex
   void rawColor.value
-  const s = jsonStore.configFile?.settings
+  const s = projectStore.configFile?.settings
   void s?.theme
   void s?.btnBg
   void s?.tabBg
@@ -827,7 +827,7 @@ const baseColors = computed(() => {
     if (type === 'tab' && targetName) {
       el = document.querySelector(`.tab[data-tab-name="${CSS.escape(targetName)}"]`)
     } else if (type === 'sound' && targetIndex != null) {
-      const path = jsonStore.configFile.files[targetIndex]?.path
+      const path = projectStore.configFile.files[targetIndex]?.path
       if (path) {
         el = document.querySelector(`[data-sound-path="${CSS.escape(path)}"]`)
       }
@@ -848,7 +848,7 @@ function colorTargetEl() {
     return document.querySelector(`.tab[data-tab-name="${CSS.escape(targetName)}"]`)
   }
   if (type === 'sound' && targetIndex != null) {
-    const path = jsonStore.configFile.files[targetIndex]?.path
+    const path = projectStore.configFile.files[targetIndex]?.path
     if (path) return document.querySelector(`[data-sound-path="${CSS.escape(path)}"]`)
   }
   return null
@@ -863,9 +863,9 @@ function onOverrideChange(override) {
   const serialized = serializeOverride(override)
   const { type, targetName, targetIndex } = appStore.contextMenu
   if (type === 'tab') {
-    jsonStore.setTabColor(targetName, serialized)
+    projectStore.setTabColor(targetName, serialized)
   } else if (type === 'sound') {
-    jsonStore.setSoundColor(targetIndex, serialized)
+    projectStore.setSoundColor(targetIndex, serialized)
   }
 }
 
@@ -892,14 +892,14 @@ function remove() {
   appStore.closeContextMenu()
   resetPanels()
   if (type === 'tab') {
-    jsonStore.removeTab(targetName)
+    projectStore.removeTab(targetName)
     if (appStore.currentTab === targetName) {
       appStore.setCurrentTab('All')
     }
   } else if (type === 'sound') {
-    jsonStore.removeSound(targetIndex)
+    projectStore.removeSound(targetIndex)
   } else if (type === 'separator') {
-    jsonStore.removeSeparator(targetName)
+    projectStore.removeSeparator(targetName)
   }
 }
 
@@ -919,7 +919,7 @@ function close() {
 
 function currentSound() {
   const { targetIndex } = appStore.contextMenu
-  return jsonStore.configFile.files[targetIndex] ?? null
+  return projectStore.configFile.files[targetIndex] ?? null
 }
 
 async function copySoundId() {
@@ -959,7 +959,7 @@ async function replaceAudio() {
     const nextPath = pickOpenPath(selected)
     if (!nextPath || nextPath === sound.path) return
     requestStop(sound.id)
-    if (!jsonStore.replaceSoundPath(targetIndex, nextPath)) {
+    if (!projectStore.replaceSoundPath(targetIndex, nextPath)) {
       appStore.setErrorActive($t('contextMenu.replaceAudioDuplicate'))
       return
     }

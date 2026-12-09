@@ -51,7 +51,7 @@
               type="button"
               class="filter-panel__icon-btn"
               :title="$t('filter.deleteTag')"
-              @click.stop="jsonStore.removeTag(tag.id)"
+              @click.stop="projectStore.removeTag(tag.id)"
             >
               <Icons icon="delete" custom-class="filter-panel__icon" />
             </button>
@@ -84,7 +84,7 @@
               name="board-sort"
               :value="opt.id"
               :checked="sortMode === opt.id"
-              @change="jsonStore.setSortMode(opt.id)"
+              @change="projectStore.setSortMode(opt.id)"
             />
             <span>{{ $t(opt.key) }}</span>
           </label>
@@ -98,7 +98,7 @@
 import { normalizeSortMode } from '~/utils/db'
 
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 
 const TAG_COLORS = ['#00d4ff', '#f86d6d', '#ffd166', '#06d6a0', '#c77dff', '#ffa94d']
 
@@ -108,9 +108,9 @@ const editingId = ref('')
 const editName = ref('')
 const editRefs = new Map()
 
-const tags = computed(() => jsonStore.configFile.tags ?? [])
+const tags = computed(() => projectStore.configFile.tags ?? [])
 const selected = computed(() => new Set(appStore.selectedTagIds))
-const sortMode = computed(() => normalizeSortMode(jsonStore.configFile?.settings?.sortMode))
+const sortMode = computed(() => normalizeSortMode(projectStore.configFile?.settings?.sortMode))
 
 const sortOpts = [
   { id: 'user', key: 'filter.sortUser' },
@@ -135,18 +135,18 @@ function commitEdit(tag) {
   if (editingId.value !== tag.id) return
   const name = editName.value.trim()
   editingId.value = ''
-  if (name && name !== tag.name) jsonStore.updateTag(tag.id, { name })
+  if (name && name !== tag.name) projectStore.updateTag(tag.id, { name })
 }
 
 function onColor(id, e) {
   const color = e.target?.value
-  if (color) jsonStore.updateTag(id, { color })
+  if (color) projectStore.updateTag(id, { color })
 }
 
 function addTag() {
   const name = newName.value.trim()
   if (!name) return
-  jsonStore.addTag(name, newColor.value)
+  projectStore.addTag(name, newColor.value)
   newName.value = ''
   const i = TAG_COLORS.indexOf(newColor.value)
   newColor.value = TAG_COLORS[(i + 1) % TAG_COLORS.length]

@@ -26,11 +26,11 @@
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appStore = useAppStore()
 const { t } = useI18n()
 
-const missing = computed(() => jsonStore.missingPaths ?? [])
+const missing = computed(() => projectStore.missingPaths ?? [])
 const rows = ref([])
 const scanError = ref('')
 
@@ -46,7 +46,7 @@ function basename(p) {
 }
 
 function rebuildRows(matchMap = new Map()) {
-  const taken = new Set((jsonStore.configFile.files ?? []).map((f) => f.path).filter(Boolean))
+  const taken = new Set((projectStore.configFile.files ?? []).map((f) => f.path).filter(Boolean))
   for (const path of missing.value) taken.delete(path)
   rows.value = missing.value.map((from) => {
     const name = basename(from)
@@ -92,9 +92,9 @@ function apply() {
   const pairs = rows.value
     .filter((r) => r.chosen)
     .map((r) => ({ from: r.from, to: r.chosen }))
-  const skipped = jsonStore.relinkSounds(pairs)
+  const skipped = projectStore.relinkSounds(pairs)
   if (skipped > 0) scanError.value = t('relink.duplicatePath')
-  if (!jsonStore.missingPaths.length) close()
+  if (!projectStore.missingPaths.length) close()
   else rebuildRows()
 }
 </script>

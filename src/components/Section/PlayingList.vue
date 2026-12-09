@@ -80,8 +80,8 @@ const emit = defineEmits<{
   changed: []
 }>()
 
-const jsonStore = useJsonHandelingStore()
-const playerLarge = computed(() => jsonStore.configFile?.settings?.playerLarge === true)
+const projectStore = useProjectStore()
+const playerLarge = computed(() => projectStore.configFile?.settings?.playerLarge === true)
 
 const peaksByPath = reactive(new Map<string, number[]>())
 const durationByPath = reactive(new Map<string, number>())
@@ -341,7 +341,7 @@ async function toggleLoop(item: PlayingInfo) {
       looping: next,
       soundPath: item.path,
     })
-    jsonStore.setSoundLoopByPath(item.path, next)
+    projectStore.setSoundLoopByPath(item.path, next)
     emit('changed')
   } catch (e) {
     console.error(e)

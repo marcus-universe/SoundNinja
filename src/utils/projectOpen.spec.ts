@@ -47,9 +47,9 @@ vi.mock('~/stores/app', () => ({ useAppStore: () => fake.app }))
 vi.mock('~/stores/appSettings', () => ({ useAppSettingsStore: () => fake.settings }))
 // Showing a save is not what these tests are about: it just runs.
 vi.mock('~/stores/projectActivity', () => ({ useProjectActivityStore: () => ({ manualSave: shown.manualSave }) }))
-vi.mock('~/stores/jsonHandeling', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/stores/jsonHandeling')>()),
-  useJsonHandelingStore: () => fake.json,
+vi.mock('~/stores/project', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/stores/project')>()),
+  useProjectStore: () => fake.json,
 }))
 
 vi.mock('~/utils/db', async (importOriginal) => ({
@@ -62,7 +62,7 @@ vi.mock('~/utils/db', async (importOriginal) => ({
 import {
   inspectProject, restoreProjectBackup, PROJECT_FORMAT_VERSION, type ProjectInspect,
 } from '~/utils/db'
-import { EDITED_DURING_OPEN } from '~/stores/jsonHandeling'
+import { EDITED_DURING_OPEN } from '~/stores/project'
 import { openProjectFlow, resolveSaveConflict } from '~/utils/projectOpen'
 
 const OTHER = 'C:/other/project.sninja'

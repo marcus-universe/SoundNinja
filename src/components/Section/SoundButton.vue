@@ -52,7 +52,7 @@ import { isRemote } from '~/utils/runtime'
 import { useRemoteLongPress } from '~/utils/longPress'
 import { progressPositionMs } from '~/utils/soundProgress'
 
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
 
 const props = defineProps({
@@ -159,7 +159,7 @@ const badgeTags = computed(() => {
   const ids = props.sound.tagIds ?? []
   if (!ids.length) return []
   const byId = board?.tagsById.value
-    ?? new Map((jsonStore.configFile.tags ?? []).map((t) => [t.id, t]))
+    ?? new Map((projectStore.configFile.tags ?? []).map((t) => [t.id, t]))
   const cap = board?.badgeCap.value ?? 3
   const out = []
   for (const id of ids) {

@@ -255,7 +255,7 @@ function compactSearch(s: string): string {
  * nothing is saved there, and the `remoteMirror` plugin sends the user's
  * actions to the desktop.
  */
-export const useJsonHandelingStore = defineStore('JsonHandeling', {
+export const useProjectStore = defineStore('project', {
   state: () => ({
     currentProjectPath: null as string | null,
     configFile: emptyConfig() as ProjectConfig,

@@ -171,7 +171,7 @@ import { reconcileProgress, startProgress as newProgress } from '~/utils/soundPr
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
 
 const boardRef = ref(null)
@@ -193,8 +193,8 @@ let marqueeStart = null
 let skipOutsideDeselect = false
 const MARQUEE_THRESHOLD = 4
 
-const showPlayer = computed(() => jsonStore.configFile?.settings?.showPlayer !== false)
-const playerLarge = computed(() => jsonStore.configFile?.settings?.playerLarge === true)
+const showPlayer = computed(() => projectStore.configFile?.settings?.showPlayer !== false)
+const playerLarge = computed(() => projectStore.configFile?.settings?.playerLarge === true)
 
 const loadingPaths = reactive(new Set())
 const uniformHeight = ref(0)
@@ -202,7 +202,7 @@ const bulkOverride = ref({})
 const bulkTab = ref('')
 const bulkBaseColors = computed(() => {
   void appStore.multiSelectActive
-  const s = jsonStore.configFile?.settings
+  const s = projectStore.configFile?.settings
   void s?.theme
   void s?.btnBg
   void s?.btnBorder
@@ -216,13 +216,13 @@ const progressByPath = reactive(new Map())
 const windowFocused = ref(true)
 
 /** Path → sound, so events naming a path do not scan the file list. */
-const fileByPath = computed(() => new Map((jsonStore.configFile?.files ?? []).map((f) => [f.path, f])))
+const fileByPath = computed(() => new Map((projectStore.configFile?.files ?? []).map((f) => [f.path, f])))
 
-const missingSet = computed(() => new Set(jsonStore.missingPaths ?? []))
+const missingSet = computed(() => new Set(projectStore.missingPaths ?? []))
 const selectedSet = computed(() => (
   appStore.multiSelectActive ? new Set(appStore.selectedSoundPaths) : new Set()
 ))
-const tagsById = computed(() => new Map((jsonStore.configFile?.tags ?? []).map((t) => [t.id, t])))
+const tagsById = computed(() => new Map((projectStore.configFile?.tags ?? []).map((t) => [t.id, t])))
 
 /** How many tag badges fit; read from the CSS button width once per board layout. */
 const badgeCap = ref(3)
@@ -246,14 +246,14 @@ provide(BOARD_STATE_KEY, {
 })
 
 const sortMode = computed(() => {
-  const m = jsonStore.configFile?.settings?.sortMode
+  const m = projectStore.configFile?.settings?.sortMode
   return m === 'name' || m === 'added' || m === 'duration' || m === 'size' ? m : 'user'
 })
 const groupedLayout = computed(() => sortMode.value === 'user')
 
 const JSONFile = computed(() => {
   const tab = currentTab.value
-  const filesToFilter = jsonStore.visibleFiles ?? jsonStore.configFile?.files
+  const filesToFilter = projectStore.visibleFiles ?? projectStore.configFile?.files
   const inTab = (filesToFilter ?? []).filter((sound) => sound.tabs?.includes(tab))
   if (sortMode.value === 'user') {
     const sortByIndex =
@@ -273,13 +273,13 @@ const JSONFile = computed(() => {
   })
 })
 
-const Settings = computed(() => jsonStore.configFile?.settings)
+const Settings = computed(() => projectStore.configFile?.settings)
 
 const tabTransition = computed(() => normalizeTabTransition(Settings.value?.tabTransition))
 const slideDir = ref('left')
 const tabOrderNames = computed(() => [
   'All',
-  ...(jsonStore.configFile?.tabList ?? []).map((t) => t.name),
+  ...(projectStore.configFile?.tabList ?? []).map((t) => t.name),
 ])
 
 watch(currentTab, (next, prev) => {
@@ -309,7 +309,7 @@ const tabTransitionDuration = computed(() => {
 })
 
 const tabEntry = computed(() =>
-  (jsonStore.configFile?.tabList ?? []).find((t) => t.name === currentTab.value),
+  (projectStore.configFile?.tabList ?? []).find((t) => t.name === currentTab.value),
 )
 
 const tabButtonAlign = computed(() => tabEntry.value?.buttonAlign ?? 'left')
@@ -351,7 +351,7 @@ const displaySections = computed(() => {
   if (!groupedLayout.value) {
     return [{ kind: 'orphans', sounds }]
   }
-  const seps = (jsonStore.separators ?? [])
+  const seps = (projectStore.separators ?? [])
     .filter((s) => s.tab === currentTab.value)
     .slice()
     .sort((a, b) => a.position - b.position)
@@ -403,7 +403,7 @@ const allDisplaySounds = computed(() => {
 })
 
 function reorderDisabled() {
-  return jsonStore.configFile?.settings?.allowReorder === false
+  return projectStore.configFile?.settings?.allowReorder === false
     || !groupedLayout.value
 }
 
@@ -468,7 +468,7 @@ function onOuterEnd(evt) {
   const arr = ids.slice()
   const [moved] = arr.splice(oldIndex, 1)
   arr.splice(newIndex, 0, moved)
-  jsonStore.moveGroupWithMembers(currentTab.value, arr)
+  projectStore.moveGroupWithMembers(currentTab.value, arr)
 }
 
 /** Paths carried along with the dragged button (multi-select), board order, excluding it. */
@@ -589,7 +589,7 @@ function onInnerEnd(evt) {
   if (carried && draggedPath) layout = withCarried(layout, draggedPath)
   dragCarried = []
   revertDom(evt)
-  jsonStore.applyBoardLayout(currentTab.value, layout)
+  projectStore.applyBoardLayout(currentTab.value, layout)
 }
 
 function bindInnerSortable(el) {
@@ -675,7 +675,7 @@ const gifAnimateAlways = computed(() => windowFocused.value && !gifPlayOnHover.v
 const gifAnimateOnHover = computed(() => windowFocused.value && gifPlayOnHover.value)
 
 async function loadGifIds(ids) {
-  const path = jsonStore.currentProjectPath
+  const path = projectStore.currentProjectPath
   if (!path) return
   const unique = [...new Set(ids.filter(Boolean))]
   if (!unique.length) return
@@ -703,7 +703,7 @@ async function loadVisibleGifs() {
 }
 
 async function loadAllGifs() {
-  const ids = (jsonStore.configFile?.files ?? []).map((f) => f.gifId).filter(Boolean)
+  const ids = (projectStore.configFile?.files ?? []).map((f) => f.gifId).filter(Boolean)
   await loadGifIds(ids)
 }
 
@@ -834,7 +834,7 @@ function updateUniformHeight() {
   })
 }
 
-const tabOptions = computed(() => (jsonStore.configFile?.tabList ?? []).map((tab) => tab.name).filter(Boolean))
+const tabOptions = computed(() => (projectStore.configFile?.tabList ?? []).map((tab) => tab.name).filter(Boolean))
 const bulkTabOptions = computed(() => [
   { value: '', label: t('bulk.moveToTab') },
   ...tabOptions.value.map((name) => ({ value: name, label: name })),
@@ -860,10 +860,10 @@ const boardSignature = computed(() => {
 watch(
   [
     boardSignature,
-    () => (jsonStore.configFile?.files ?? []).map((f) => f.gifId || '').join('|'),
+    () => (projectStore.configFile?.files ?? []).map((f) => f.gifId || '').join('|'),
   ],
   () => {
-    for (const f of jsonStore.configFile.files) {
+    for (const f of projectStore.configFile.files) {
       if (!f.gifId || gifUrls[f.gifId]) continue
       const urls = peekGifUrls(f.gifId)
       if (urls) gifUrls[f.gifId] = urls
@@ -966,14 +966,14 @@ function getBtnStyle(sound) {
 }
 
 function pruneBtnStyleCache() {
-  const live = new Set((jsonStore.configFile?.files ?? []).map((f) => f.path))
+  const live = new Set((projectStore.configFile?.files ?? []).map((f) => f.path))
   for (const path of btnStyleCache.keys()) {
     if (!live.has(path)) btnStyleCache.delete(path)
   }
 }
 
 function openSoundMenu(event, sound) {
-  const fileArrayIndex = jsonStore.configFile.files.indexOf(sound)
+  const fileArrayIndex = projectStore.configFile.files.indexOf(sound)
   appStore.openContextMenu({
     x: event.clientX,
     y: event.clientY,
@@ -1066,14 +1066,14 @@ onMounted(async () => {
   window.addEventListener('blur', syncWindowFocus)
   unlistenFinished = await listen('sound_finished', (event) => {
     const path = event.payload
-    const idx = jsonStore.configFile.files.findIndex((f) => f.path === path)
+    const idx = projectStore.configFile.files.findIndex((f) => f.path === path)
     if (idx !== -1) {
       stopProgress(path)
       loadingPaths.delete(path)
-      jsonStore.setActiveSound({ soundindex: idx, status: false })
+      projectStore.setActiveSound({ soundindex: idx, status: false })
     } else {
       stopAllProgress()
-      jsonStore.ReturnStatusAll()
+      projectStore.ReturnStatusAll()
     }
   })
   unlistenPlaying = await listen('playing_changed', (event) => {
@@ -1099,9 +1099,9 @@ onUnmounted(() => {
 })
 
 function playSoundById(soundId) {
-  const sound = jsonStore.configFile.files.find((f) => f.id === soundId)
+  const sound = projectStore.configFile.files.find((f) => f.id === soundId)
   if (!sound) return
-  if (jsonStore.missingPaths.includes(sound.path)) {
+  if (projectStore.missingPaths.includes(sound.path)) {
     appStore.setRelinkActive(true)
     return
   }
@@ -1114,13 +1114,13 @@ function onPlaySoundId(e) {
 }
 
 function stopSoundById(soundId) {
-  const sound = jsonStore.configFile.files.find((f) => f.id === soundId)
+  const sound = projectStore.configFile.files.find((f) => f.id === soundId)
   if (!sound || !sound.active) return
-  const fileArrayIndex = jsonStore.configFile.files.indexOf(sound)
+  const fileArrayIndex = projectStore.configFile.files.indexOf(sound)
   const overlapSounds = Settings.value.overlapSounds ?? false
   stopProgress(sound.path)
   loadingPaths.delete(sound.path)
-  jsonStore.setActiveSound({ soundindex: fileArrayIndex, status: false })
+  projectStore.setActiveSound({ soundindex: fileArrayIndex, status: false })
   invoke('play_sound', {
     soundPath: sound.path,
     deviceName: appSettings.outputSource,
@@ -1137,7 +1137,7 @@ function onStopSoundId(e) {
 
 function onHotkeyStopAll() {
   stopAllProgress()
-  jsonStore.ReturnStatusAll()
+  projectStore.ReturnStatusAll()
 }
 
 function onSoundClick(sound, e) {
@@ -1162,7 +1162,7 @@ function activateSound(sound, e) {
     appStore.toggleSoundSelection(sound.path)
     return
   }
-  if (jsonStore.missingPaths.includes(sound.path)) {
+  if (projectStore.missingPaths.includes(sound.path)) {
     appStore.setRelinkActive(true)
     return
   }
@@ -1293,35 +1293,35 @@ function onBulkPreview(override) {
 function onBulkOverride(override) {
   bulkOverride.value = override
   const paths = appStore.selectedSoundPaths
-  if (paths.length) jsonStore.setSoundColorMany(paths, serializeOverride(override))
+  if (paths.length) projectStore.setSoundColorMany(paths, serializeOverride(override))
 }
 
 function applyBulkTab() {
   const tab = bulkTab.value
   const paths = appStore.selectedSoundPaths
-  if (tab && paths.length) jsonStore.setSoundTabsMany(paths, tab)
+  if (tab && paths.length) projectStore.setSoundTabsMany(paths, tab)
   bulkTab.value = ''
 }
 
 function applyBulkDelete() {
   const paths = appStore.selectedSoundPaths
   if (!paths.length) return
-  jsonStore.removeSoundsMany(paths)
+  projectStore.removeSoundsMany(paths)
   appStore.clearSoundSelection()
 }
 
 async function setActiveSound(sound) {
   if (loadingPaths.has(sound.path)) return
-  const fileArrayIndex = jsonStore.configFile.files.indexOf(sound)
+  const fileArrayIndex = projectStore.configFile.files.indexOf(sound)
   const overlapSounds = Settings.value.overlapSounds ?? false
   const stopOnRetrigger = Settings.value.stopOnRetrigger ?? true
 
   if (!sound.active) {
     if (!overlapSounds) {
-      jsonStore.ReturnStatusAll()
+      projectStore.ReturnStatusAll()
       stopAllProgress()
     }
-    jsonStore.setActiveSound({ soundindex: fileArrayIndex, status: true })
+    projectStore.setActiveSound({ soundindex: fileArrayIndex, status: true })
 
     loadingPaths.add(sound.path)
     invoke('play_sound', {
@@ -1345,14 +1345,14 @@ async function setActiveSound(sound) {
       .catch((e) => {
         console.error('Sound playback error', e)
         stopProgress(sound.path)
-        jsonStore.setActiveSound({ soundindex: fileArrayIndex, status: false })
+        projectStore.setActiveSound({ soundindex: fileArrayIndex, status: false })
       })
       .finally(() => loadingPaths.delete(sound.path))
   } else {
     if (!stopOnRetrigger) return
     stopProgress(sound.path)
     loadingPaths.delete(sound.path)
-    jsonStore.setActiveSound({ soundindex: fileArrayIndex, status: false })
+    projectStore.setActiveSound({ soundindex: fileArrayIndex, status: false })
     invoke('play_sound', {
       soundPath: sound.path,
       deviceName: appSettings.outputSource,

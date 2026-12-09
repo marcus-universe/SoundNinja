@@ -32,7 +32,7 @@ vi.mock('@tauri-apps/api/event', () => ({
   }),
 }))
 vi.mock('~/stores/appSettings', () => ({ useAppSettingsStore: () => fake.settings }))
-vi.mock('~/stores/jsonHandeling', () => ({ useJsonHandelingStore: () => fake.json }))
+vi.mock('~/stores/project', () => ({ useProjectStore: () => fake.json }))
 vi.mock('~/utils/runtime', () => ({ isRemote: false }))
 
 import { startWebuiHost } from './webuiHost'

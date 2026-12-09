@@ -14,11 +14,11 @@
               v-for="proj in projects"
               :key="proj.dbPath"
               class="project-list__item"
-              :class="{ active: jsonStore.currentProjectPath === proj.dbPath }"
+              :class="{ active: projectStore.currentProjectPath === proj.dbPath }"
               @click="selectProject(proj)"
             >
               <span class="project-list__name">{{ proj.name }}</span>
-              <span v-if="jsonStore.currentProjectPath === proj.dbPath" class="project-list__check">✓</span>
+              <span v-if="projectStore.currentProjectPath === proj.dbPath" class="project-list__check">✓</span>
               <button
                 class="project-list__remove"
                 :title="$t('project.removeRecent')"
@@ -36,7 +36,7 @@
           <div class="new-project-row">
             <button class="settings-btn" @click="openExisting">{{ $t('project.openExisting') }}</button>
             <button
-              v-if="jsonStore.missingPaths?.length"
+              v-if="projectStore.missingPaths?.length"
               class="settings-btn"
               @click="appStore.setRelinkActive(true)"
             >{{ $t('relink.title') }}</button>
@@ -76,7 +76,7 @@ import { openProjectFlow } from '~/utils/projectOpen'
 const { t } = useI18n()
 
 const appStore = useAppStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
 
 const newProjectName = ref('')

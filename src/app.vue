@@ -146,7 +146,7 @@ import { createListen } from '~/utils/tauriEvents'
 import { createTeardown } from '~/utils/teardown'
 import { bootRemoteSession } from '~/utils/webuiHost'
 
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 const appStore = useAppStore()
 const appSettings = useAppSettingsStore()
 const { t, setLocale, locale } = useI18n()
@@ -241,12 +241,12 @@ async function saveAndReport(work, { blocking = false } = {}) {
 }
 
 async function persistOrReport() {
-  return saveAndReport(() => jsonStore.persistNow({ progress: true }))
+  return saveAndReport(() => projectStore.persistNow({ progress: true }))
 }
 
 /** After a manual save: say so if audio meant to be stored in the project was missing. */
 function reportSaveIssues() {
-  const missing = jsonStore.lastSaveReport?.missingAudio ?? []
+  const missing = projectStore.lastSaveReport?.missingAudio ?? []
   if (!missing.length) return
   const shown = missing.slice(0, 8).join('\n')
   const more = missing.length > 8 ? '\n…' : ''
@@ -254,7 +254,7 @@ function reportSaveIssues() {
 }
 
 function currentSaveOptions() {
-  const meta = jsonStore.projectMeta ?? defaultMeta()
+  const meta = projectStore.projectMeta ?? defaultMeta()
   return { embedAudio: !!meta.embedAudio, embedGifs: meta.embedGifs !== false }
 }
 
@@ -298,10 +298,10 @@ async function handleMenuOpenRecent(path) {
 
 async function handleMenuSave() {
   // First save of a project: choose what the file should contain.
-  if (!jsonStore.projectMeta?.saveOptionsSet) {
+  if (!projectStore.projectMeta?.saveOptionsSet) {
     const picked = await appStore.askSaveOptions(currentSaveOptions(), true)
     if (!picked) return
-    jsonStore.setSaveOptions(picked)
+    projectStore.setSaveOptions(picked)
   }
   if (await persistOrReport()) reportSaveIssues()
 }
@@ -312,7 +312,7 @@ async function handleMenuSaveAs() {
   const dbPath = await pickSaveProjectFile()
   if (!dbPath) return
   const saved = await saveAndReport(async () => {
-    await jsonStore.saveAs(dbPath, picked, { progress: true })
+    await projectStore.saveAs(dbPath, picked, { progress: true })
     await appSettings.touchRecent(dbPath, projectNameFromDbPath(dbPath))
   }, { blocking: true })
   if (saved) reportSaveIssues()
@@ -326,7 +326,7 @@ async function handleMenuExportSoundboard() {
   const zipPath = await saveDialog({
     title: t('soundboard.exportTitle'),
     filters: [{ name: t('native.filterArchive'), extensions: ['zip'] }],
-    defaultPath: `${projectNameFromDbPath(jsonStore.currentProjectPath || 'soundboard')}.zip`,
+    defaultPath: `${projectNameFromDbPath(projectStore.currentProjectPath || 'soundboard')}.zip`,
   })
   if (!zipPath) return
   const unlisten = await listen('soundboard_export_progress', (e) => {
@@ -335,11 +335,11 @@ async function handleMenuExportSoundboard() {
   // Only now: from here on the `finally` below takes the dialog down again.
   projectActivity.beginTransfer(t('soundboard.exportTitle'), t('soundboard.exporting'))
   let tempDir = null
-  const livePath = jsonStore.currentProjectPath
+  const livePath = projectStore.currentProjectPath
   try {
     // The export is built from the board in memory; nothing has to be saved
     // first (with autosave off that would silently commit unsaved changes).
-    const { portable, entries } = buildPortableExport(jsonStore.configFile)
+    const { portable, entries } = buildPortableExport(projectStore.configFile)
     tempDir = await invoke('make_temp_dir')
     const tempDb = joinOsPath(tempDir, 'project.sninja')
     const gifIds = [...new Set(portable.files.map((f) => f.gifId).filter(Boolean))]
@@ -392,11 +392,11 @@ async function handleMenuImportSoundboard() {
     // Sounds in the archive are stored relative to project.sninja; opening
     // resolves them against the folder the ZIP was unpacked to.
     if (!(await openProjectFlow(dbPath, { settleUnsaved: false }))) return
-    const opened = jsonStore.currentProjectPath || dbPath
-    resolveImportedPaths(jsonStore.configFile, parentDir(opened))
-    await jsonStore.persistNow()
-    await jsonStore.validateSoundPaths()
-    if (jsonStore.missingPaths.length) appStore.setRelinkActive(true)
+    const opened = projectStore.currentProjectPath || dbPath
+    resolveImportedPaths(projectStore.configFile, parentDir(opened))
+    await projectStore.persistNow()
+    await projectStore.validateSoundPaths()
+    if (projectStore.missingPaths.length) appStore.setRelinkActive(true)
     await applyProjectTheme()
     await hotkeys.syncGlobalSoundHotkeys()
   } catch (e) {
@@ -410,7 +410,7 @@ async function handleMenuImportSoundboard() {
 
 // A project brings its theme along.
 watch(
-  () => jsonStore.currentProjectPath,
+  () => projectStore.currentProjectPath,
   async (path, prev) => {
     if (!isMain.value || !path || path === prev) return
     await applyProjectTheme()
@@ -480,7 +480,7 @@ async function startLanguage() {
 
 /** Fonts, project and theme, each step named on the splash screen. */
 async function startProject() {
-  jsonStore.setAutosave(appSettings.autosave, appSettings.autosaveIntervalSec)
+  projectStore.setAutosave(appSettings.autosave, appSettings.autosaveIntervalSec)
   splashLabel.value = t('splash.fonts')
   splashPercent.value = 48
   // Register any uploaded custom fonts so themed fonts render everywhere.
@@ -494,7 +494,7 @@ async function startProject() {
     appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${describeError(e)}`)
   }
   // One-time: pull audio device/volume prefs out of the project into app-config.db.
-  await appSettings.migrateAudioFromProject(jsonStore.configFile?.settings)
+  await appSettings.migrateAudioFromProject(projectStore.configFile?.settings)
   splashLabel.value = t('splash.theme')
   splashPercent.value = 88
   await applyProjectTheme()
@@ -513,8 +513,8 @@ function listenToMenu() {
   listen('menu_check_updates', () => {
     updateDialogRef.value?.checkManual?.()
   })
-  listen('menu_undo', () => hotkeys.runOnce(() => jsonStore.undo()))
-  listen('menu_redo', () => hotkeys.runOnce(() => jsonStore.redo()))
+  listen('menu_undo', () => hotkeys.runOnce(() => projectStore.undo()))
+  listen('menu_redo', () => hotkeys.runOnce(() => projectStore.redo()))
   listen('menu_new_project', handleMenuNewProject)
   listen('menu_open_project', handleMenuOpenProject)
   listen('menu_open_recent', (e) => handleMenuOpenRecent(e?.payload))
@@ -551,11 +551,11 @@ function listenToSoundErrors() {
 function watchSaves() {
   teardown.add(watch(
     () => [appSettings.autosave, appSettings.autosaveIntervalSec],
-    () => { jsonStore.setAutosave(appSettings.autosave, appSettings.autosaveIntervalSec) },
+    () => { projectStore.setAutosave(appSettings.autosave, appSettings.autosaveIntervalSec) },
   ))
   // A background save that failed must not go unnoticed.
   teardown.add(watch(
-    () => jsonStore.saveError,
+    () => projectStore.saveError,
     (message) => {
       if (message) appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${message}`)
     },
@@ -565,18 +565,18 @@ function watchSaves() {
   const askAboutConflict = async () => {
     if (await resolveSaveConflict()) await applyProjectTheme()
   }
-  teardown.add(watch(() => jsonStore.conflictCount, askAboutConflict))
+  teardown.add(watch(() => projectStore.conflictCount, askAboutConflict))
   // The status button stays on "changed elsewhere" for as long as the
   // question is open, and a click on it puts the question again.
-  const askAgain = () => { if (jsonStore.saveConflict) void askAboutConflict() }
+  const askAgain = () => { if (projectStore.saveConflict) void askAboutConflict() }
   window.addEventListener(RESOLVE_CONFLICT_EVENT, askAgain)
   teardown.add(() => window.removeEventListener(RESOLVE_CONFLICT_EVENT, askAgain))
   // Both can already have happened while the project was opened at startup,
   // before anything was watching.
-  if (jsonStore.saveError) {
-    appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${jsonStore.saveError}`)
+  if (projectStore.saveError) {
+    appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${projectStore.saveError}`)
   }
-  if (jsonStore.saveConflict) void askAboutConflict()
+  if (projectStore.saveConflict) void askAboutConflict()
 }
 
 onMounted(async () => {

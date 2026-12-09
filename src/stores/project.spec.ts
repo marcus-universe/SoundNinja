@@ -45,7 +45,7 @@ import {
   saveConfig, saveHistory, saveSnapshot, upsertGifBlob,
   type LoadedProject, type ProjectConfig, type SoundFile,
 } from '~/utils/db'
-import { isEditedDuringOpen, useJsonHandelingStore } from '~/stores/jsonHandeling'
+import { isEditedDuringOpen, useProjectStore } from '~/stores/project'
 import { osName } from '~/utils/osName'
 import { whenProjectOpsIdle } from '~/utils/projectSession'
 
@@ -116,7 +116,7 @@ function holdNextCommit() {
 const conflict = () => new Error('PROJECT_CHANGED: the project file was changed by another program')
 
 function boot() {
-  const store = useJsonHandelingStore()
+  const store = useProjectStore()
   store.setCurrentProjectPath('C:/board/project.sninja')
   return store
 }
@@ -143,7 +143,7 @@ function reset() {
   vi.mocked(projectFileExists).mockResolvedValue(true)
 }
 
-describe('jsonHandeling persistence', () => {
+describe('project store persistence', () => {
   beforeEach(reset)
 
   it('saves deleting the last sound as an intentional empty board', async () => {
@@ -252,7 +252,7 @@ describe('jsonHandeling persistence', () => {
   })
 })
 
-describe('jsonHandeling opening a project', () => {
+describe('project store opening a project', () => {
   beforeEach(reset)
 
   it('does not restore or rewrite a finished empty project', async () => {
@@ -441,7 +441,7 @@ describe('jsonHandeling opening a project', () => {
   })
 })
 
-describe('jsonHandeling autosave', () => {
+describe('project store autosave', () => {
   beforeEach(reset)
 
   it('with autosave off, edits stay unsaved until Save', async () => {
@@ -523,7 +523,7 @@ describe('jsonHandeling autosave', () => {
   })
 })
 
-describe('jsonHandeling save ordering', () => {
+describe('project store save ordering', () => {
   beforeEach(reset)
 
   function bootWith(name: string) {
@@ -897,7 +897,7 @@ describe('jsonHandeling save ordering', () => {
   })
 })
 
-describe('jsonHandeling save as', () => {
+describe('project store save as', () => {
   beforeEach(reset)
 
   function bootSaved() {
@@ -992,7 +992,7 @@ describe('jsonHandeling save as', () => {
   it('tells files apart by case only on Linux', async () => {
     const before = osName.value
     try {
-      const store = useJsonHandelingStore()
+      const store = useProjectStore()
       store.setAutosave(false)
       osName.value = 'linux'
       store.setCurrentProjectPath('/home/deck/Board.sninja')
@@ -1079,7 +1079,7 @@ describe('jsonHandeling save as', () => {
   })
 
   it('leaves no project open when the very first one cannot be created by an import', async () => {
-    const store = useJsonHandelingStore()
+    const store = useProjectStore()
     const incoming = emptyConfig()
     incoming.files = [sound('/x.wav', { name: 'X', id: 'xxxxxxxx' })]
     vi.mocked(commitProject).mockRejectedValueOnce(conflict())
@@ -1093,7 +1093,7 @@ describe('jsonHandeling save as', () => {
   })
 
   it('writes over the file the user picked when no project is open', async () => {
-    const store = useJsonHandelingStore()
+    const store = useProjectStore()
     store.setAutosave(false)
     store.configFile.files = [sound('/a.wav', { name: 'A' })]
     await store.saveAs('D:/elsewhere/picked.sninja')
@@ -1119,7 +1119,7 @@ describe('jsonHandeling save as', () => {
   })
 })
 
-describe('jsonHandeling file changed elsewhere', () => {
+describe('project store file changed elsewhere', () => {
   beforeEach(reset)
 
   async function refusedSave() {
@@ -1215,7 +1215,7 @@ describe('jsonHandeling file changed elsewhere', () => {
   })
 })
 
-describe('jsonHandeling board edits', () => {
+describe('project store board edits', () => {
   beforeEach(reset)
 
   it('adds, renames, reorders, and removes tabs', () => {

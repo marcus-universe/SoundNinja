@@ -83,18 +83,18 @@ import {
 const { t } = useI18n()
 const appStore = useAppStore()
 const appSettings = useAppSettingsStore()
-const jsonStore = useJsonHandelingStore()
+const projectStore = useProjectStore()
 
 const actions = APP_HOTKEY_ACTIONS
 const capturing = ref<string | null>(null)
 const conflictHint = ref('')
 
 const soundTriggersGlobal = computed(() => appSettings.soundTriggersGlobal)
-const soundHotkeys = computed<SoundHotkey[]>(() => jsonStore.configFile.settings.soundHotkeys ?? [])
+const soundHotkeys = computed<SoundHotkey[]>(() => projectStore.configFile.settings.soundHotkeys ?? [])
 
 function soundName(soundId: string): string {
   if (!soundId) return ''
-  return jsonStore.configFile.files.find((f) => f.id === soundId)?.name || ''
+  return projectStore.configFile.files.find((f) => f.id === soundId)?.name || ''
 }
 
 function captureLabel(action: AppHotkeyAction): string {
@@ -169,7 +169,7 @@ function onCaptureKey(e: KeyboardEvent) {
 }
 
 function writeTriggers(next: SoundHotkey[]) {
-  jsonStore.setSetting('soundHotkeys', next)
+  projectStore.setSetting('soundHotkeys', next)
 }
 
 function addTrigger() {
