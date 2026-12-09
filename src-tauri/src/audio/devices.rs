@@ -1,3 +1,16 @@
+//! Finding audio hosts and devices by the names the settings store.
+//!
+//! A device is remembered by its display name, see [`device_display_name`].
+//! Lookups go through one host when the user picked one and through all
+//! hosts but ASIO otherwise.
+//!
+//! ASIO needs care: only one driver can be loaded per process, and a loaded
+//! driver holds its device. So the device list comes from the registry
+//! without loading anything, channel counts are remembered from the last
+//! time a device was open, and whatever loads a driver or lists ASIO devices
+//! takes [`lock_asio_api`] first, so the settings UI cannot race the audio
+//! thread.
+
 use anyhow::Result;
 use cpal::traits::{DeviceTrait, HostTrait};
 use rodio::cpal;
@@ -58,6 +71,10 @@ fn host_sort_key(name: &str) -> u8 {
     }
 }
 
+/// True when the host name from the settings is ASIO, in any case and with
+/// spaces around it. `None` and every other host are false. Callers use it to
+/// take the ASIO paths: no probing of the device for a format, no stream
+/// opened ahead of the first play, [`lock_asio_api`] around an open.
 pub fn is_asio_host_name(host_name: Option<&str>) -> bool {
     host_name
         .map(str::trim)
@@ -101,10 +118,20 @@ fn remember_asio_meta(name: &str, outputs: u16, inputs: u16) {
     });
 }
 
+/// Remember how many output and input channels the ASIO device `name` has,
+/// for the channel picker ([`get_asio_device_channels`]). The audio thread
+/// calls this when it opens the device, so the picker need not load the
+/// driver. A count of 0 does not replace one that is known; an empty name is
+/// ignored.
 pub fn cache_asio_device_channels(name: &str, outputs: u16, inputs: u16) {
     remember_asio_meta(name, outputs, inputs);
 }
 
+/// Take the process-wide ASIO lock; blocks while another thread has it. Hold
+/// the guard across anything that loads a driver, lists ASIO devices or opens
+/// an ASIO stream, and drop it once the stream exists so the audio callback
+/// never runs behind it. The lock guards no data, so a poisoned one is taken
+/// all the same.
 pub fn lock_asio_api() -> MutexGuard<'static, ()> {
     ASIO_API.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -273,11 +300,8 @@ pub fn get_input_devices_for_host_name(host_name: Option<&str>) -> Result<Vec<cp
     }
 }
 
-/// Alias for use by playback.rs (all hosts merged).
-pub fn get_output_devices() -> Result<Vec<cpal::Device>> {
-    get_output_devices_for_host_name(None)
-}
-
+/// True for the "no device picked" sentinel the frontend stores: an empty
+/// name or `default` in any case. It stands for the host's default device.
 pub fn is_default_name(name: &str) -> bool {
     name.is_empty() || name.eq_ignore_ascii_case("default")
 }
@@ -490,6 +514,10 @@ pub fn get_in_devices_host(host: String) -> Vec<String> {
         .collect()
 }
 
+/// One entry of the recording source list, see [`get_loopback_devices`].
+/// `loopback` marks an output device offered for recording what the PC plays;
+/// its `name` then ends in ` (PC Audio)`, which `start_recording` strips again
+/// before it looks the device up.
 #[derive(Clone, Serialize)]
 pub struct CaptureDeviceInfo {
     pub name: String,
@@ -536,6 +564,10 @@ pub fn get_loopback_devices(host: Option<String>) -> Vec<CaptureDeviceInfo> {
     out
 }
 
+/// Labels for the channel picker of an ASIO device, one per hardware channel
+/// in device order (`Channel 1`, `Channel 2`, …). Returned by
+/// [`get_asio_device_channels`], which hands out two labels per side when it
+/// cannot learn the real count.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AsioDeviceChannels {
@@ -550,6 +582,11 @@ fn channel_labels(count: u16) -> Vec<String> {
 
 /// Output and input channel names for an ASIO device.
 /// Empty lists on non-Windows (no ASIO host).
+///
+/// `input_device_name` defaults to `device_name`. The counts are the ones
+/// remembered from the last time the device was open. A device not seen yet
+/// is looked up, which loads ASIO drivers under the ASIO lock until it is
+/// found. A side whose count cannot be learned gets two labels.
 #[tauri::command(async)]
 // The explicit `return` ends the Windows block; without it the cfg'd block
 // would have to be the tail expression, which attributes do not allow.

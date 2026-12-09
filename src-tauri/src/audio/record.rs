@@ -10,7 +10,7 @@
 //!
 //! The callback never waits, takes no lock and does not allocate: the chunk
 //! buffers are made before the stream starts and the collector hands them
-//! back. See [`Capture::push`].
+//! back. See `Capture::push`.
 
 use cpal::traits::{DeviceTrait, StreamTrait};
 use hound::{WavSpec, WavWriter};
@@ -31,6 +31,10 @@ use super::health::{Probe, Sign, StreamHealth};
 use super::peaks::PeakAcc;
 use crate::task::run_blocking;
 
+/// Format of the take [`start_recording`] has begun, and of the WAV
+/// [`stop_recording`] writes from it: the device's sample rate, and the
+/// device's channel count, or 2 when the channel map is on and the source is
+/// not a loopback.
 #[derive(Clone, Serialize)]
 pub struct RecordStartInfo {
     pub sample_rate: u32,
@@ -214,12 +218,16 @@ impl Capture {
     }
 }
 
+/// Set the capture gain, 0–2 (clamped; 1 leaves the signal as it is). The
+/// gain is applied before the samples are stored, so it is in the recording,
+/// and a take in progress follows from its next buffer on.
 #[tauri::command(async)]
 pub fn set_input_volume(volume: f32) {
     // Allow up to +6 dB (~2.0) for quiet mics.
     INPUT_VOLUME.store(volume.clamp(0.0, 2.0).to_bits(), Ordering::Relaxed);
 }
 
+/// The capture gain in use, 0–2. See [`set_input_volume`].
 #[tauri::command(async)]
 pub fn get_input_volume() -> f32 {
     current_input_volume()
@@ -721,11 +729,17 @@ fn live_peaks(
     (duration, peaks.range_to_buckets(buckets, start_frame, end_frame))
 }
 
+/// Peak of the buffer the device delivered last, 0–1, after the capture
+/// gain. `0` when nothing is being recorded. While a recording runs the same
+/// value goes out as the `record_level` event about every 50 ms.
 #[tauri::command]
 pub fn get_record_level() -> f32 {
     f32::from_bits(LEVEL.load(Ordering::Relaxed))
 }
 
+/// Whether a take is in progress. Reads a flag and never waits, even while a
+/// start or stop holds the recorder's lock. The flag turns true once the
+/// device stream runs and false as soon as a stop begins.
 #[tauri::command]
 pub fn is_recording() -> bool {
     RECORDING.load(Ordering::Acquire)

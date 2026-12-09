@@ -5,10 +5,19 @@ import type { ColorOverride } from '~/utils/colorOverride'
 import { contrastRatioHex, relativeLuminance } from '~/utils/contrast'
 import { hexToHsl, hslToHex } from '~/utils/hue'
 
+/**
+ * Contrast ratio text has to reach against its background (WCAG level AA for
+ * normal text). Derived colors are moved until they reach it.
+ */
 export const WCAG_AA = 4.5
 
+/** Which way the background of a derived set goes from the picked ink: darker (`dark`) or lighter (`light`). */
 export type ColorScheme = 'dark' | 'light'
 
+/**
+ * The three colors `deriveMonoSet` makes from one ink pick, all `#rrggbb` of
+ * the same hue. `border` is the pick itself.
+ */
 export type MonoSet = {
   bg: string
   text: string

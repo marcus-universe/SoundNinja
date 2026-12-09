@@ -5,7 +5,7 @@
 //! output device's sample rate and channel layout; starting a sound is then an
 //! `Arc` bump instead of a decoder setup, and seeking is an index jump.
 //!
-//! Files whose decoded form would exceed [`PcmCache::max_entry`] are never
+//! Files whose decoded form would exceed `PcmCache::max_entry` are never
 //! kept; they play through the progressive pump in [`super::stream`].
 
 use std::collections::{HashMap, HashSet};
@@ -439,6 +439,8 @@ pub(crate) fn set_pinned(paths: &[String]) {
     }
 }
 
+/// Drop every cached buffer of `path`, whatever format it was decoded to.
+/// A sound that is playing keeps its samples: it holds its own reference.
 pub fn invalidate(path: &str) {
     if let Ok(mut c) = cache().lock() {
         c.invalidate_path(path);
@@ -452,12 +454,18 @@ pub fn evict_idle(keep: &[String]) {
     }
 }
 
+/// Drop every cached buffer, pinned ones included. The pin list and the
+/// limits stay as they are.
 pub fn clear() {
     if let Ok(mut c) = cache().lock() {
         c.clear();
     }
 }
 
+/// Set the budgets in bytes: `max_total` for the whole cache, `max_entry` for
+/// one decoded file. Applied at once: buffers over the new per-file limit are
+/// dropped, then the least recently used ones until the total fits. The
+/// values are taken as given, without a lower or upper bound.
 pub fn set_limits(max_total: usize, max_entry: usize) {
     if let Ok(mut c) = cache().lock() {
         c.set_limits(max_total, max_entry);

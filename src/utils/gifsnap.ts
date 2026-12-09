@@ -166,6 +166,15 @@ async function fetchPage(url: string, key: string, requestedPage: number): Promi
   }
 }
 
+/**
+ * Searches GifSnap: 24 results per page, pages counted from 1. The query is
+ * trimmed, lowercased and its runs of whitespace reduced to one space.
+ *
+ * An answer is kept for 24 hours, in memory and through the saver given to
+ * `attachGifsnapCache`; within that time the same page is not requested
+ * again. Otherwise the backend fetches it (Tauri command `http_get_text`).
+ * Rejects on a network or HTTP error and when the answer is not JSON.
+ */
 export function searchGifsnap(q: string, page = 1): Promise<KlipyPage> {
   const query = normalizeQuery(q)
   return fetchPage(
@@ -175,6 +184,7 @@ export function searchGifsnap(q: string, page = 1): Promise<KlipyPage> {
   )
 }
 
+/** GifSnap's trending GIFs. Cached and fetched like `searchGifsnap`. */
 export function trendingGifsnap(page = 1): Promise<KlipyPage> {
   return fetchPage(
     apiUrl('gifs/trending', { page: String(page), limit: String(PAGE_SIZE) }),

@@ -100,6 +100,9 @@ impl SampleSource {
     }
 }
 
+/// The hound reader behind [`SampleSource::Wav`], with the sample format it
+/// needs to turn what it reads into f32. Made by [`SampleSource::open`]; a
+/// `.wav` file hound cannot open goes to rodio instead.
 pub(crate) struct WavSource {
     reader: hound::WavReader<BufReader<File>>,
     bits: u16,

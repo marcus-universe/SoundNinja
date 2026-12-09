@@ -40,6 +40,11 @@ const SAVES: readonly ProjectOpKind[] = ['save', 'saveAs']
  */
 const LOADS: readonly ProjectOpKind[] = ['open']
 
+/**
+ * The project operation that runs now and what is known of its progress.
+ * `save` and `measured` are only kept up to date for a save or Save As,
+ * `phase` only for an open.
+ */
 export interface RunningOp {
   kind: ProjectOpKind
   /** Progress of a save, as far as the backend reports it. */
@@ -78,6 +83,11 @@ interface Private {
 const sameNotes = (notes: SaveNotes | null): string | null => (notes ? JSON.stringify(notes) : null)
 const privates = new WeakMap<object, Private>()
 
+/**
+ * The store described at the top of this file. `startProjectActivity`
+ * (`utils/projectActivity`), started once by the main window, calls its
+ * actions whenever the session or the project store has something to report.
+ */
 export const useProjectActivityStore = defineStore('projectActivity', {
   state: () => ({
     /** The project operation running now. */

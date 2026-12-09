@@ -10,6 +10,11 @@ import {
   type ThemeGifOverlay,
 } from '~/utils/themeTokens'
 
+/**
+ * A built-in theme: the id the project setting `theme` stores, the name the
+ * theme lists show, the full set of colors, and the strength of the color
+ * wash over image buttons that goes with them.
+ */
 export type ThemePreset = {
   id: string
   label: string
@@ -54,8 +59,13 @@ function preset(
   }
 }
 
+/**
+ * The built-in themes, in the order the settings and the Theme Creator list
+ * them. The ids are stored in project files: a project whose id is no longer
+ * found here opens with the default theme (see `normalizeThemeId`).
+ */
 export const THEME_PRESETS: ThemePreset[] = [
-  preset('soundninja', 'SoundNinja', {
+  preset('soundninja', 'Sound Ninja', {
     primaryColor: '#00d4ff',
     bg: '#222831',
     bg2: '#1a1e25',
@@ -63,7 +73,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     btnBgHover: '#434e5f',
     btnText: '#eeeeee',
   }, { gifOverlay: 0.72, gifOverlayHover: 0.38 }),
-  preset('soundninja-light', 'SoundNinja-Light', {
+  preset('soundninja-light', 'Sound Ninja Light', {
     primaryColor: '#0088aa',
     bg: '#eeeeee',
     bg2: '#d4d4d4',
@@ -129,6 +139,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   }, { gifOverlay: 0.68, gifOverlayHover: 0.32 }),
 ]
 
+/** The preset a missing, unknown or legacy theme id falls back to. */
 export const DEFAULT_THEME_ID = 'soundninja'
 
 const LEGACY_THEME_IDS = new Set([
@@ -139,6 +150,7 @@ const LEGACY_THEME_IDS = new Set([
   'dark-pink',
 ])
 
+/** The built-in theme with this id. Undefined for `custom`, for a theme file (`file:<name>`) and for an id that is not known. */
 export function getPreset(id: string): ThemePreset | undefined {
   return THEME_PRESETS.find((p) => p.id === id)
 }

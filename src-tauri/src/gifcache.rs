@@ -30,6 +30,9 @@ pub struct GifCacheEntry {
     pub poster_path: String,
 }
 
+/// Folder of the image cache: `gif-cache` in the app's cache directory,
+/// created when missing. `gif_cache_clear` deletes every file in it; images
+/// that have to outlive that go to `library_dir`.
 pub(crate) fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
@@ -82,6 +85,8 @@ pub(crate) fn store_files(
     })
 }
 
+/// File extension an image of this mime type is stored under. Anything that is
+/// not WebP, PNG or JPEG, an empty mime included, is taken to be a GIF.
 pub(crate) fn extension_for(mime: &str) -> &'static str {
     match mime {
         "image/webp" => "webp",

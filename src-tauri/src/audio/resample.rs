@@ -1,6 +1,6 @@
 //! Sample-rate and channel conversion shared by the PCM cache and the pump.
 //!
-//! Both paths feed the same [`FormatConverter`], so a clip sounds the same
+//! Both paths feed the same `FormatConverter`, so a clip sounds the same
 //! whether it was warmed into the cache or started cold. Nothing here runs in
 //! the audio callback.
 

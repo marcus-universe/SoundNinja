@@ -3,7 +3,9 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { useAppSettingsStore } from '~/stores/appSettings'
 import { useJsonHandelingStore } from '~/stores/jsonHandeling'
-import { isRemote } from '~/utils/runtime'
+import { requestPlay, requestStop, requestStopAll } from '~/utils/boardCommands'
+import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
+import { THEME_STYLE_ID } from '~/utils/themeDom'
 import { THEME_INLINE_VARS } from '~/utils/themeTokens'
 
 /** App settings mirrored to browsers. Locale and UI scale stay on the device. */
@@ -36,11 +38,25 @@ export const WEBUI_SETTING_KEYS = [
 
 type SettingKey = (typeof WEBUI_SETTING_KEYS)[number]
 
+/**
+ * Connection of a browser to the desktop, as the web UI's status line shows
+ * it. `connecting`, `open`, `closed` and `rejected` (the access code was
+ * refused) are reported by the bridge script. `hostDown`: the server is
+ * reachable, but the desktop window is not mirroring the board.
+ *
+ * Only `bootRemoteSession` changes it; in the desktop window it stays
+ * `connecting`.
+ */
 export const remoteLink = reactive({
   state: 'connecting' as 'connecting' | 'open' | 'closed' | 'rejected' | 'hostDown',
 })
 
 let applying = false
+/**
+ * True while a snapshot or patch from the desktop is being written into the
+ * stores. The `remoteMirror` plugin asks, so that store actions run by that
+ * are not sent back to the desktop as if the user had made them.
+ */
 export function isApplyingRemote() {
   return applying
 }
@@ -133,9 +149,18 @@ async function publish(kind: string, payload: unknown) {
   }
 }
 
+/**
+ * Sends the theme as it is applied right now to the browsers (Tauri command
+ * `webui_publish`, kind `theme`): the CSS of the `sn-custom-theme` style
+ * element and every CSS variable set inline on the root element.
+ * `--ui-scale` and `--topbar_height` are left out; they belong to the device.
+ *
+ * The theme lives in the DOM, where the store mirror does not see it, so
+ * this is called after every theme change. Does nothing in a browser.
+ */
 export function publishThemeFromDom() {
   if (isRemote || typeof document === 'undefined') return
-  const css = document.getElementById('sn-custom-theme')?.textContent || ''
+  const css = document.getElementById(THEME_STYLE_ID)?.textContent || ''
   const style = document.documentElement.style
   const vars: Record<string, string> = {}
   for (let i = 0; i < style.length; i++) {
@@ -225,7 +250,7 @@ function applyThemeMsg(theme: { css?: string; vars?: Record<string, string> } | 
     if (name === '--ui-scale' || name === '--topbar_height') continue
     root.style.setProperty(name, String(value))
   }
-  let el = document.getElementById('sn-custom-theme')
+  let el = document.getElementById(THEME_STYLE_ID)
   const css = theme.css || ''
   if (!css) {
     el?.remove()
@@ -233,7 +258,7 @@ function applyThemeMsg(theme: { css?: string; vars?: Record<string, string> } | 
   }
   if (!el) {
     el = document.createElement('style')
-    el.id = 'sn-custom-theme'
+    el.id = THEME_STYLE_ID
     document.head.appendChild(el)
   }
   el.textContent = css
@@ -280,7 +305,7 @@ function onRemoteMessage(msg: {
       applying = false
       if (!sawSnapshot) {
         sawSnapshot = true
-        const saved = localStorage.getItem('sn-remote-locale')
+        const saved = localStorage.getItem(REMOTE_LOCALE_KEY)
         const hostLocale = typeof settings.locale === 'string' ? settings.locale : ''
         if (!saved && hostLocale) void hooks.setLocale(hostLocale)
         const fonts = appSettings.fontsPath
@@ -307,6 +332,18 @@ function onRemoteMessage(msg: {
   }
 }
 
+/**
+ * Browser side of the web UI: starts taking the board from the desktop.
+ * Listens to the bridge script's `sn-webui` and `sn-webui-status` window
+ * events, works through the messages that arrived before the app was up, and
+ * writes snapshots and patches into the project and settings stores.
+ *
+ * `onReady` is called after every snapshot and when the connection is closed
+ * or rejected; the caller ends its splash screen there. `setLocale` is called
+ * once, with the desktop's language, when this browser has none saved.
+ *
+ * Call it once, in a browser only. The listeners are never removed.
+ */
 export function bootRemoteSession(hooks: { setLocale: (code: string) => Promise<void> | void; onReady: () => void }) {
   document.documentElement.classList.add('sn-remote')
   const onMsg = (e: Event) => onRemoteMessage((e as CustomEvent).detail || {}, hooks)
@@ -420,15 +457,14 @@ async function onHostMessage(msg: {
     return
   }
   if (msg.type === 'play' && typeof msg.id === 'string' && msg.id) {
-    window.dispatchEvent(new CustomEvent('sn:play-sound-id', { detail: msg.id }))
+    requestPlay(msg.id)
     return
   }
   if (msg.type === 'stop') {
     if (typeof msg.id === 'string' && msg.id) {
-      window.dispatchEvent(new CustomEvent('sn:stop-sound-id', { detail: msg.id }))
+      requestStop(msg.id)
     } else {
-      invoke('stop_all').catch(() => {})
-      window.dispatchEvent(new CustomEvent('sn:stop-all'))
+      requestStopAll()
     }
   }
 }
@@ -495,4 +531,5 @@ export function startWebuiHost(): () => void {
   }
 }
 
+/** Name of one app setting that is mirrored to browsers: a member of `WEBUI_SETTING_KEYS`. */
 export type { SettingKey }

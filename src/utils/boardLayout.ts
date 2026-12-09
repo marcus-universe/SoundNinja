@@ -27,6 +27,11 @@ export function soundOrderOnTab(sound: SoundFile, tab: string): number {
   return sound.tabIndexes?.[tab] ?? 0
 }
 
+/**
+ * Writes what `soundOrderOnTab` reads: `sound.index` on "All",
+ * `sound.tabIndexes[tab]` on any other tab. Does not check that the sound is
+ * on the tab or that the number is still free there.
+ */
 export function setSoundOrderOnTab(sound: SoundFile, tab: string, order: number): void {
   if (tab === 'All') {
     sound.index = order

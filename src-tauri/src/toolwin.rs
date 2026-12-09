@@ -1,3 +1,9 @@
+//! Secondary windows: Record Editor, Theme Creator, Now Playing.
+//!
+//! They are built here instead of with the JS window API because a window on
+//! WebView2 only comes alive when it is created with the main window's
+//! browser arguments, see `main_browser_args`.
+
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -16,6 +22,11 @@ fn main_browser_args(app: &AppHandle) -> String {
         .unwrap_or_default()
 }
 
+/// What the frontend asks `open_tool_window` to build. `label` identifies the
+/// window: while one with that label exists it is shown and focused, and the
+/// rest of the spec is ignored. `url` is a route of the app (`#/theme-creator`),
+/// sizes are inner sizes, and a minimum size is applied only when both
+/// `min_width` and `min_height` are given.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolWindowSpec {

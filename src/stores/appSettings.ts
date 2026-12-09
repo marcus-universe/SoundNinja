@@ -20,6 +20,7 @@ import {
 } from '~/utils/hotkeys'
 import { attachGifsnapCache } from '~/utils/gifsnap'
 import { applyUiScale, clampUiScale } from '~/utils/runtime'
+import { joinOsPath } from '~/utils/pathPortability'
 
 const DEFAULT_RECENT_LIMIT = 30
 
@@ -31,8 +32,27 @@ function normalizeAutosaveInterval(value: unknown): number {
   return (AUTOSAVE_INTERVALS as readonly number[]).includes(n) ? n : 0
 }
 
+/**
+ * How the window is framed. `styled`: the app draws its own title bar and
+ * menu. `system`: the OS decorations and the native menu. Stored as the app
+ * setting `titlebarMode`.
+ */
 export type TitlebarMode = 'styled' | 'system'
 
+/**
+ * Settings of the app itself, as opposed to those of a project: data
+ * folders, language, window chrome, audio devices, hotkeys, the remote and
+ * web UI servers, the recent projects.
+ *
+ * `load` reads them from the `settings` table of `app-config.db`. Each `set`
+ * action changes the state and writes its row at once; some also apply the
+ * value (start or stop a server, tell the audio backend, change the window
+ * chrome and tell the other windows through the `sn:chrome-changed` event).
+ *
+ * A browser that shows the web UI never calls `load`. There the settings
+ * named in `WEBUI_SETTING_KEYS` are filled in from the desktop (see
+ * `webuiHost`).
+ */
 export const useAppSettingsStore = defineStore('appSettings', {
   state: () => ({
     projectsPath: '',
@@ -778,10 +798,9 @@ export const useAppSettingsStore = defineStore('appSettings', {
   },
 })
 
+/** `child` under `base`; a base that is not known yet leaves the child as it is. */
 function joinPath(base: string, child: string): string {
-  if (!base) return child
-  const sep = base.includes('\\') ? '\\' : '/'
-  return base.replace(/[\\/]+$/, '') + sep + child
+  return base ? joinOsPath(base, child) : child
 }
 
 function parseStringList(raw: string | undefined): string[] {

@@ -103,35 +103,32 @@
 </template>
 
 <script setup>
-import { readTextFile, rename, BaseDirectory } from '@tauri-apps/plugin-fs'
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog'
-import { emit, listen as tauriListen } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openPath } from '@tauri-apps/plugin-opener'
+import { useAppHotkeys } from '~/composables/useAppHotkeys'
+import { useAppTheme } from '~/composables/useAppTheme'
+import { useProjectBoot } from '~/composables/useProjectBoot'
+import { RESOLVE_CONFLICT_EVENT } from '~/composables/useProjectStatus'
+import { useRecordEditorBridge } from '~/composables/useRecordEditorBridge'
+import { useRemoteControl } from '~/composables/useRemoteControl'
+import { createSoundErrorGate, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
+import { guardWindowClose } from '~/utils/closeGuard'
 import {
-  defaultSettings, defaultMeta, inspectProject, isProjectChanged, loadGifBlobsByIds, readProject,
+  defaultMeta, isProjectChanged, loadGifBlobsByIds, readProject,
   saveConfig, saveMeta, upsertGifBlob, withProjectDb,
 } from '~/utils/db'
+import { errorText } from '~/utils/errorText'
+import { watchFileDrop } from '~/utils/fileDrop'
+import { pickAudioFilesAndPresent, pickFoldersAndPresent } from '~/utils/importDrop'
+import { resolveAppLocale } from '~/utils/locales'
+import { applyPlatformEffects } from '~/utils/osName'
+import { joinOsPath } from '~/utils/pathPortability'
+import { initPerf } from '~/utils/perf'
+import { startProjectActivity } from '~/utils/projectActivity'
 import { openProjectFlow, resolveSaveConflict, settleUnsavedChanges } from '~/utils/projectOpen'
-import { projectOpsBusy, whenProjectOpsIdle } from '~/utils/projectSession'
-import { eventToCombo } from '~/utils/hotkeys'
 import {
-  buildPortableExport,
-  resolveImportedPaths,
-  uniqueProjectFolderName,
-} from '~/utils/soundboardZip'
-import { getPreset, normalizeThemeId } from '~/utils/themePresets'
-import {
-  applyThemeTokens,
-  THEME_INLINE_VARS,
-  parseThemeCss,
-  buildThemeCss,
-  parseThemeName,
-  THEME_TOKEN_DEFAULTS,
-} from '~/utils/themeTokens'
-import {
-  createProjectFolder,
   listProjects,
   pickProjectFile,
   pickSaveProjectFile,
@@ -139,17 +136,15 @@ import {
   parentDir,
   safeProjectName,
 } from '~/utils/projects'
-import { presentImportPaths, pickAudioFilesAndPresent, pickFoldersAndPresent } from '~/utils/importDrop'
-import { getCurrentWebview } from '@tauri-apps/api/webview'
-import { resolveAppLocale } from '~/utils/locales'
-import { publishRemoteState } from '~/utils/remote'
 import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
-import { createSoundErrorGate, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
-import { bootRemoteSession, publishThemeFromDom, startWebuiHost } from '~/utils/webuiHost'
-import { startProjectActivity } from '~/utils/projectActivity'
-import { RESOLVE_CONFLICT_EVENT } from '~/composables/useProjectStatus'
-import { applyPlatformEffects, sameFilePath } from '~/utils/osName'
-import { initPerf } from '~/utils/perf'
+import {
+  buildPortableExport,
+  resolveImportedPaths,
+  uniqueProjectFolderName,
+} from '~/utils/soundboardZip'
+import { createListen } from '~/utils/tauriEvents'
+import { createTeardown } from '~/utils/teardown'
+import { bootRemoteSession } from '~/utils/webuiHost'
 
 const jsonStore = useJsonHandelingStore()
 const appStore = useAppStore()
@@ -168,13 +163,23 @@ applyPlatformEffects()
  * when the window goes away, but leaving these dangling kept handlers alive
  * across window recreation.
  */
-const teardown = []
+const teardown = createTeardown()
+const listen = createListen(teardown)
 
-/** `listen()` whose handle is released automatically on unmount. */
-function listen(event, handler) {
-  const p = tauriListen(event, handler)
-  p.then((unlisten) => teardown.push(unlisten)).catch(() => {})
-  return p
+// The parts of the main window that have a file of their own. Created here,
+// during setup; each is started from `onMounted` once its turn has come.
+const { applyProjectTheme, listenToThemeCreator } = useAppTheme()
+const { createFreshProject, openStartupProject } = useProjectBoot()
+const { listenToRecordEditor } = useRecordEditorBridge()
+const remoteControl = useRemoteControl()
+const hotkeys = useAppHotkeys({
+  save: () => { void handleMenuSave() },
+  saveAs: () => { void handleMenuSaveAs() },
+})
+
+/** What to show for something thrown, see `errorText`. */
+function describeError(e) {
+  return errorText(e, t('common.unknownError'))
 }
 
 const updateDialogRef = ref(null)
@@ -197,252 +202,11 @@ const splashLabel = ref('')
 const languagePickerOpen = ref(false)
 const languagePickerInitial = ref('en')
 let languagePickerResolve = null
-let unlistenChrome = null
 if (import.meta.client) {
   try { isMain.value = getCurrentWindow().label === 'main' } catch { /* non-tauri */ }
   if (!isMain.value) {
     // Fallback if page mount event is missed.
     setTimeout(() => { toolReady.value = true }, 800)
-  }
-}
-
-function joinPath(base, ...parts) {
-  const sep = base.includes('\\') ? '\\' : '/'
-  return [base.replace(/[\\/]+$/, ''), ...parts].join(sep)
-}
-
-/** True when native text undo should win over soundboard undo. */
-function isEditableTarget(el) {
-  if (!el || typeof el !== 'object') return false
-  const tag = el.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
-  if (el.isContentEditable) return true
-  return typeof el.closest === 'function' && !!el.closest('[contenteditable="true"]')
-}
-
-/** Coalesce menu-accelerator + window keydown double-fires. */
-let lastHistoryActionAt = 0
-function runHistoryAction(fn) {
-  const now = Date.now()
-  if (now - lastHistoryActionAt < 80) return
-  lastHistoryActionAt = now
-  fn()
-}
-
-function runAppHotkey(action) {
-  if (action === 'save') handleMenuSave()
-  else if (action === 'saveAs') handleMenuSaveAs()
-  else if (action === 'undo') jsonStore.undo()
-  else if (action === 'redo') jsonStore.redo()
-  else if (action === 'search') window.dispatchEvent(new CustomEvent('sn:activate-search'))
-  else if (action === 'stopAll') {
-    invoke('stop_all').catch(() => {})
-    window.dispatchEvent(new CustomEvent('sn:stop-all'))
-  }
-}
-
-function playSoundById(soundId) {
-  if (!soundId) return
-  window.dispatchEvent(new CustomEvent('sn:play-sound-id', { detail: soundId }))
-}
-
-function stopSoundById(soundId) {
-  if (!soundId) return
-  window.dispatchEvent(new CustomEvent('sn:stop-sound-id', { detail: soundId }))
-}
-
-function handleRemoteCommand(payload) {
-  const action = payload?.action
-  const id = typeof payload?.id === 'string' ? payload.id : ''
-  if (action === 'trigger') {
-    playSoundById(id)
-    return
-  }
-  if (action === 'stop') {
-    if (id) stopSoundById(id)
-    else {
-      invoke('stop_all').catch(() => {})
-      window.dispatchEvent(new CustomEvent('sn:stop-all'))
-    }
-  }
-}
-
-let remotePublishTimer = null
-function scheduleRemotePublish() {
-  if (remotePublishTimer) clearTimeout(remotePublishTimer)
-  remotePublishTimer = setTimeout(() => {
-    remotePublishTimer = null
-    if (!appSettings.remoteEnabled) return
-    publishRemoteState(jsonStore.configFile?.files).catch(() => {})
-  }, 150)
-}
-
-function onHotkeyKeydown(e) {
-  const combo = eventToCombo(e)
-  if (!combo) return
-  const map = appSettings.hotkeys || {}
-  const searchCombo = map.search
-  if (searchCombo && searchCombo === combo) {
-    e.preventDefault()
-    e.stopPropagation()
-    runHistoryAction(() => runAppHotkey('search'))
-    return
-  }
-  if (isEditableTarget(e.target) || isEditableTarget(document.activeElement)) return
-  for (const action of Object.keys(map)) {
-    if (map[action] && map[action] === combo) {
-      e.preventDefault()
-      runHistoryAction(() => runAppHotkey(action))
-      return
-    }
-  }
-  if (appSettings.soundTriggersGlobal) return
-  const triggers = jsonStore.configFile?.settings?.soundHotkeys || []
-  const hit = triggers.find((row) => row.combo && row.combo === combo && row.soundId)
-  if (hit) {
-    e.preventDefault()
-    playSoundById(hit.soundId)
-  }
-}
-
-async function syncGlobalSoundHotkeys() {
-  const bindings = (jsonStore.configFile?.settings?.soundHotkeys || [])
-    .filter((row) => row.combo && row.soundId)
-    .map((row) => ({ combo: row.combo, soundId: row.soundId }))
-  try {
-    await invoke('set_global_sound_hotkeys', {
-      enabled: !!appSettings.soundTriggersGlobal,
-      bindings,
-    })
-  } catch (e) {
-    console.error('Failed to sync global sound hotkeys', e)
-  }
-}
-
-/** Migrate old JSON config shape to the current schema. */
-function migrateConfig(obj) {
-  if (Array.isArray(obj.tabList) && obj.tabList.length > 0 && typeof obj.tabList[0] === 'string') {
-    obj.tabList = obj.tabList.map((name) => ({ name }))
-  }
-  if (obj.settings && typeof obj.settings.hue === 'number' && !obj.settings.theme) {
-    obj.settings.theme = 'soundninja'
-    delete obj.settings.hue
-  }
-  return obj
-}
-
-function toProjectConfig(obj) {
-  return {
-    settings: { ...defaultSettings(), ...(obj.settings ?? {}) },
-    tabList: obj.tabList ?? [],
-    files: obj.files ?? [],
-    separators: obj.separators ?? [],
-    tags: obj.tags ?? [],
-  }
-}
-
-// ── Project bootstrap ─────────────────────────────────────────────────────────
-// Opens a project (converting old formats on request) and records it as recent.
-// Resolves false when the user cancelled.
-function openProjectPath(dbPath, opts) {
-  return openProjectFlow(dbPath, opts)
-}
-
-/** `base`, or `base 2`, `base 3`… : the first name no project folder has yet. */
-async function freeProjectName(base) {
-  const existing = await listProjects(appSettings.projectsPath)
-  const names = new Set(existing.map((p) => safeProjectName(p.name).toLowerCase()))
-  let name = base
-  let n = 2
-  while (names.has(safeProjectName(name).toLowerCase())) name = `${base} ${n++}`
-  return name
-}
-
-async function createFreshProject() {
-  const name = await freeProjectName(t('common.newProject'))
-  const dbPath = await createProjectFolder(appSettings.projectsPath, name)
-  await openProjectPath(dbPath, { settleUnsaved: false, create: true })
-}
-
-async function bootstrapProject() {
-  // 1. Re-open the last project when it still exists.
-  const last = appSettings.lastProjectPath
-  // In use by another program, unreadable, damaged without a backup: say so
-  // and go on, so the app does not run without a project to save to.
-  const report = (e) => {
-    console.error('Failed to open a project at startup', e)
-    appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${formatError(e)}`)
-  }
-  let tried = false
-  if (last) {
-    try {
-      if (await invoke('path_exists_abs', { path: last })) {
-        tried = true
-        if (await openProjectPath(last, { settleUnsaved: false })) return
-      }
-    } catch (e) {
-      report(e)
-    }
-  }
-  // 2. First launch after upgrade — migrate the old AppData config.json.
-  if (!last && await tryMigrateOldConfig()) return
-  // 3. Otherwise open/create the Default project.
-  const dbPath = await createProjectFolder(appSettings.projectsPath, 'Default')
-  let defaultUnavailable = tried && sameFilePath(dbPath, last)
-  if (!defaultUnavailable) {
-    try {
-      if (await openProjectPath(dbPath, { settleUnsaved: false, create: true })) return
-    } catch (e) {
-      defaultUnavailable = true
-      report(e)
-    }
-  }
-  // 4. The Default project itself did not open. Use one fixed stand-in, so a
-  //    file that stays out of reach does not add a project at every start.
-  if (defaultUnavailable) {
-    try {
-      const standIn = await createProjectFolder(appSettings.projectsPath, t('common.newProject'))
-      if (await openProjectPath(standIn, { settleUnsaved: false, create: true })) return
-    } catch (e) {
-      report(e)
-    }
-  }
-  // 5. The user declined to convert what was found: start with an empty board.
-  await createFreshProject()
-}
-
-async function tryMigrateOldConfig() {
-  try {
-    const txt = await readTextFile('config.json', { baseDir: BaseDirectory.AppData })
-    const old = migrateConfig(JSON.parse(txt))
-    // Into the Default project when that is still free, never over a project
-    // that is there: the old config stays what it was, an import.
-    let dbPath = await createProjectFolder(appSettings.projectsPath, 'Default')
-    const there = await inspectProject(dbPath)
-    if (there.exists && !there.isNew) {
-      dbPath = await createProjectFolder(appSettings.projectsPath, await freeProjectName('Default'))
-    }
-    try {
-      await jsonStore.importConfig(toProjectConfig(old), dbPath)
-    } catch (e) {
-      // Nothing was switched over and the old file is untouched. Startup goes
-      // on with an empty project, so this has to be said: it is not tried
-      // again once that project is the last one opened.
-      console.error('Failed to bring over the old config', e)
-      appStore.setErrorActive(`${t('project.legacyImportFailed')}\n\n${formatError(e)}`)
-      return false
-    }
-    await appSettings.touchRecent(dbPath, projectNameFromDbPath(dbPath))
-    // Prevent re-migration on future launches.
-    try {
-      await rename('config.json', 'config.migrated.json', {
-        oldPathBaseDir: BaseDirectory.AppData,
-        newPathBaseDir: BaseDirectory.AppData,
-      })
-    } catch { /* non-critical */ }
-    return true
-  } catch {
-    return false
   }
 }
 
@@ -470,7 +234,7 @@ async function saveAndReport(work, { blocking = false } = {}) {
     // The file changed underneath: the store counts the refusal and the
     // question about it (overwrite, copy, reload) is asked from there.
     if (!isProjectChanged(e)) {
-      appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${formatError(e)}`)
+      appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${describeError(e)}`)
     }
     return false
   }
@@ -500,25 +264,35 @@ async function handleMenuNewProject() {
     await createFreshProject()
   } catch (e) {
     console.error('Failed to create project', e)
-    appStore.setErrorActive(`${t('common.failedCreateProject')}\n\n${formatError(e)}`)
+    appStore.setErrorActive(`${t('common.failedCreateProject')}\n\n${describeError(e)}`)
   }
-}
-
-function formatError(e) {
-  if (e == null) return t('common.unknownError')
-  if (typeof e === 'string') return e
-  if (e instanceof Error) return e.message || String(e)
-  try { return JSON.stringify(e) } catch { return String(e) }
 }
 
 async function handleMenuOpenProject() {
   const dbPath = await pickProjectFile()
   if (!dbPath) return
   try {
-    if (await openProjectPath(dbPath)) await applyPersistedTheme(jsonStore.configFile)
+    if (await openProjectFlow(dbPath)) await applyProjectTheme()
   } catch (e) {
     console.error('Failed to open project', e)
-    appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${formatError(e)}`)
+    appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${describeError(e)}`)
+  }
+}
+
+/** A project picked from "Open recent". One that is gone is taken off the list. */
+async function handleMenuOpenRecent(path) {
+  if (!path || typeof path !== 'string') return
+  const stillExists = await invoke('path_exists_abs', { path })
+  if (!stillExists) {
+    await appSettings.removeRecentProject(path)
+    appStore.setErrorActive(t('common.projectGone'))
+    return
+  }
+  try {
+    if (await openProjectFlow(path)) await applyProjectTheme()
+  } catch (err) {
+    console.error('Failed to open project', err)
+    appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${describeError(err)}`)
   }
 }
 
@@ -546,11 +320,6 @@ async function handleMenuSaveAs() {
 
 async function handleMenuImportAudio() {
   await pickAudioFilesAndPresent()
-}
-
-function joinOsPath(base, ...parts) {
-  const sep = base.includes('\\') ? '\\' : '/'
-  return [base.replace(/[\\/]+$/, ''), ...parts].join(sep)
 }
 
 async function handleMenuExportSoundboard() {
@@ -588,7 +357,7 @@ async function handleMenuExportSoundboard() {
     await invoke('export_soundboard_zip', { zipPath, entries: allEntries })
   } catch (e) {
     console.error('Export soundboard failed', e)
-    appStore.setErrorActive(`${t('soundboard.exportFailed')}\n\n${formatError(e)}`)
+    appStore.setErrorActive(`${t('soundboard.exportFailed')}\n\n${describeError(e)}`)
   } finally {
     unlisten()
     projectActivity.endTransfer()
@@ -622,86 +391,31 @@ async function handleMenuImportSoundboard() {
     const dbPath = await invoke('import_soundboard_zip', { zipPath, destDir })
     // Sounds in the archive are stored relative to project.sninja; opening
     // resolves them against the folder the ZIP was unpacked to.
-    if (!(await openProjectPath(dbPath, { settleUnsaved: false }))) return
+    if (!(await openProjectFlow(dbPath, { settleUnsaved: false }))) return
     const opened = jsonStore.currentProjectPath || dbPath
     resolveImportedPaths(jsonStore.configFile, parentDir(opened))
     await jsonStore.persistNow()
     await jsonStore.validateSoundPaths()
     if (jsonStore.missingPaths.length) appStore.setRelinkActive(true)
-    await applyPersistedTheme(jsonStore.configFile)
-    await syncGlobalSoundHotkeys()
+    await applyProjectTheme()
+    await hotkeys.syncGlobalSoundHotkeys()
   } catch (e) {
     console.error('Import soundboard failed', e)
-    appStore.setErrorActive(`${t('soundboard.importFailed')}\n\n${formatError(e)}`)
+    appStore.setErrorActive(`${t('soundboard.importFailed')}\n\n${describeError(e)}`)
   } finally {
     unlisten()
     projectActivity.endTransfer()
   }
 }
 
-// ── Theme application ─────────────────────────────────────────────────────────
-function injectThemeCss(css) {
-  let tag = document.getElementById('sn-custom-theme')
-  if (!tag) { tag = document.createElement('style'); tag.id = 'sn-custom-theme'; document.head.appendChild(tag) }
-  // Normalize legacy light/dark pair themes into flat :root tokens.
-  const parsed = parseThemeCss(css)
-  if (parsed.primaryColor || parsed.bg || parsed.btnBg) {
-    const tokens = { ...THEME_TOKEN_DEFAULTS, ...parsed }
-    const name = parseThemeName(css) || 'theme'
-    // Keep layout extras from the original file by appending after flat rebuild.
-    const flat = buildThemeCss(name, tokens)
-    const layoutRe = /(--font-btn|--font-tab|--font-size-btn|--font-size-tab|--font-size-md|--btn_width|--border-radius|--btn-border-width|--tab-border-width|--button-gap|--btn_padding|--gif-overlay-hover|--gif-overlay|--title-chip-pad-x|--title-chip-pad-y)\s*:\s*([^;]+);/g
-    const extras = []
-    let m
-    while ((m = layoutRe.exec(css)) !== null) extras.push(`  ${m[1]}: ${m[2]};`)
-    tag.textContent = extras.length
-      ? flat.replace(/\n}\s*$/, `\n${extras.join('\n')}\n}`)
-      : flat
-  } else {
-    tag.textContent = css
-  }
-}
-
-// Removes any inline theme CSS variables so an injected <style> theme (custom /
-// file) can take effect (inline styles otherwise outrank :root rules).
-function clearInlineThemeVars() {
-  const root = document.documentElement
-  THEME_INLINE_VARS.forEach((v) => root.style.removeProperty(v))
-}
-
+// A project brings its theme along.
 watch(
   () => jsonStore.currentProjectPath,
   async (path, prev) => {
     if (!isMain.value || !path || path === prev) return
-    await applyPersistedTheme(jsonStore.configFile)
+    await applyProjectTheme()
   },
 )
-
-async function applyPersistedTheme(config) {
-  const s = config?.settings
-  const theme = normalizeThemeId(s?.theme)
-  if (theme === 'custom' || theme.startsWith('file:')) {
-    // Injected-CSS themes define their own vars; clear inline overrides.
-    clearInlineThemeVars()
-    if (theme === 'custom') {
-      if (s?.customCss) injectThemeCss(s.customCss)
-    } else {
-      const filename = theme.slice(5)
-      try {
-        const css = await invoke('read_text_file_abs', { path: joinPath(appSettings.themesPath, filename) })
-        injectThemeCss(css)
-      } catch (e) {
-        console.error('Failed to load persisted theme file', e)
-      }
-    }
-    publishThemeFromDom()
-    return
-  }
-  // Builtin / default: the per-project color model is authoritative.
-  document.getElementById('sn-custom-theme')?.remove()
-  applyThemeTokens(s, getPreset(theme)?.extras)
-  publishThemeFromDom()
-}
 
 async function applyBootLocale(code) {
   const next = resolveAppLocale(code)
@@ -725,58 +439,47 @@ function waitForLanguagePick(initial) {
   })
 }
 
-onMounted(async () => {
-  if (isRemote) {
-    splashLabel.value = t('remoteUi.connecting')
-    const savedLocale = localStorage.getItem(REMOTE_LOCALE_KEY)
-    if (savedLocale) {
-      try { await setLocale(savedLocale) } catch { /* unknown code */ }
-    }
-    bootRemoteSession({
-      setLocale: (code) => setLocale(code),
-      onReady: () => { booting.value = false },
-    })
-    settingsEverOpened.value = true
-    return
-  }
-  splashLabel.value = t('splash.settings')
-  splashPercent.value = 12
-  await appSettings.load()
-  splashPercent.value = 28
+// ── Start ─────────────────────────────────────────────────────────────────────
 
-  unlistenChrome = await listen('sn:chrome-changed', (e) => {
-    const payload = e?.payload
-    if (!payload || typeof payload !== 'object') return
-    appSettings.applyChromeFromEvent(payload)
+/** The web UI in a browser: it has no settings or project of its own, the desktop sends both. */
+async function startRemoteUi() {
+  splashLabel.value = t('remoteUi.connecting')
+  const savedLocale = localStorage.getItem(REMOTE_LOCALE_KEY)
+  if (savedLocale) {
+    try { await setLocale(savedLocale) } catch { /* unknown code */ }
+  }
+  bootRemoteSession({
+    setLocale: (code) => setLocale(code),
+    onReady: () => { booting.value = false },
   })
+  settingsEverOpened.value = true
+}
 
-  if (!isMain.value) {
-    // Theme Creator / Record Editor: apply locale + CSS chrome only.
-    // Do not call set_window_chrome — decorations on all windows recreate HWND on Windows.
-    // Tab list for Record Editor comes via `record_context` events from main.
-    if (appSettings.locale) setLocale(appSettings.locale)
-    appSettings.applyNavbarSide()
-    await appSettings.applyChromeCss()
-    return
-  }
+/**
+ * Record Editor, Theme Creator, Now Playing: language and window chrome only.
+ * Not `set_window_chrome`: changing decorations recreates the window on
+ * Windows. What these windows need of the project reaches them as events.
+ */
+async function startToolWindow() {
+  if (appSettings.locale) setLocale(appSettings.locale)
+  appSettings.applyNavbarSide()
+  await appSettings.applyChromeCss()
+}
 
-  // From here on every save and open is followed, the project opened below
-  // included.
-  teardown.push(startProjectActivity())
-
+/** The language the user chose; on a first start the installer's, else the user is asked. */
+async function startLanguage() {
   if (appSettings.locale) {
     await applyBootLocale(appSettings.locale)
-  } else {
-    let installed = null
-    try { installed = await invoke('read_install_language') } catch { /* ignore */ }
-    const guessed = resolveAppLocale(installed || (typeof navigator !== 'undefined' ? navigator.language : 'en'))
-    if (installed) {
-      await applyBootLocale(guessed)
-    } else {
-      const picked = await waitForLanguagePick(guessed)
-      await applyBootLocale(picked)
-    }
+    return
   }
+  let installed = null
+  try { installed = await invoke('read_install_language') } catch { /* ignore */ }
+  const guessed = resolveAppLocale(installed || (typeof navigator !== 'undefined' ? navigator.language : 'en'))
+  await applyBootLocale(installed ? guessed : await waitForLanguagePick(guessed))
+}
+
+/** Fonts, project and theme, each step named on the splash screen. */
+async function startProject() {
   jsonStore.setAutosave(appSettings.autosave, appSettings.autosaveIntervalSec)
   splashLabel.value = t('splash.fonts')
   splashPercent.value = 48
@@ -785,52 +488,36 @@ onMounted(async () => {
   splashLabel.value = t('splash.project')
   splashPercent.value = 68
   try {
-    await bootstrapProject()
+    await openStartupProject()
   } catch (e) {
     console.error('Failed to bootstrap project', e)
-    appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${formatError(e)}`)
+    appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${describeError(e)}`)
   }
   // One-time: pull audio device/volume prefs out of the project into app-config.db.
   await appSettings.migrateAudioFromProject(jsonStore.configFile?.settings)
   splashLabel.value = t('splash.theme')
   splashPercent.value = 88
-  await applyPersistedTheme(jsonStore.configFile)
+  await applyProjectTheme()
   splashLabel.value = t('splash.ready')
   splashPercent.value = 100
   setTimeout(() => { booting.value = false }, 280)
-  // Developer diagnostics; does nothing unless started with SN_PERF / SN_PERF_SELFTEST.
-  void initPerf()
+}
 
-  // Fetch the settings chunk once the board is up. Opening settings is then
-  // instant, and first paint never waited for it.
-  const whenIdle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 1500))
-  whenIdle(() => { settingsEverOpened.value = true })
-
+/**
+ * The menu only reports what was picked. The native menu and the one in the
+ * HTML title bar emit the same events, so both end here.
+ */
+function listenToMenu() {
   listen('menu_open_settings', () => appStore.setActiveOverlay('settings'))
   listen('menu_open_about', () => appStore.openSettingsTab('about'))
   listen('menu_check_updates', () => {
     updateDialogRef.value?.checkManual?.()
   })
-  listen('menu_undo', () => runHistoryAction(() => jsonStore.undo()))
-  listen('menu_redo', () => runHistoryAction(() => jsonStore.redo()))
+  listen('menu_undo', () => hotkeys.runOnce(() => jsonStore.undo()))
+  listen('menu_redo', () => hotkeys.runOnce(() => jsonStore.redo()))
   listen('menu_new_project', handleMenuNewProject)
   listen('menu_open_project', handleMenuOpenProject)
-  listen('menu_open_recent', async (e) => {
-    const path = e?.payload
-    if (!path || typeof path !== 'string') return
-    const stillExists = await invoke('path_exists_abs', { path })
-    if (!stillExists) {
-      await appSettings.removeRecentProject(path)
-      appStore.setErrorActive(t('common.projectGone'))
-      return
-    }
-    try {
-      if (await openProjectPath(path)) await applyPersistedTheme(jsonStore.configFile)
-    } catch (err) {
-      console.error('Failed to open project', err)
-      appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${formatError(err)}`)
-    }
-  })
+  listen('menu_open_recent', (e) => handleMenuOpenRecent(e?.payload))
   listen('menu_save', handleMenuSave)
   listen('menu_save_as', handleMenuSaveAs)
   listen('menu_import_audio', handleMenuImportAudio)
@@ -838,12 +525,15 @@ onMounted(async () => {
   listen('menu_export_soundboard', handleMenuExportSoundboard)
   listen('menu_import_soundboard', handleMenuImportSoundboard)
   listen('menu_select_project', () => appStore.setSelectProjectActive(true))
-  listen('global_sound_hotkey', (e) => {
-    const id = e?.payload
-    if (typeof id === 'string') playSoundById(id)
-  })
-  // The output device went away or cannot be opened. Without a word about
-  // it, a sound button that lights up and goes out again looks like a bug.
+  listen('menu_open_themes_folder', () => openPath(appSettings.themesPath).catch(() => {}))
+  listen('menu_open_projects_folder', () => openPath(appSettings.projectsPath).catch(() => {}))
+}
+
+/**
+ * The output device went away or cannot be opened. Without a word about it,
+ * a sound button that lights up and goes out again looks like a bug.
+ */
+function listenToSoundErrors() {
   const worthTelling = createSoundErrorGate()
   listen('sound_error', (e) => {
     const error = parseSoundError(e?.payload)
@@ -851,33 +541,20 @@ onMounted(async () => {
     if (!error || appStore.ErrorActive || !worthTelling(error)) return
     appStore.setErrorActive(soundErrorText(error, t))
   })
-  listen('remote_command', (e) => {
-    handleRemoteCommand(e?.payload)
-  })
-  listen('menu_open_themes_folder', () => openPath(appSettings.themesPath).catch(() => {}))
-  listen('menu_open_projects_folder', () => openPath(appSettings.projectsPath).catch(() => {}))
+}
 
-  getCurrentWebview().onDragDropEvent((event) => {
-    const kind = event?.payload?.type
-    if (kind === 'enter' || kind === 'over') {
-      appStore.setDropActive(true)
-    } else if (kind === 'leave') {
-      appStore.setDropActive(false)
-    } else if (kind === 'drop') {
-      appStore.setDropActive(false)
-      const paths = event?.payload?.paths
-      if (Array.isArray(paths) && paths.length) presentImportPaths(paths)
-    }
-  }).then((unlisten) => teardown.push(unlisten)).catch(() => {})
-
-  window.addEventListener('keydown', onHotkeyKeydown, true)
-  await syncGlobalSoundHotkeys()
-  teardown.push(watch(
+/**
+ * Follows the autosave settings and brings up what a save in the background
+ * ran into. These watchers start after an `await`, so Vue no longer binds
+ * them to this component and their stop handles are collected by hand.
+ */
+function watchSaves() {
+  teardown.add(watch(
     () => [appSettings.autosave, appSettings.autosaveIntervalSec],
     () => { jsonStore.setAutosave(appSettings.autosave, appSettings.autosaveIntervalSec) },
   ))
   // A background save that failed must not go unnoticed.
-  teardown.push(watch(
+  teardown.add(watch(
     () => jsonStore.saveError,
     (message) => {
       if (message) appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${message}`)
@@ -886,119 +563,69 @@ onMounted(async () => {
   // A save refused because the file was changed elsewhere: ask what to do.
   // Every refusal asks, also the next Save after the question was put off.
   const askAboutConflict = async () => {
-    if (await resolveSaveConflict()) await applyPersistedTheme(jsonStore.configFile)
+    if (await resolveSaveConflict()) await applyProjectTheme()
   }
-  teardown.push(watch(() => jsonStore.conflictCount, askAboutConflict))
+  teardown.add(watch(() => jsonStore.conflictCount, askAboutConflict))
   // The status button stays on "changed elsewhere" for as long as the
   // question is open, and a click on it puts the question again.
   const askAgain = () => { if (jsonStore.saveConflict) void askAboutConflict() }
   window.addEventListener(RESOLVE_CONFLICT_EVENT, askAgain)
-  teardown.push(() => window.removeEventListener(RESOLVE_CONFLICT_EVENT, askAgain))
+  teardown.add(() => window.removeEventListener(RESOLVE_CONFLICT_EVENT, askAgain))
   // Both can already have happened while the project was opened at startup,
   // before anything was watching.
   if (jsonStore.saveError) {
     appStore.setErrorActive(`${t('common.failedSaveProject')}\n\n${jsonStore.saveError}`)
   }
   if (jsonStore.saveConflict) void askAboutConflict()
-  // Created after an await, so Vue no longer binds them to this instance —
-  // their stop handles have to be collected by hand.
-  teardown.push(watch(
-    () => [
-      appSettings.soundTriggersGlobal,
-      jsonStore.currentProjectPath,
-      JSON.stringify(jsonStore.configFile?.settings?.soundHotkeys || []),
-    ],
-    () => { syncGlobalSoundHotkeys() },
-  ))
+}
 
-  if (appSettings.remoteEnabled) {
-    try { await appSettings.applyRemote() } catch { /* remoteError set in store */ }
-    scheduleRemotePublish()
+onMounted(async () => {
+  if (isRemote) {
+    await startRemoteUi()
+    return
   }
-  // Deep only while the remote is on: off, the getter yields a constant and
-  // nothing is traversed when a sound starts or stops.
-  teardown.push(watch(
-    () => (appSettings.remoteEnabled ? jsonStore.configFile?.files : null),
-    () => { scheduleRemotePublish() },
-    { deep: true },
-  ))
-  teardown.push(watch(
-    () => appSettings.remoteEnabled,
-    (on) => { if (on) scheduleRemotePublish() },
-  ))
+  splashLabel.value = t('splash.settings')
+  splashPercent.value = 12
+  await appSettings.load()
+  splashPercent.value = 28
 
-  teardown.push(startWebuiHost())
-  if (appSettings.webuiEnabled) {
-    try { await appSettings.applyWebui() } catch { /* webuiError set in store */ }
+  // Another window changed the title bar or navbar settings.
+  await listen('sn:chrome-changed', (e) => {
+    const payload = e?.payload
+    if (!payload || typeof payload !== 'object') return
+    appSettings.applyChromeFromEvent(payload)
+  })
+
+  if (!isMain.value) {
+    await startToolWindow()
+    return
   }
 
-  // Prompt to save unsaved changes before the window closes.
-  const mainWindow = getCurrentWindow()
-  let allowClose = false
-  let closing = false
-  mainWindow.onCloseRequested(async (event) => {
-    // Nothing unsaved and nothing being written: let the window go.
-    if (allowClose || (!jsonStore.dirty && !projectOpsBusy())) return
-    event.preventDefault()
-    if (closing) return
-    closing = true
-    try {
-      // Autosave on: flush quietly. Off: Save / Discard / Cancel.
-      if (!(await settleUnsavedChanges())) return
-      // A save or a project switch still under way finishes first.
-      await whenProjectOpsIdle()
-      if (jsonStore.dirty && !(await settleUnsavedChanges())) return
-      allowClose = true
-      await mainWindow.destroy()
-    } finally {
-      closing = false
-    }
-  })
+  // From here on every save and open is followed, the project opened below
+  // included.
+  teardown.add(startProjectActivity())
+  await startLanguage()
+  await startProject()
+  // Developer diagnostics; does nothing unless started with SN_PERF / SN_PERF_SELFTEST.
+  void initPerf()
 
-  // Live theme preview coming from the Theme Creator window.
-  listen('theme_preview', (e) => {
-    if (!e?.payload) return
-    // Inline vars outrank the injected :root rule, so clear them all first, then
-    // inject the preview CSS.
-    clearInlineThemeVars()
-    injectThemeCss(e.payload)
-    publishThemeFromDom()
-  })
-  listen('theme_saved', () => applyPersistedTheme(jsonStore.configFile))
-  // Theme Creator asks for the currently applied theme so it can open showing
-  // exactly what is on screen. Reply with the computed CSS variables.
-  listen('theme_request_current', () => {
-    const cs = getComputedStyle(document.documentElement)
-    const get = (n) => cs.getPropertyValue(n).trim()
-    const payload = {}
-    for (const cssVar of THEME_INLINE_VARS) {
-      payload[cssVar] = get(cssVar)
-    }
-    // Layout extras used by Theme Creator draft.
-    ;[
-      '--font-btn', '--font-tab', '--font-size-btn', '--font-size-tab', '--font-size-md',
-      '--btn_width', '--border-radius', '--btn-border-width', '--tab-border-width', '--button-gap', '--btn_padding',
-      '--gif-overlay', '--gif-overlay-hover',
-      '--title-chip-pad-x', '--title-chip-pad-y',
-    ].forEach((n) => { payload[n] = get(n) })
-    emit('theme_current', payload).catch(() => {})
-  })
-  // Theme Creator "Save & Apply": persist the selected theme, then apply it.
-  listen('theme_apply', async (e) => {
-    const theme = e?.payload?.theme
-    if (!theme) return
-    jsonStore.setTheme(theme)
-    document.getElementById('sn-custom-theme')?.remove()
-    await applyPersistedTheme(jsonStore.configFile)
-  })
+  // Fetch the settings chunk once the board is up. Opening settings is then
+  // instant, and first paint never waited for it.
+  const whenIdle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 1500))
+  whenIdle(() => { settingsEverOpened.value = true })
 
-  // Record Editor: share current tab list / selection with the secondary window.
-  listen('record_request_context', () => {
-    emit('record_context', {
-      currentTab: appStore.currentTab,
-      tabList: (jsonStore.configFile?.tabList || []).map((t) => t.name),
-    }).catch(() => {})
-  })
+  // The board is up. Everything below connects it to the rest: menu, backend,
+  // other windows, the network. The order is the order things may depend on
+  // each other; none of it is needed for the first paint.
+  listenToMenu()
+  listenToSoundErrors()
+  watchFileDrop(teardown)
+  await hotkeys.start(teardown, listen)
+  watchSaves()
+  await remoteControl.start(teardown, listen)
+  guardWindowClose(teardown)
+  listenToThemeCreator(listen)
+  listenToRecordEditor(listen)
 
   // Optional silent update check after startup settles (popup only if update exists).
   if (appSettings.checkUpdatesOnStart !== false) {
@@ -1006,46 +633,8 @@ onMounted(async () => {
       updateDialogRef.value?.checkOnStart?.()
     }, 2500)
   }
-
-  listen('record_import_sound', (e) => {
-    const path = e?.payload?.path
-    const tabs = Array.isArray(e?.payload?.tabs) ? e.payload.tabs : ['All']
-    if (!path || typeof path !== 'string') return
-    const indexLength = jsonStore.configFile.files.length
-    const rawName = typeof e?.payload?.name === 'string' && e.payload.name.trim()
-      ? e.payload.name.trim()
-      : path
-          .replace(/^.*[\\/]/, '')
-          .replace(/\.(wav|mp3|ogg|flac)$/i, '')
-          .replaceAll('_', ' ')
-          .replace(/([A-Z])/g, ' $1')
-          .trim()
-    const name = rawName || t('recordEditor.defaultRecordingName', { count: indexLength + 1 })
-    jsonStore.addFiles([{
-      name,
-      path,
-      volume: 1,
-      tabs,
-      active: false,
-      index: indexLength,
-      tabIndexes: {},
-    }])
-  })
 })
 
-onUnmounted(() => {
-  if (unlistenChrome) {
-    unlistenChrome()
-    unlistenChrome = null
-  }
-  if (isMain.value) {
-    window.removeEventListener('keydown', onHotkeyKeydown, true)
-  }
-  for (const release of teardown.splice(0)) {
-    try { release() } catch { /* already gone */ }
-  }
-  clearTimeout(remotePublishTimer)
-  remotePublishTimer = null
-})
+onUnmounted(() => teardown.run())
 </script>
 

@@ -1,3 +1,16 @@
+//! Playback: one audio thread that owns the output stream and every playing sound.
+//!
+//! Commands never touch the device. They send an [`AudioMsg`] to the thread
+//! started by [`init_audio_thread`], which keeps one device stream open
+//! across sounds and mixes every player into it. With one owner, play, stop
+//! and seek take effect in the order they were sent, and a slow device open
+//! blocks nobody but that thread.
+//!
+//! The thread also looks after its stream. It publishes the stream's format
+//! so sounds are decoded to it and the mixer never resamples, and when the
+//! device goes away it ends what was playing, tells the UI (`sound_error`)
+//! and opens a new stream on the next play.
+
 use rodio::buffer::SamplesBuffer;
 use rodio::{
     self, ChannelCount, DeviceSinkBuilder, MixerDeviceSink, Player, SampleRate, Source,
@@ -26,6 +39,10 @@ fn effective_volume(sound_volume: f32) -> f32 {
     (current_volume() * sound_volume.clamp(0.0, 1.0)).clamp(0.0, 1.0)
 }
 
+/// Set the master volume, 0–1; values outside are clamped. Sounds that are
+/// playing follow at once, later ones start with it. Each sound's own gain is
+/// multiplied on top. The value is stored even when the audio thread is not
+/// running yet.
 #[tauri::command(async)]
 pub fn set_output_volume(volume: f32) {
     let volume = volume.clamp(0.0, 1.0);
@@ -36,6 +53,10 @@ pub fn set_output_volume(volume: f32) {
 
 // --- Duration query ---
 
+/// Length of a sound file in seconds. Comes from the duration cache when the
+/// file was seen before, else from the container headers, without decoding
+/// audio. `0.0` when the container does not say. Fails when the file cannot
+/// be opened or no decoder takes it.
 #[tauri::command(async)]
 pub fn get_sound_duration(sound_path: String) -> Result<f64, String> {
     probe_duration(&sound_path)
@@ -178,6 +199,9 @@ fn unix_millis() -> u64 {
 
 // --- Playing list snapshot (shared with frontend) ---
 
+/// One playing sound as the frontend sees it. The list of these is the
+/// payload of the `playing_changed` event and the answer of
+/// [`get_playing_sounds`]. Times are seconds from the start of the file.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayingInfo {
@@ -224,6 +248,10 @@ fn sync_playing_list(app: &tauri::AppHandle, playing: &[PlayingSound]) {
 
 // --- Audio thread message ---
 
+/// A command for the audio thread. The Tauri commands below send these; the
+/// thread carries them out in the order they were sent, except that of
+/// several seeks for the same sound that it finds waiting at once only the
+/// last one is done.
 pub enum AudioMsg {
     /// Play a sound. `overlap` = keep existing sounds running.
     Play {
@@ -923,6 +951,11 @@ fn seek_playing_slot(
 
 // --- Audio thread ---
 
+/// Start the audio thread and install the channel its commands go through.
+/// Called once from the app's setup; until then every playback command fails
+/// with `Audio thread not initialized`. The thread owns the output stream and
+/// all players and emits `playing_changed`, `sound_finished` and `sound_error`
+/// on `app_handle`. It ends when the channel closes.
 pub fn init_audio_thread(app_handle: tauri::AppHandle) {
     let (tx, rx) = channel::<AudioMsg>();
     *audio_sender().lock().expect("mutex poisoned") = Some(tx);
@@ -1234,6 +1267,20 @@ pub(crate) fn request_prewarm(device_name: &str, host_name: Option<&str>) {
     });
 }
 
+/// Start a sound, or stop it when `active` says its pad is already lit: then
+/// the playing instance of `sound_path` is stopped and `0.0` returned.
+///
+/// Otherwise the file is prepared on the blocking pool (a cache hit, or the
+/// preroll of a decode pump) and queued for the audio thread. Returns the
+/// best known length in seconds, `0.0` when unknown. `overlap` false stops
+/// everything else first. `volume` is the sound's own gain, 0–1, default 1;
+/// `looping` defaults to false.
+///
+/// Fails when the output format cannot be resolved, when the file gives no
+/// samples (it cannot be opened or decoded, or nothing arrives within the
+/// preroll timeout) or when the audio thread is not running. A device that
+/// cannot be opened is not an error here: the audio thread finds out later
+/// and emits `sound_error`, then `sound_finished` for this sound.
 #[tauri::command]
 pub async fn play_sound(
     sound_path: String,
@@ -1256,6 +1303,9 @@ pub async fn play_sound(
     .await
 }
 
+/// Set one sound's own gain, 0–1 (clamped), on every playing instance of
+/// `sound_path`; the master volume is multiplied on top. Does nothing when
+/// the sound is not playing. `Err` only when the audio thread is not running.
 #[tauri::command(async)]
 pub fn set_sound_volume(sound_path: String, volume: f32) -> Result<(), String> {
     send_msg(AudioMsg::SetSoundVolume {
@@ -1264,31 +1314,46 @@ pub fn set_sound_volume(sound_path: String, volume: f32) -> Result<(), String> {
     })
 }
 
+/// Pause `sound_path` where it is. With several instances of it playing,
+/// only the first is paused. A path that is not playing is ignored. `Err`
+/// only when the audio thread is not running.
 #[tauri::command(async)]
 pub fn pause_sound(sound_path: String) -> Result<(), String> {
     send_msg(AudioMsg::PauseOne { path: sound_path })
 }
 
+/// Go on with a sound paused by [`pause_sound`]. Like it, this reaches only
+/// the first playing instance of `sound_path` and ignores unknown paths.
 #[tauri::command(async)]
 pub fn resume_sound(sound_path: String) -> Result<(), String> {
     send_msg(AudioMsg::ResumeOne { path: sound_path })
 }
 
+/// Pause every playing sound where it is. `Err` only when the audio thread
+/// is not running.
 #[tauri::command(async)]
 pub fn pause_all() -> Result<(), String> {
     send_msg(AudioMsg::PauseAll)
 }
 
+/// Go on with every paused sound. `Err` only when the audio thread is not
+/// running.
 #[tauri::command(async)]
 pub fn resume_all() -> Result<(), String> {
     send_msg(AudioMsg::ResumeAll)
 }
 
+/// Stop every playing sound and cancel the decodes still running for them.
+/// The frontend gets one `sound_finished` per sound. `Err` only when the
+/// audio thread is not running.
 #[tauri::command(async)]
 pub fn stop_all() -> Result<(), String> {
     send_msg(AudioMsg::Stop)
 }
 
+/// What is playing, as the audio thread last published it: the same list
+/// the latest `playing_changed` event carried. Positions are as of each
+/// entry's `as_of_ms`, not of this call. Empty when nothing plays.
 #[tauri::command(async)]
 pub fn get_playing_sounds() -> Vec<PlayingInfo> {
     playing_list()
@@ -1297,6 +1362,13 @@ pub fn get_playing_sounds() -> Vec<PlayingInfo> {
         .unwrap_or_default()
 }
 
+/// Move the playhead of `sound_path` to `position_secs` (seconds from the
+/// start of the file); without a path, of the first sound in the playing
+/// list. The position is clamped to just before the end, and to what is
+/// decoded so far while the file is still being decoded. Does nothing when
+/// the sound is not playing. Safe to call in a burst while scrubbing: of the
+/// seeks the audio thread finds waiting for one sound only the last is
+/// carried out.
 #[tauri::command(async)]
 pub fn seek_playing(position_secs: f64, sound_path: Option<String>) -> Result<(), String> {
     send_msg(AudioMsg::Seek {
@@ -1305,6 +1377,9 @@ pub fn seek_playing(position_secs: f64, sound_path: Option<String>) -> Result<()
     })
 }
 
+/// Turn looping on or off for every playing instance of `sound_path`, or
+/// for all playing sounds when no path is given. A looping sound starts
+/// again from the beginning when it ends instead of finishing.
 #[tauri::command(async)]
 pub fn set_playing_loop(looping: bool, sound_path: Option<String>) -> Result<(), String> {
     send_msg(AudioMsg::SetLoop {
@@ -1313,6 +1388,13 @@ pub fn set_playing_loop(looping: bool, sound_path: Option<String>) -> Result<(),
     })
 }
 
+/// Store the L/R channel map (see [`super::channel_map::configure`] for the
+/// arguments) and ask the audio thread to close its stream, so that the next
+/// play opens one that fits.
+///
+/// The stream is only closed while nothing plays. If `enabled` changed with
+/// sounds playing, the next play closes the stream instead and ends them.
+/// Always returns `Ok`.
 #[tauri::command(async)]
 pub fn set_asio_channel_map(
     enabled: bool,

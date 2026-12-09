@@ -1,3 +1,11 @@
+//! Audio: from a file on disk to samples on a device, and back for recording.
+//!
+//! - `decode`, `resample`, `pcm`, `cache`: decode once, keep the samples in the output's format
+//! - `stream`, `peaks`: start playing before a long file is decoded, draw its waveform as it comes
+//! - `playback`, `devices`, `channel_map`, `health`: the audio thread, device lookup, ASIO routing, lost devices
+//! - `record`, `dsp`: recording and the edit sessions of the Record Editor
+//! - `stems`, `roformer`: stem separation (the model code only with the `stems` feature)
+
 pub mod cache;
 pub mod channel_map;
 pub mod decode;

@@ -17,6 +17,8 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::fsx::write_atomic;
 use crate::task::run_blocking;
 
+/// One file of an export: `src` is read from disk and stored in the archive
+/// under the relative path `dest_rel`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ZipCopyEntry {
@@ -24,6 +26,9 @@ pub struct ZipCopyEntry {
     pub dest_rel: String,
 }
 
+/// Payload of `soundboard_export_progress` and `soundboard_import_progress`.
+/// `current` of `total` archive entries are done; `percent` is the same as a
+/// whole number from 0 to 100. Entries count alike whatever their size.
 #[derive(Debug, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct TransferProgress {
@@ -68,6 +73,10 @@ fn emit_progress(app: &AppHandle, event: &str, current: u32, total: u32) {
     );
 }
 
+/// A path inside an archive with `/` as separator, or an error when it could
+/// lead out of the folder it is unpacked to: absolute paths, anything with a
+/// `:` (drive letters), NUL bytes, and empty, `.` or `..` segments are refused.
+/// Applied to the names written on export and to every entry read on import.
 pub(crate) fn sanitize_zip_rel(rel: &str) -> Result<String, String> {
     let norm = rel.replace('\\', "/");
     if norm.starts_with('/') || norm.contains('\0') || norm.contains(':') {
@@ -91,6 +100,9 @@ fn safe_extract_path(dest: &Path, rel: &str) -> Result<PathBuf, String> {
     Ok(out)
 }
 
+/// Creates a folder `soundninja-<milliseconds>` in the system temp directory
+/// and returns its path. An export builds its `project.sninja` there. The
+/// caller removes the folder when done; nothing here cleans it up.
 #[tauri::command(async)]
 pub fn make_temp_dir() -> Result<String, String> {
     let ms = SystemTime::now()
@@ -102,6 +114,12 @@ pub fn make_temp_dir() -> Result<String, String> {
     Ok(dir.to_string_lossy().to_string())
 }
 
+/// Packs `entries` into a ZIP at `zip_path` and emits
+/// `soundboard_export_progress` after each one. An existing file at
+/// `zip_path` is replaced, but only by a complete archive.
+///
+/// Fails when an entry name is not a safe relative path (before anything is
+/// written) or a source file cannot be read; the error names the file.
 #[tauri::command]
 pub async fn export_soundboard_zip(
     app: AppHandle,
@@ -151,6 +169,14 @@ fn write_archive(
     Ok(())
 }
 
+/// Unpacks a soundboard ZIP into a new project folder and returns the path of
+/// the `project.sninja` in it, emitting `soundboard_import_progress` per
+/// entry. The folder is `dest_dir`, or `dest_dir_2`, `dest_dir_3`, … when that
+/// name is taken, so the returned path tells the caller where it ended up.
+///
+/// Fails without leaving a project behind when the archive has no
+/// `project.sninja`, holds an unsafe entry name, or exceeds `IMPORT_LIMITS`.
+/// See `extract_archive` for the details.
 #[tauri::command]
 pub async fn import_soundboard_zip(
     app: AppHandle,

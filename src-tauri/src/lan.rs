@@ -122,6 +122,9 @@ impl Sessions {
     }
 }
 
+/// What one open connection holds to learn that its server stopped. Handed out
+/// by `Sessions::join`; the WebSocket loop of each server waits on
+/// `SessionEnd::ended` next to its socket and closes when that resolves.
 pub(crate) struct SessionEnd {
     generation: watch::Receiver<u64>,
 }

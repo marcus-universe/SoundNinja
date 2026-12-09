@@ -164,6 +164,11 @@ pub(crate) fn pump_waveform(path: &str) -> Option<PumpWaveform> {
 // Public handle
 // ---------------------------------------------------------------------------
 
+/// Handle to one progressive decode, made by [`start`]. Clones share the
+/// pump. It hands out a new [`GrowingSource`] for every play, loop restart
+/// or seek rebuild, all over the same published samples, and says how far
+/// the decode is. Dropping it does not stop the pump thread; [`Self::cancel`]
+/// does.
 #[derive(Clone)]
 pub struct PumpHandle {
     shared: Arc<Shared>,
@@ -278,6 +283,13 @@ fn wait_preroll(shared: &Shared, timeout: Duration) -> Result<(), String> {
 // Growing source (audio callback)
 // ---------------------------------------------------------------------------
 
+/// A rodio [`Source`] over a pump's samples that can be played while the
+/// pump is still decoding. Runs in the audio callback.
+///
+/// When the playhead catches up with the decode it yields silence and keeps
+/// counting, so the position goes on; it ends only once the pump is done and
+/// everything published has been read. A seek never fails: a target past the
+/// decoded part lands on the last decoded frame.
 pub struct GrowingSource {
     shared: Arc<Shared>,
     pos: usize,

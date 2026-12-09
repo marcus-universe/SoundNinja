@@ -16,6 +16,13 @@ static OUT_RIGHT: AtomicU16 = AtomicU16::new(1);
 static IN_LEFT: AtomicU16 = AtomicU16::new(0);
 static IN_RIGHT: AtomicU16 = AtomicU16::new(1);
 
+/// Store the channel map from the settings. The four picks are zero-based
+/// positions in one frame of the device. Nothing is checked here: a pick the
+/// device does not have falls on its last channel when it is used.
+///
+/// The picks reach running streams: playback reads them for every frame,
+/// capture for every buffer. `enabled` does not: it is read when a stream is
+/// opened, when a sound is queued and when a recording starts.
 pub fn configure(enabled: bool, out_left: u16, out_right: u16, in_left: u16, in_right: u16) {
     ENABLED.store(enabled, Ordering::Relaxed);
     OUT_LEFT.store(out_left, Ordering::Relaxed);
@@ -24,14 +31,22 @@ pub fn configure(enabled: bool, out_left: u16, out_right: u16, in_left: u16, in_
     IN_RIGHT.store(in_right, Ordering::Relaxed);
 }
 
+/// Whether playback puts stereo onto the picked pair of output channels.
+/// When true, sounds are decoded as stereo and played through a
+/// [`ChannelScatter`].
 pub fn output_enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
+/// Whether a recording keeps only the picked pair of input channels (see
+/// [`input_picks`]). Reads the same switch as [`output_enabled`]: there is one
+/// for both directions.
 pub fn input_enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
+/// Channel count sounds are decoded to for a device with `device_channels`
+/// channels: 2 while the channel map is on, the device's own count otherwise.
 pub fn mix_channels(device_channels: ChannelCount) -> ChannelCount {
     if output_enabled() {
         ChannelCount::new(2).unwrap_or(device_channels)

@@ -23,6 +23,7 @@ export function wasClickLikeDrag(travelPx: number, heldMs: number): boolean {
   return heldMs <= QUICK_PRESS_MS && travelPx <= QUICK_PRESS_TRAVEL_PX
 }
 
+/** What `createPressTracker` gives back. It follows one press at a time; the board and the tab bar each keep their own. */
 export interface PressTracker {
   /** Start listening on `root`. Returns the stop function. */
   attach(root: HTMLElement): () => void

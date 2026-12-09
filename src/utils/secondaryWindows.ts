@@ -1,7 +1,17 @@
 import { invoke } from '@tauri-apps/api/core'
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { tt } from '~/utils/tt'
 
+/**
+ * What a tool window is built from. Sent to the Tauri command
+ * `open_tool_window`, whose Rust `ToolWindowSpec` it mirrors; the
+ * `decorations` field of that struct is added by `openSecondaryWindow`.
+ *
+ * `label` identifies the window: while one with that label exists it is
+ * shown again and the rest of the spec is ignored. `url` is a route of the
+ * app. Sizes are inner sizes; a minimum applies only when both `minWidth`
+ * and `minHeight` are given. `title` is only used for a label
+ * `openSecondaryWindow` has no translated title for.
+ */
 export type SecondaryWindowSpec = {
   label: string
   url: string
@@ -12,6 +22,7 @@ export type SecondaryWindowSpec = {
   minHeight?: number
 }
 
+/** The Record Editor window, opened from the player bar. Its label also selects the translated title in `openSecondaryWindow`. */
 export const RECORD_EDITOR: SecondaryWindowSpec = {
   label: 'record-editor',
   url: '#/record-editor',
@@ -22,6 +33,7 @@ export const RECORD_EDITOR: SecondaryWindowSpec = {
   minHeight: 560,
 }
 
+/** The Theme Creator window, opened from the settings. */
 export const THEME_CREATOR: SecondaryWindowSpec = {
   label: 'theme-creator',
   url: '#/theme-creator',
@@ -32,6 +44,7 @@ export const THEME_CREATOR: SecondaryWindowSpec = {
   minHeight: 560,
 }
 
+/** The Now Playing window, opened from the player bar. */
 export const PLAYING_LIST: SecondaryWindowSpec = {
   label: 'playing-list',
   url: '#/playing-list',
@@ -90,11 +103,4 @@ export async function openSecondaryWindow(spec: SecondaryWindowSpec): Promise<vo
 
   inflight.set(spec.label, open)
   return open
-}
-
-/** Destroy a secondary window so its WebView2 process is released. */
-export async function destroySecondaryWindow(label: string): Promise<void> {
-  const win = await WebviewWindow.getByLabel(label)
-  if (!win) return
-  await win.destroy()
 }

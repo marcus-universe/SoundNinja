@@ -109,19 +109,25 @@ export interface SaveRequest {
 }
 
 /**
- * Error of an open that was called off because the board of the project
- * still open was changed while the other one was loading. Nothing was
- * replaced; the caller settles the change (save, ask) and opens again.
- */
-/**
  * Source of `_sessionId`. A number is never handed out twice, also not after
  * a project switch was taken back: work started for the project that did not
  * come to be must not pass for work of a later one.
  */
 let sessionCounter = 0
 
+/**
+ * Message of the error `openProject` rejects with when the board of the
+ * project still open was changed while the other one was loading. Nothing
+ * was replaced then; the caller settles the change (save, ask) and opens
+ * again. Test for it with `isEditedDuringOpen`.
+ */
 export const EDITED_DURING_OPEN = 'EDITED_DURING_OPEN'
 
+/**
+ * True for the error of an open that was called off with
+ * `EDITED_DURING_OPEN`. `openProjectFlow` then settles the unsaved change
+ * and opens again.
+ */
 export function isEditedDuringOpen(e: unknown): boolean {
   return (e instanceof Error ? e.message : String(e ?? '')).startsWith(EDITED_DURING_OPEN)
 }
@@ -234,6 +240,21 @@ function compactSearch(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/gi, '')
 }
 
+/**
+ * The open project: its board (`configFile`), the path of its file, the
+ * undo/redo history, and everything about opening and saving it. Despite the
+ * name no JSON file is involved: the project is a SQLite file, read and
+ * written through `utils/db`.
+ *
+ * Changes to sounds, tabs, groups, tags and project settings are made
+ * through the actions, which note the change so that it gets saved (see
+ * `schedulePersist`). Opening, saving, Save As and discarding are queued
+ * through `utils/projectSession` and never overlap.
+ *
+ * In a browser that shows the web UI the board is a copy of the desktop's:
+ * nothing is saved there, and the `remoteMirror` plugin sends the user's
+ * actions to the desktop.
+ */
 export const useJsonHandelingStore = defineStore('JsonHandeling', {
   state: () => ({
     currentProjectPath: null as string | null,
@@ -730,11 +751,6 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
       }
     },
 
-    /** @deprecated legacy no-op kept for the old settings page. */
-    setHue(_val: number) {
-      // hue was replaced by the theme system; intentionally does nothing.
-    },
-
     // ── Persistence ───────────────────────────────────────────────────────────
     /** Remember a user clear so the next save may persist zero sounds. */
     noteIntentionalEmpty() {
@@ -1004,23 +1020,6 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
           throw e
         }
       })
-    },
-
-    updateConfigFile(contents: ProjectConfig) {
-      this.pushBeforeChange()
-      this.configFile = {
-        settings: contents.settings,
-        tabList: contents.tabList ?? [],
-        files: contents.files ?? [],
-        separators: contents.separators ?? [],
-        tags: contents.tags ?? [],
-        ...(this.configFile.extraSettings ? { extraSettings: this.configFile.extraSettings } : {}),
-      }
-      sanitizeConfig(this.configFile)
-      this.normalizeIndexes()
-      this.applyBoardFilter()
-      this.noteIntentionalEmpty()
-      this.writeConfig()
     },
 
     /**
@@ -1733,15 +1732,6 @@ export const useJsonHandelingStore = defineStore('JsonHandeling', {
       this.pushBeforeChange()
       applyBoardLayout(this.configFile, tab, merged)
       this.writeConfig()
-    },
-
-    /**
-     * Rebuild board layout from current positional membership, then densify.
-     * Call after cross-group drops so float anchors never drift.
-     */
-    normalizeBoardOrder(tab: string) {
-      const layout = captureBoardLayout(this.configFile, tab)
-      this.applyBoardLayout(tab, layout)
     },
 
     /** Snapshot orphans + groups with member paths from current positions. */

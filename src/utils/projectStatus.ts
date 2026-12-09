@@ -13,6 +13,7 @@ export const SAVE_SHOWN_AFTER_MS = 400
 export const SAVE_SHOWN_AT_LEAST_MS = 600
 /** Opening a project shows its dialog only when it takes longer than this. */
 export const OPEN_SHOWN_AFTER_MS = 150
+/** Once shown, the dialog of an open stays this long. */
 export const OPEN_SHOWN_AT_LEAST_MS = 300
 /** How long "Saved" stays up after a save the user asked for. */
 export const SAVED_SHOWN_MS = 2000
@@ -25,8 +26,13 @@ export const UNSAVED_SHOWN_AFTER_MS = 1500
 
 /** Steps of opening a project, in order. */
 export const OPEN_PHASES = ['reading', 'locating', 'unpacking', 'finishing'] as const
+/**
+ * One step of opening a project. The project store names the step it has
+ * reached with `reportProjectPhase`; an open starts in `reading`.
+ */
 export type OpenPhase = (typeof OPEN_PHASES)[number]
 
+/** Whether `value` is one of `OPEN_PHASES`. The session hands phases on as plain strings and does not check them. */
 export function isOpenPhase(value: unknown): value is OpenPhase {
   return typeof value === 'string' && (OPEN_PHASES as readonly string[]).includes(value)
 }
@@ -37,6 +43,7 @@ export function isOpenPhase(value: unknown): value is OpenPhase {
  */
 export type StatusBadge = 'saving' | 'conflict' | 'error' | 'warning' | 'saved' | 'unsaved' | 'idle'
 
+/** The facts `statusBadge` picks from. `useProjectStatus` collects them from the stores. */
 export interface StatusInput {
   /** A save is running and has been for long enough to be worth showing. */
   saving: boolean

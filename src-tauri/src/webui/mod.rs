@@ -6,7 +6,7 @@ mod paths;
 mod server;
 
 use paths::{Located, Root};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -17,8 +17,14 @@ use crate::lan::{random_token, Sessions};
 pub(crate) use crate::lan::token_matches;
 
 const BUS_CAP: usize = 256;
+/// Port `webui_status` reports before the server was started for the first
+/// time. The port actually used is the one passed to `webui_start`.
 pub const DEFAULT_PORT: u16 = 7332;
 
+/// State of the web UI server as the frontend gets it. `clients` counts open
+/// WebSocket connections. `token` is the access token in force, which the
+/// server generated itself when `webui_start` was given none; it is empty
+/// until the first start.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebuiStatus {
@@ -51,6 +57,12 @@ struct WebuiInner {
     dev_origin: Option<String>,
 }
 
+/// Everything the web UI server shares with the commands that control it:
+/// port and token, the mirrored board and theme, the folders files may be
+/// served from, the channel that carries messages to the browsers, and the
+/// requests from browsers the desktop has not answered yet.
+///
+/// The app has one, created on first use (`ctl`). Tests build their own.
 pub(crate) struct WebuiCtl {
     inner: Mutex<WebuiInner>,
     bus: broadcast::Sender<Arc<str>>,
@@ -156,26 +168,43 @@ fn snapshot_message(inner: &WebuiInner) -> String {
     .to_string()
 }
 
+/// The access token a request has to present, read anew for every request so
+/// a restart with another token takes effect at once. Empty before the first
+/// start; `token_matches` accepts nothing against an empty token.
 pub(crate) fn current_token(ctl: &WebuiCtl) -> String {
     lock(&ctl.inner).token.clone()
 }
 
+/// The whole mirrored board and theme as one `snapshot` message (JSON text).
+/// A browser gets it as the first message after connecting, and again when
+/// it fell so far behind on the bus that patches were dropped.
 pub(crate) fn take_snapshot(ctl: &WebuiCtl) -> String {
     snapshot_message(&lock(&ctl.inner))
 }
 
+/// A receiver for everything `webui_publish` sends to the browsers from now
+/// on. The bus holds `BUS_CAP` messages; a receiver that falls further behind
+/// gets `Lagged` and has to start over from `take_snapshot`.
 pub(crate) fn subscribe(ctl: &WebuiCtl) -> broadcast::Receiver<Arc<str>> {
     ctl.bus.subscribe()
 }
 
+/// The app handle stored by `webui_start`, `None` before the first start. The
+/// server needs it to read the embedded frontend assets and to emit events.
 pub(crate) fn app_handle(ctl: &WebuiCtl) -> Option<AppHandle> {
     ctl.app.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+/// Origin of the frontend dev server (`devUrl` of the Tauri config, without
+/// a trailing slash) when this is a debug build that has one. The server then
+/// fetches pages from there instead of the embedded assets. Always `None` in
+/// release builds.
 pub(crate) fn dev_origin_now(ctl: &WebuiCtl) -> Option<String> {
     lock(&ctl.inner).dev_origin.clone()
 }
 
+/// Adds `delta` (+1 on connect, -1 on disconnect) to the number of connected
+/// browsers that `webui_status` reports. Never goes below zero.
 pub(crate) fn note_client(ctl: &WebuiCtl, delta: isize) {
     bump_clients(ctl, delta);
 }
@@ -300,6 +329,11 @@ fn merge_prefixes_from_paths(inner: &mut WebuiInner, files: impl Iterator<Item =
     }
 }
 
+/// Hands a message from a browser to the desktop frontend as a `webui_in`
+/// event; the main window runs it (`startWebuiHost` in `src/utils/webuiHost.ts`).
+/// The caller has checked that an action or command is allowed; play and
+/// stop are passed on as they come. Dropped
+/// without a trace when no app handle is stored yet.
 pub(crate) fn emit_in(ctl: &WebuiCtl, msg: Value) {
     let app = app_handle(ctl);
     if let Some(app) = app {
@@ -307,6 +341,14 @@ pub(crate) fn emit_in(ctl: &WebuiCtl, msg: Value) {
     }
 }
 
+/// Waits for the desktop's answer to the command a browser sent under `id`,
+/// which arrives through `webui_reply`. Gives up after 20 seconds with
+/// "Desktop did not answer" and forgets whatever request waits under that id
+/// by then.
+///
+/// The ids are chosen by the browsers and all waiters share one map: a second
+/// request with an id that is still waiting takes its place, and the first
+/// one ends with "Desktop closed the request".
 pub(crate) async fn wait_rpc(ctl: &WebuiCtl, id: u64) -> Result<Value, String> {
     let (tx, rx) = oneshot::channel();
     {
@@ -352,6 +394,17 @@ async fn stop_inner(handle: &WebuiCtl) {
     inner.clients = 0;
 }
 
+/// Starts the web UI server on `port`, on every network interface, and
+/// returns its status. A server that is already running is stopped first and
+/// its browsers are disconnected, so this is also how the port or the token is
+/// changed.
+///
+/// Unlike the Companion API there is always a token: with `token` empty or
+/// `None` a random one is generated. The frontend takes it from the returned
+/// status and saves it in its settings.
+///
+/// Fails for port 0, when the port cannot be bound, and when the system has
+/// no random source for a token. The server is then not running.
 #[tauri::command]
 pub async fn webui_start(
     app: AppHandle,
@@ -400,6 +453,9 @@ pub async fn webui_start(
     Ok(status_now(&handle))
 }
 
+/// Stops the web UI server and disconnects every browser. Returns the status
+/// afterwards. Never fails, also when nothing was running. The mirrored board
+/// and the published folders are kept for the next start.
 #[tauri::command]
 pub async fn webui_stop() -> Result<WebuiStatus, String> {
     let handle = ctl();
@@ -407,11 +463,17 @@ pub async fn webui_stop() -> Result<WebuiStatus, String> {
     Ok(status_now(&handle))
 }
 
+/// Whether the web UI server runs, on which port, with which token, and how
+/// many browsers are connected right now.
 #[tauri::command]
 pub fn webui_status() -> WebuiStatus {
     status_now(&ctl())
 }
 
+/// A QR code for `url` as SVG markup, at least 240 × 240 with a quiet zone.
+/// The settings show it so another device can open the web UI by scanning.
+/// Fails when the trimmed URL is empty or longer than 2048 bytes (both are
+/// reported as "URL is empty") and when no code can be built from it.
 #[tauri::command]
 pub fn webui_qr_svg(url: String) -> Result<String, String> {
     let trimmed = url.trim();
@@ -427,14 +489,10 @@ pub fn webui_qr_svg(url: String) -> Result<String, String> {
     Ok(svg)
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WebuiReply {
-    pub id: u64,
-    pub result: Option<Value>,
-    pub error: Option<String>,
-}
-
+/// The desktop frontend's answer to the command a browser sent under `id`;
+/// wakes the matching `wait_rpc`. A non-empty `error` makes the browser's call
+/// fail with that text, otherwise it gets `result` (`null` when absent). An
+/// answer nobody waits for any more (timed out, unknown id) is dropped.
 #[tauri::command]
 pub fn webui_reply(id: u64, result: Option<Value>, error: Option<String>) {
     let handle = ctl();
@@ -575,6 +633,14 @@ pub(crate) fn rpc_allowed(cmd: &str) -> bool {
     )
 }
 
+/// Store actions a browser may have the desktop run: `store` is the Pinia
+/// store (`jsonHandeling` or `appSettings`), `name` one of its actions.
+/// Everything else is dropped in the server without an answer.
+///
+/// The list is what makes the board editable from a browser, and what keeps
+/// the rest out: opening, saving and importing projects and the settings of
+/// the two servers are not on it. An action added to a store is not reachable
+/// from the web UI until it is listed here.
 pub(crate) fn action_allowed(store: &str, name: &str) -> bool {
     match store {
         "jsonHandeling" => matches!(

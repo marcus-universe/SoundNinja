@@ -3,6 +3,11 @@
 
 import { cssColorToHex, withAlpha } from '~/utils/themeTokens'
 
+/**
+ * The colors a user set on one sound button or one tab. A key that is not set
+ * leaves the theme's color in place. Values are hex strings of three to
+ * eight digits after the `#`; anything else is dropped by `parseOverride`.
+ */
 export type ColorOverride = {
   bg?: string
   bgHover?: string
@@ -12,6 +17,11 @@ export type ColorOverride = {
   borderHover?: string
 }
 
+/**
+ * What an override is painted on. Decides which CSS variables its keys map
+ * to: `--color-btn`, `--sound-text` and `--btn-*` for a sound button,
+ * `--tab-*` for a tab.
+ */
 export type ColorTargetKind = 'button' | 'tab'
 
 const HEX_RE = /^#[0-9a-f]{3,8}$/i
@@ -52,6 +62,7 @@ export function paintOverride(
   }
 }
 
+/** True when no color is set, and for `null`. `serializeOverride` stores such an override as `''`. */
 export function isEmptyOverride(o: ColorOverride | null | undefined): boolean {
   if (!o) return true
   return !o.bg && !o.bgHover && !o.text && !o.textHover && !o.border && !o.borderHover

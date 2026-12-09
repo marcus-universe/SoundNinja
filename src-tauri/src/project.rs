@@ -373,6 +373,11 @@ pub(crate) fn base_name(path: &str) -> String {
         .to_string()
 }
 
+/// A name stored in a project, made fit to be part of a file name: the
+/// characters Windows forbids (`< > : " / \ | ? *`) and control characters
+/// become `_`, surrounding whitespace and trailing dots go. Never empty; a
+/// name with nothing left is `sound`. With the separators gone the result
+/// cannot lead out of the folder it is joined to.
 pub(crate) fn safe_file_name(name: &str) -> String {
     let cleaned: String = name
         .chars()
@@ -565,6 +570,12 @@ fn classify(error: &sqlx::Error) -> ProjectStatus {
     }
 }
 
+/// What `project_inspect` found out about a project file. The frontend decides
+/// from it how to open the project, and offers to restore the backup when
+/// `status` is `Damaged` and `has_backup` is set.
+///
+/// A file that is missing, damaged or locked is a result, not an error:
+/// `status` says which, and `error` carries the text where there is one.
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectInspect {
@@ -722,6 +733,12 @@ pub async fn project_query(
     query(&path, &sql, &params.unwrap_or_default()).await
 }
 
+/// The work of `project_query`, which takes the project lock around it.
+///
+/// One row is one JSON object keyed by column name. Blob columns come back as
+/// `null`. Fails when `sql` is not a single read statement, when there is no
+/// file at `path` (none is created), and when the file cannot be opened or
+/// the statement fails. A journal left by a crash is rolled back first.
 pub(crate) async fn query(
     path: &str,
     sql: &str,
@@ -745,6 +762,13 @@ pub(crate) async fn query(
 
 // ── Commit ────────────────────────────────────────────────────────────────────
 
+/// One statement of a save, as the frontend sends it (`src/utils/db.ts`).
+/// Values travel in `params` and are bound, never written into `sql`. JSON
+/// booleans are stored as 0 or 1; arrays and objects as their JSON text.
+///
+/// A save takes only single statements that change rows or the schema, see
+/// `is_save_statement`. One statement that is not makes the whole save fail
+/// before the file is touched.
 #[derive(Debug, Deserialize)]
 pub struct Statement {
     pub sql: String,
@@ -756,6 +780,11 @@ pub struct Statement {
     pub tolerant: bool,
 }
 
+/// What a save does besides running its statements: where audio and images
+/// are kept, whether a backup is made first, whether progress is reported,
+/// and what the file has to look like for the save to go ahead. All fields
+/// are optional in the JSON; the default changes nothing about media, makes
+/// no backup, reports no progress and saves unconditionally.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CommitOptions {
@@ -827,7 +856,7 @@ impl Phase {
     }
 }
 
-/// Payload of [`SAVE_PROGRESS_EVENT`]. `done` / `total` / `percent` describe
+/// Payload of `SAVE_PROGRESS_EVENT`. `done` / `total` / `percent` describe
 /// the whole save, not the current phase.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -856,12 +885,13 @@ struct ProgressState {
 }
 
 impl ProgressState {
-    /// Report the current state. Stays at 99 or below: 100 is reserved for
-    /// [`Progress::finish`], after the transaction is on disk.
+    /// Units of work planned over all phases.
     fn total(&self) -> u64 {
         self.planned.iter().map(|units| units.load(Ordering::Relaxed)).sum()
     }
 
+    /// Report the current state. Stays at 99 or below: 100 is reserved for
+    /// [`Progress::finish`], after the transaction is on disk.
     fn emit(&self) {
         let total = self.total();
         let done = self.done.load(Ordering::Relaxed).min(total);
@@ -1005,6 +1035,10 @@ impl PhaseTimer {
     }
 }
 
+/// What a save that went through did. Problems that did not stop the save
+/// are listed here instead of failing it: sounds that could not be embedded
+/// and a backup that could not be written. The frontend tells the user about
+/// them and keeps `stamp` for the next save.
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CommitReport {
@@ -1012,7 +1046,7 @@ pub struct CommitReport {
     pub embedded_bytes: u64,
     /// Sounds that could not be embedded: file missing and no stored copy.
     pub missing_audio: Vec<String>,
-    /// Sounds left out because their file exceeds [`MAX_EMBED_BYTES`]. They
+    /// Sounds left out because their file exceeds `MAX_EMBED_BYTES`. They
     /// stay on the board, linked by path.
     pub oversized_audio: Vec<String>,
     pub backup_written: bool,
@@ -1031,7 +1065,7 @@ pub enum BackupOutcome {
     NotRequested,
     /// Nothing to back up: the project file did not exist yet or was empty.
     SkippedNew,
-    /// The file is larger than [`MAX_BACKUP_BYTES`]; duplicating it on every
+    /// The file is larger than `MAX_BACKUP_BYTES`; duplicating it on every
     /// save would cost more than it protects.
     SkippedLarge,
     Written,
@@ -1844,6 +1878,15 @@ pub async fn project_copy(src: String, dst: String) -> Result<(), String> {
     copy_project(&src, &dst).await
 }
 
+/// The work of [`project_copy`], which takes the project lock around it.
+///
+/// Whatever is at `dst` is replaced, but only by a complete copy: on any
+/// failure the old file is still there, though a journal beside it that
+/// could be removed before the failure is gone. Missing parent folders of
+/// `dst` are
+/// created. Fails when `src` is not a file, cannot be read as a database, or
+/// when a journal beside `dst` cannot be removed because another program
+/// holds it.
 pub(crate) async fn copy_project(src: &str, dst: &str) -> Result<(), String> {
     if !Path::new(src).is_file() {
         return Err(format!("Project not found: {src}"));
@@ -1972,6 +2015,8 @@ async fn build_copy(src: &str, target: &str, may_open_for_writing: bool) -> Resu
 
 // ── Restore from backup ───────────────────────────────────────────────────────
 
+/// Result of a restore that went through: where the damaged file was kept,
+/// and the stamp of the restored project now at the original path.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RestoreReport {
@@ -2082,6 +2127,9 @@ pub(crate) async fn restore_backup(path: &str) -> Result<RestoreReport, String> 
 
 // ── Embedded audio → files ────────────────────────────────────────────────────
 
+/// One sound whose embedded audio is now a file on this machine: the sound's
+/// id and the path of that file, which the frontend uses in place of the
+/// missing original.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExtractedSound {
@@ -2120,6 +2168,14 @@ pub async fn project_extract_media(
     extract_media(&path, &dir, &located).await
 }
 
+/// The work of [`project_extract_media`], which picks the folder and takes
+/// the project lock around it.
+///
+/// Files go to `dir` as `<sound id>-<byte length>-<file name>`, the id reduced
+/// to its ASCII letters and digits. One that is
+/// already there with the right length is reused instead of written again.
+/// Fails when the project cannot be opened or a file cannot be written; a
+/// project without embedded audio gives an empty list.
 pub(crate) async fn extract_media(
     path: &str,
     dir: &Path,

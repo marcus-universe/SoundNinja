@@ -17,6 +17,12 @@ function detectOsSync(): string {
   return ''
 }
 
+/**
+ * Name of the OS the page runs on, such as `windows`, `linux` or `macos`;
+ * empty when unknown. Starts as a guess from the user agent, so it is set
+ * before the first paint. `ensureOs` replaces the guess with what the OS
+ * plugin reports.
+ */
 export const osName = ref(detectOsSync())
 
 /**
@@ -32,6 +38,10 @@ export function sameFilePath(a: string, b: string): boolean {
 
 let started = false
 
+/**
+ * Puts the OS plugin's answer into `osName`. Runs once per page; further
+ * calls do nothing. When the plugin fails, the user-agent guess stays.
+ */
 export function ensureOs() {
   if (started || !import.meta.client) return
   started = true

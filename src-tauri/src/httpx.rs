@@ -10,6 +10,13 @@ fn is_gifsnap_r2(host: &str) -> bool {
     host.starts_with("pub-") && host.ends_with(".r2.dev") && host.bytes().filter(|&b| b == b'.').count() == 2
 }
 
+/// Whether the app may fetch from this host: `klipy.com`, `klipycdn.com` and
+/// `gifsnap.com` with their subdomains, and any Cloudflare R2 public bucket
+/// (`pub-<id>.r2.dev`; GifSnap serves its media from one). IP addresses are
+/// refused.
+///
+/// The URLs come from the webview. This list keeps the two fetch commands
+/// from reaching anything but the GIF providers.
 pub(crate) fn host_allowed(host: &str) -> bool {
     let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
     if h.parse::<std::net::IpAddr>().is_ok() {
@@ -24,6 +31,9 @@ pub(crate) fn host_allowed(host: &str) -> bool {
         || is_gifsnap_r2(&h)
 }
 
+/// The URL when it may be fetched: `https` and a host that passes
+/// `host_allowed`. Otherwise the reason as text. Redirects are held to the
+/// same host list, see `redirect_policy`.
 pub(crate) fn parse_https_url(url: &str) -> Result<reqwest::Url, String> {
     let parsed = reqwest::Url::parse(url.trim()).map_err(|e| e.to_string())?;
     if parsed.scheme() != "https" {

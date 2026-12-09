@@ -2,6 +2,11 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import type { InjectionKey } from 'vue'
 import type { GifBlobRow } from '~/utils/db'
 
+/**
+ * What a button needs to show one stored image: URLs of files in the
+ * backend's image cache, made with `convertFileSrc`. `posterUrl` is the still
+ * first frame; it equals `animUrl` when the image has no separate poster.
+ */
 export type GifUrls = {
   animUrl: string
   posterUrl: string
@@ -24,6 +29,10 @@ export type BoardGifState = {
   visibleByPath: Record<string, boolean>
   gifUrls: Record<string, GifUrls>
 }
+/**
+ * Injection key for {@link BoardGifState}. `SoundContainer` provides it;
+ * `SoundButton` injects it with `null` as fallback.
+ */
 export const BOARD_GIF_KEY: InjectionKey<BoardGifState> = Symbol('board-gif')
 
 const cache = new Map<string, GifUrls>()
@@ -37,19 +46,17 @@ function entryToUrls(entry: GifCacheEntry): GifUrls {
   }
 }
 
+/** The URLs of an image when they are already known here, null otherwise. Never asks the backend; `ensureGifUrls` does. */
 export function peekGifUrls(id: string): GifUrls | null {
   return cache.get(id) ?? null
 }
 
 /**
- * Forget an id. The bytes live in files owned by Rust and in the project
- * database, so nothing needs releasing here — dropping the entry only frees the
- * webview's decoded-image memory once the `<img>` stops referencing it.
+ * Forgets every id. The store calls it when another project becomes the open
+ * one. The bytes live in files owned by Rust and in the project database, so
+ * nothing needs releasing: dropping the entries only frees the webview's
+ * decoded images once no `<img>` shows them any more.
  */
-export function revokeGifUrls(id: string): void {
-  cache.delete(id)
-}
-
 export function revokeAllGifUrls(): void {
   cache.clear()
   inflight.clear()
@@ -106,6 +113,7 @@ export async function cacheGifRow(row: GifBlobRow): Promise<GifUrls | null> {
   }
 }
 
+/** Decodes base64, the form in which the backend hands over file and download bytes. Throws when the text is not base64. */
 export function b64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64)
   const out = new Uint8Array(bin.length)
@@ -113,6 +121,11 @@ export function b64ToBytes(b64: string): Uint8Array {
   return out
 }
 
+/**
+ * Encodes bytes as base64, the form `GifBlobRow.data` and `poster` are stored
+ * in. Works in chunks, so an image of several megabytes does not exceed the
+ * argument limit of a single `String.fromCharCode` call.
+ */
 export function bytesToB64(bytes: Uint8Array): string {
   const chunk = 0x2000
   let s = ''
@@ -129,11 +142,13 @@ function asArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return copy
 }
 
+/** SHA-256 of the bytes as lowercase hex. An image is stored under this id (`GifBlobRow.id`, `SoundFile.gifId`). */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', asArrayBuffer(bytes))
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+/** Tells GIF, WebP, PNG and JPEG apart by the first bytes of the file. Null for anything else. */
 export function detectImageMime(bytes: Uint8Array): string | null {
   if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
     return 'image/gif'
@@ -157,12 +172,18 @@ export function detectImageMime(bytes: Uint8Array): string | null {
   return null
 }
 
+/** Image types the picker takes from a file on disk as a button background. */
 export const LOCAL_IMAGE_MIMES = ['image/gif', 'image/webp', 'image/png', 'image/jpeg'] as const
 
+/** Whether `mime` is one of `LOCAL_IMAGE_MIMES`. */
 export function isLocalImageMime(mime: string): boolean {
   return (LOCAL_IMAGE_MIMES as readonly string[]).includes(mime)
 }
 
+/**
+ * True for GIF and WebP, by type alone: a WebP that holds a single frame
+ * counts as animated too. Such images get a first-frame poster.
+ */
 export function isAnimatedImageMime(mime: string): boolean {
   return mime === 'image/gif' || mime === 'image/webp'
 }

@@ -395,8 +395,10 @@ import { leadHue, shiftColorRecord } from '~/utils/hue'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { pickOpenPath } from '~/utils/projects'
+import { AUDIO_EXTENSIONS } from '~/utils/importReview'
 import { invoke } from '@tauri-apps/api/core'
 import { isRemote } from '~/utils/runtime'
+import { requestStop } from '~/utils/boardCommands'
 
 const { t: $t } = useI18n()
 const appStore = useAppStore()
@@ -952,13 +954,11 @@ async function replaceAudio() {
     const selected = await openDialog({
       multiple: false,
       title: $t('native.replaceAudio'),
-      filters: [{ name: $t('common.audioFiles'), extensions: ['mp3', 'wav', 'ogg'] }],
+      filters: [{ name: $t('common.audioFiles'), extensions: [...AUDIO_EXTENSIONS] }],
     })
     const nextPath = pickOpenPath(selected)
     if (!nextPath || nextPath === sound.path) return
-    if (sound.id) {
-      window.dispatchEvent(new CustomEvent('sn:stop-sound-id', { detail: sound.id }))
-    }
+    requestStop(sound.id)
     if (!jsonStore.replaceSoundPath(targetIndex, nextPath)) {
       appStore.setErrorActive($t('contextMenu.replaceAudioDuplicate'))
       return

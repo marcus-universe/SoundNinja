@@ -165,6 +165,7 @@ import { parseOverride, serializeOverride, resolveEffectiveColors, paintOverride
 import { normalizeTabTransition } from '~/utils/db'
 import { BOARD_GIF_KEY, ensureGifUrls, peekGifUrls } from '~/utils/gifCache'
 import { BOARD_STATE_KEY } from '~/utils/boardState'
+import { BOARD_EVENTS } from '~/utils/boardCommands'
 import { DRAG_TOLERANCE_PX, createPressTracker } from '~/utils/dragClick'
 import { reconcileProgress, startProgress as newProgress } from '~/utils/soundProgress'
 
@@ -1078,9 +1079,9 @@ onMounted(async () => {
   unlistenPlaying = await listen('playing_changed', (event) => {
     syncProgress(event.payload ?? [])
   })
-  window.addEventListener('sn:play-sound-id', onPlaySoundId)
-  window.addEventListener('sn:stop-sound-id', onStopSoundId)
-  window.addEventListener('sn:stop-all', onHotkeyStopAll)
+  window.addEventListener(BOARD_EVENTS.play, onPlaySoundId)
+  window.addEventListener(BOARD_EVENTS.stop, onStopSoundId)
+  window.addEventListener(BOARD_EVENTS.stopAll, onHotkeyStopAll)
   document.addEventListener('pointerup', onOutsidePointerUp)
 })
 
@@ -1092,9 +1093,9 @@ onUnmounted(() => {
   window.removeEventListener('blur', syncWindowFocus)
   if (unlistenFinished) unlistenFinished()
   if (unlistenPlaying) unlistenPlaying()
-  window.removeEventListener('sn:play-sound-id', onPlaySoundId)
-  window.removeEventListener('sn:stop-sound-id', onStopSoundId)
-  window.removeEventListener('sn:stop-all', onHotkeyStopAll)
+  window.removeEventListener(BOARD_EVENTS.play, onPlaySoundId)
+  window.removeEventListener(BOARD_EVENTS.stop, onStopSoundId)
+  window.removeEventListener(BOARD_EVENTS.stopAll, onHotkeyStopAll)
 })
 
 function playSoundById(soundId) {

@@ -12,6 +12,7 @@ interface ContextMenuState {
   targetIndex: number
 }
 
+/** One button of a question dialog. `askChoice` resolves with its `id`. */
 export interface ChoiceOption {
   id: string
   label: string
@@ -19,6 +20,10 @@ export interface ChoiceOption {
   hint?: string
 }
 
+/**
+ * A question for `askChoice`: title, message and the buttons to answer it
+ * with. The texts are shown as given, so pass them translated.
+ */
 export interface ChoicePrompt {
   title: string
   message: string
@@ -27,6 +32,10 @@ export interface ChoicePrompt {
   cancelId: string
 }
 
+/**
+ * What goes into the project file, as the user picks it in the dialog of
+ * `askSaveOptions`. The two fields mean the same as in `ProjectMeta`.
+ */
 export interface SaveOptions {
   embedAudio: boolean
   embedGifs: boolean
@@ -36,6 +45,17 @@ export interface SaveOptions {
 let choiceResolver: ((id: string) => void) | null = null
 let saveOptionsResolver: ((value: SaveOptions | null) => void) | null = null
 
+/**
+ * State of the interface that belongs to no project and is not saved: the
+ * current tab, open dialogs and overlays, search text and tag filter,
+ * multi-selection, drag state, the context menu. It is not mirrored to the
+ * web UI either: every window and every browser has its own.
+ *
+ * The one thing that reaches a project file is the tag filter, which
+ * `toggleSelectedTag` and `clearBoardFilters` also store in the project.
+ * `askChoice` and `askSaveOptions` put up a dialog and resolve when the user
+ * has answered.
+ */
 export const useAppStore = defineStore('app', {
   state: () => ({
     navbar: ['add', 'project', 'filter', 'settings', 'about'] as string[],
@@ -128,10 +148,6 @@ export const useAppStore = defineStore('app', {
       this.Searchbar.SearchbarActive = val
     },
 
-    setSearchContent(val: string) {
-      this.Searchbar.SearchbarContent = val
-    },
-
     setFilterPanelOpen(val: boolean) {
       this.filterPanelOpen = val
     },
@@ -143,12 +159,6 @@ export const useAppStore = defineStore('app', {
     /** Load persisted tag filter without writing the project. */
     hydrateSelectedTagIds(ids: string[]) {
       this.selectedTagIds = [...ids]
-    },
-
-    setSelectedTagIds(ids: string[]) {
-      this.selectedTagIds = [...ids]
-      const jsonStore = useJsonHandelingStore()
-      jsonStore.persistSelectedTagIds(this.selectedTagIds)
     },
 
     toggleSelectedTag(id: string) {
@@ -251,21 +261,9 @@ export const useAppStore = defineStore('app', {
       this.selectedSoundPaths = [...set]
     },
 
-    setSelectionAnchor(path: string | null) {
-      this.selectionAnchorPath = path
-    },
-
     clearSoundSelection() {
       this.selectedSoundPaths = []
       this.selectionAnchorPath = null
-    },
-
-    setDraggingSoundIndex(idx: number | null) {
-      this.draggingSoundIndex = idx
-    },
-
-    setDraggingTabName(name: string | null) {
-      this.draggingTabName = name
     },
 
     openContextMenu({

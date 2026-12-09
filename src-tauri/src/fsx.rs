@@ -63,6 +63,12 @@ pub(crate) fn write_atomic(
     result
 }
 
+/// Contents of a UTF-8 text file anywhere on disk; the frontend loads theme
+/// CSS with it. Fails when the file is missing, unreadable or not valid UTF-8.
+///
+/// The path is not checked here. Requests from the web UI are confined to the
+/// themes and fonts folders before they reach this command (see
+/// `webui::rpc_path_allowed`).
 #[tauri::command(async)]
 pub fn read_text_file_abs(path: String) -> Result<String, String> {
     fs::read_to_string(&path).map_err(|e| e.to_string())
@@ -77,6 +83,9 @@ pub fn read_file_base64_abs(path: String) -> Result<String, String> {
     Ok(STANDARD.encode(bytes))
 }
 
+/// Replaces the file at `path` with `contents`, creating missing parent
+/// folders. The frontend saves theme CSS with it. Goes through `write_atomic`:
+/// when it fails, the file that was there before is still intact.
 #[tauri::command(async)]
 pub fn write_text_file_abs(path: String, contents: String) -> Result<(), String> {
     use std::io::Write as _;
@@ -87,11 +96,15 @@ pub fn write_text_file_abs(path: String, contents: String) -> Result<(), String>
     })
 }
 
+/// Whether a file or folder is at `path`. Also `false` when that cannot be
+/// told, for example for lack of permission.
 #[tauri::command(async)]
 pub fn path_exists_abs(path: String) -> bool {
     Path::new(&path).exists()
 }
 
+/// Creates the folder together with any missing parents. A folder that is
+/// already there is not an error.
 #[tauri::command(async)]
 pub fn make_dir_abs(path: String) -> Result<(), String> {
     fs::create_dir_all(&path).map_err(|e| e.to_string())
@@ -205,6 +218,8 @@ pub fn delete_dir_abs(path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// One audio file found by `inspect_import_drop`: its path and its file name
+/// (with extension).
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportAudioFile {
@@ -212,6 +227,9 @@ pub struct ImportAudioFile {
     pub file_name: String,
 }
 
+/// One immediate subfolder of a dropped folder, with the audio files found
+/// below it at any depth, sorted by file name. A subfolder without audio gets
+/// no group.
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportFolderGroup {
@@ -220,6 +238,8 @@ pub struct ImportFolderGroup {
     pub audio: Vec<ImportAudioFile>,
 }
 
+/// A dropped folder that holds audio: the files directly in it (`root_audio`,
+/// `rootAudio` in JSON) and one group per subfolder.
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportFolder {
@@ -230,6 +250,9 @@ pub struct ImportFolder {
     pub groups: Vec<ImportFolderGroup>,
 }
 
+/// What `inspect_import_drop` found. `skipped` counts the dropped paths that
+/// gave nothing: not there, a file of another type, or a folder without audio.
+/// Non-audio files inside a folder are not counted.
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportDropScan {
@@ -419,11 +442,16 @@ pub fn inspect_import_drop(
     })
 }
 
+/// `path_exists_abs` for a whole list in one call: one answer per path, in the
+/// order given. The frontend checks every sound of a board with it to find the
+/// ones whose file is gone.
 #[tauri::command(async)]
 pub fn paths_exist_abs(paths: Vec<String>) -> Vec<bool> {
     paths.into_iter().map(|p| Path::new(&p).exists()).collect()
 }
 
+/// Size in bytes and modification time of one sound file. `mtime` is in
+/// milliseconds since the Unix epoch, 0 when the file system gives none.
 #[derive(Serialize)]
 pub struct SoundFileMeta {
     pub path: String,
@@ -449,6 +477,8 @@ pub fn get_sound_file_meta(paths: Vec<String>) -> Vec<SoundFileMeta> {
     out
 }
 
+/// Every place `find_files_by_names` found one file name. `name` is spelled as
+/// on disk, which may differ in case from the name that was asked for.
 #[derive(Serialize)]
 pub struct FileNameMatch {
     pub name: String,

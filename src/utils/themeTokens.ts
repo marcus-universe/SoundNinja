@@ -3,6 +3,12 @@
 
 import { hexToRgb, readableTextColor } from '~/utils/contrast'
 
+/**
+ * The colors of the default theme, used wherever a theme or a project leaves
+ * a token unset. The keys are the token set itself: the same names are the
+ * color fields of the project settings, and `TOKEN_CSS_VARS` gives the CSS
+ * variable of each.
+ */
 export const THEME_TOKEN_DEFAULTS = {
   primaryColor: '#00d4ff',
   primaryHover: '#33ddff',
@@ -23,7 +29,9 @@ export const THEME_TOKEN_DEFAULTS = {
   tabBorderHover: '#33ddff',
 } as const
 
+/** Name of one theme color. */
 export type ThemeTokenKey = keyof typeof THEME_TOKEN_DEFAULTS
+/** A complete set of theme colors: one CSS color per token, as hex. */
 export type ThemeTokens = Record<ThemeTokenKey, string>
 
 /** Settings/CSS-var map used by apply + export. */
@@ -52,6 +60,7 @@ export type ThemeGifOverlay = {
   gifOverlayHover: number
 }
 
+/** Overlay strengths for a theme that names none. `applyThemeTokens` writes them to `--gif-overlay` and `--gif-overlay-hover`. */
 export const GIF_OVERLAY_DEFAULTS: ThemeGifOverlay = {
   gifOverlay: 0.72,
   gifOverlayHover: 0.38,
@@ -320,6 +329,10 @@ export function parseThemeCss(css: string): Partial<ThemeTokens> {
   return out
 }
 
+/**
+ * The name from the header comment `buildThemeCss` writes
+ * (`SoundNinja Theme: <name>`), or `''` when the CSS has no such comment.
+ */
 export function parseThemeName(css: string): string {
   const m = css.match(/\/\*\s*SoundNinja Theme:\s*(.+?)\s*\*\//i)
   return m?.[1]?.trim() ?? ''

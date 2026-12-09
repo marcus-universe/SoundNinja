@@ -1,5 +1,10 @@
 import type { ProjectConfig, SoundFile } from '~/utils/db'
 
+/**
+ * One file of a soundboard export: `src` is read from disk and stored in the
+ * ZIP under the relative path `destRel`. Mirrors the Rust `ZipCopyEntry` of
+ * the Tauri command `export_soundboard_zip`.
+ */
 export interface ZipCopyEntry {
   src: string
   destRel: string
@@ -27,6 +32,7 @@ function extname(fileName: string): { stem: string; ext: string } {
   return { stem: m[1] || fileName, ext: m[2] || '' }
 }
 
+/** The tab an exported sound is filed under: the first one it is on besides `All`, or `All` when there is no other. */
 export function primaryTabName(sound: SoundFile): string {
   const extra = (sound.tabs || []).filter((t) => t !== 'All')
   return extra[0] || 'All'
@@ -61,6 +67,11 @@ export function buildPortableExport(config: ProjectConfig): {
   return { portable, entries }
 }
 
+/**
+ * True for a Windows drive path (`C:\...`, `C:/...`), a UNC path
+ * (`\\server\...`) and a path that starts with `/`. The sounds of an
+ * exported soundboard have relative paths instead.
+ */
 export function isAbsoluteSoundPath(path: string): boolean {
   const p = String(path || '')
   if (/^[a-zA-Z]:[\\/]/.test(p)) return true
@@ -83,6 +94,12 @@ export function resolveImportedPaths(config: ProjectConfig, projectDir: string):
   }
 }
 
+/**
+ * A folder name for an imported soundboard that is not taken yet. `base` is
+ * cleaned like `safeProjectName` does it (empty gives `Imported`); when the
+ * result is taken, `_2`, `_3` and so on are appended. `existingLower` has to
+ * hold the existing names in lowercase.
+ */
 export function uniqueProjectFolderName(existingLower: Set<string>, base: string): string {
   const safe = base.replace(/[^a-z0-9_\- ]/gi, '_').replace(/\s+/g, '_') || 'Imported'
   if (!existingLower.has(safe.toLowerCase())) return safe

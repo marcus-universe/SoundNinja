@@ -9,12 +9,22 @@ export interface DefaultPaths {
   appSettingsJsonPath: string
 }
 
+/**
+ * One row of the `recent_projects` table in `app-config.db`.
+ * `lastOpened` is the `Date.now()` of the last open, in milliseconds.
+ */
 export interface RecentProject {
   dbPath: string
   name: string
   lastOpened: number
 }
 
+/**
+ * Calls the Tauri command `get_default_paths`. Projects and themes sit next to
+ * the executable when that folder is writable, otherwise in the OS app-data
+ * folder; `app-config.db` is always in app-data. The backend creates the
+ * default projects and themes folders while answering.
+ */
 export async function getDefaultPaths(): Promise<DefaultPaths> {
   return invoke<DefaultPaths>('get_default_paths')
 }
@@ -56,6 +66,11 @@ export async function loadSettings(d: Database): Promise<Record<string, string>>
   return out
 }
 
+/**
+ * Writes one row of the `settings` table, replacing the value already there.
+ * Values are text: the settings store writes flags as `'1'` / `'0'` and lists
+ * as JSON.
+ */
 export async function saveSetting(d: Database, key: string, value: string): Promise<void> {
   await d.execute(
     'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2',
@@ -72,6 +87,7 @@ export async function addRecent(d: Database, dbPath: string, name: string): Prom
   )
 }
 
+/** The recent list, last opened first. A `limit` below 1 counts as 1. */
 export async function listRecent(d: Database, limit: number): Promise<RecentProject[]> {
   const rows = await d.select<{ db_path: string; name: string; last_opened: number }[]>(
     'SELECT db_path, name, last_opened FROM recent_projects ORDER BY last_opened DESC LIMIT $1',
@@ -80,6 +96,7 @@ export async function listRecent(d: Database, limit: number): Promise<RecentProj
   return rows.map((r) => ({ dbPath: r.db_path, name: r.name, lastOpened: r.last_opened }))
 }
 
+/** Takes one project off the recent list. The project file is not touched. */
 export async function removeRecent(d: Database, dbPath: string): Promise<void> {
   await d.execute('DELETE FROM recent_projects WHERE db_path = $1', [dbPath])
 }

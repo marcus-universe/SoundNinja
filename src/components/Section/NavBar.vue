@@ -2,29 +2,17 @@
   <div class="navbar flex_c_v">
     <div class="iconContainer flex_c_v flex_space_evenly gap1">
       <QuickInfo
-        v-if="tooltipsOn"
         class="nav-tip nav-tip--search"
         :text="$t('navbar.search')"
         :side="tipSide"
+        :disabled="!tooltipsOn"
       >
         <Icons
           :icon="'search'"
-          :customClass="[
-            'icon searchButton',
-            { active: appStore.Searchbar.SearchbarActive },
-          ]"
+          :customClass="['icon', { active: appStore.Searchbar.SearchbarActive }]"
           @triggered="IconClicked"
         />
       </QuickInfo>
-      <Icons
-        v-else
-        :icon="'search'"
-        :customClass="[
-          'icon searchButton',
-          { active: appStore.Searchbar.SearchbarActive },
-        ]"
-        @triggered="IconClicked"
-      />
 
       <transition name="slideIn">
         <div
@@ -74,10 +62,10 @@
 
       <template v-for="navelm in navItems" :key="navelm">
         <QuickInfo
-          v-if="tooltipsOn"
           class="nav-tip"
           :text="tipLabel(navelm)"
           :side="tipSide"
+          :disabled="!tooltipsOn"
         >
           <Icons
             :icon="navelm"
@@ -85,41 +73,23 @@
             @triggered="IconClicked"
           />
         </QuickInfo>
-        <Icons
-          v-else
-          :icon="navelm"
-          :customClass="navIconClass(navelm)"
-          @triggered="IconClicked"
-        />
       </template>
 
       <!-- Saving is the desktop's business: the phone UI has no project file. -->
       <ProjectStatus v-if="!isRemote" :tooltips="tooltipsOn" :side="tipSide" />
 
       <QuickInfo
-        v-if="tooltipsOn"
         class="nav-tip nav-tip--multiselect"
         :text="$t('navbar.multiSelect')"
         :side="tipSide"
+        :disabled="!tooltipsOn"
       >
         <Icons
           :icon="appStore.multiSelectActive ? 'multiselect-active' : 'multiselect-inactive'"
-          :customClass="[
-            'icon multiSelectButton',
-            { active: appStore.multiSelectActive },
-          ]"
+          :customClass="['icon', { active: appStore.multiSelectActive }]"
           @triggered="IconClicked"
         />
       </QuickInfo>
-      <Icons
-        v-else
-        :icon="appStore.multiSelectActive ? 'multiselect-active' : 'multiselect-inactive'"
-        :customClass="[
-          'icon multiSelectButton',
-          { active: appStore.multiSelectActive },
-        ]"
-        @triggered="IconClicked"
-      />
     </div>
 
     <ImportChooser @choose="onImportChoice" />
@@ -129,6 +99,7 @@
 <script setup>
 import { pickAudioFilesAndPresent, pickFoldersAndPresent } from '~/utils/importDrop'
 import { isRemote } from '~/utils/runtime'
+import { BOARD_EVENTS } from '~/utils/boardCommands'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -243,10 +214,10 @@ watch(
 )
 
 onMounted(() => {
-  window.addEventListener('sn:activate-search', OpenSearch)
+  window.addEventListener(BOARD_EVENTS.search, OpenSearch)
 })
 
 onUnmounted(() => {
-  window.removeEventListener('sn:activate-search', OpenSearch)
+  window.removeEventListener(BOARD_EVENTS.search, OpenSearch)
 })
 </script>

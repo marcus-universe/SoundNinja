@@ -13,16 +13,30 @@ export function pathSegments(path: string): string[] {
   return String(path || '').split(/[\\/]+/).filter(Boolean)
 }
 
+/**
+ * The separator `base` is written with: `\` when it has one and does not
+ * start with `/`, otherwise `/`. Judged from the path, not from the OS the
+ * app runs on.
+ */
 export function osSeparator(base: string): string {
   return base.includes('\\') && !base.startsWith('/') ? '\\' : '/'
 }
 
+/**
+ * Appends `parts` to `base` with the separator of `base`. Separators of
+ * either kind inside the parts are replaced by it, and trailing separators
+ * of `base` are dropped. `.` and `..` are not resolved.
+ */
 export function joinOsPath(base: string, ...parts: string[]): string {
   const sep = osSeparator(base)
   const tail = parts.flatMap((p) => pathSegments(p))
   return [base.replace(/[\\/]+$/, ''), ...tail].join(sep)
 }
 
+/**
+ * The path without its last segment: the folder a file is in. Takes both
+ * separators. A path without any separator comes back unchanged.
+ */
 export function dirOf(filePath: string): string {
   return String(filePath || '').replace(/[\\/][^\\/]*$/, '')
 }
@@ -81,6 +95,11 @@ export function relinkCandidates(
   return out
 }
 
+/**
+ * A sound whose file is missing: the absolute path the project has for it
+ * and, when one is stored, its path relative to the project file
+ * (`SoundFile.relPath`).
+ */
 export interface RelinkRequest {
   path: string
   relPath?: string | null

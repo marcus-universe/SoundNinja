@@ -269,6 +269,7 @@ async function resolveOpenTarget(dbPath: string, info: ProjectInspect): Promise<
 /** How often an open starts over because the open project was edited meanwhile. */
 const OPEN_ATTEMPTS = 3
 
+/** Options of `openProjectFlow`. */
 export interface OpenFlowOptions {
   /**
    * Save / ask about unsaved changes of the current project before anything

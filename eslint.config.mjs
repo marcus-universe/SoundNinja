@@ -23,6 +23,16 @@ export default withNuxt(
     },
   },
   {
+    files: ['**/*.vue'],
+    rules: {
+      // Components whose script is plain JavaScript are not seen by the type
+      // checker, so a name that no longer exists there (after a rename or a
+      // removed helper) would only fail when that line runs. The generated
+      // base config knows the auto-imports, so this reports real gaps only.
+      'no-undef': 'error',
+    },
+  },
+  {
     files: ['**/*.spec.ts'],
     rules: {
       // `vi.mock(...)` has to be written above the import it replaces.

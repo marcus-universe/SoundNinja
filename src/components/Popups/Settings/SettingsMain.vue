@@ -114,15 +114,10 @@ import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import { openSecondaryWindow, THEME_CREATOR } from '~/utils/secondaryWindows'
 import { themeFileName } from '~/utils/themeFileName'
+import { joinOsPath } from '~/utils/pathPortability'
+import { clearInlineThemeVars, injectThemeCss, removeThemeCss } from '~/utils/themeDom'
 import { THEME_PRESETS, DEFAULT_THEME_ID, normalizeThemeId } from '~/utils/themePresets'
-import {
-  THEME_INLINE_VARS,
-  applyThemeTokens,
-  parseThemeCss,
-  buildThemeCss,
-  parseThemeName,
-  THEME_TOKEN_DEFAULTS,
-} from '~/utils/themeTokens'
+import { applyThemeTokens, parseThemeName } from '~/utils/themeTokens'
 import { isAppLocale, type AppLocale } from '~/utils/locales'
 import { AUTOSAVE_INTERVALS } from '~/stores/appSettings'
 import { applyUiScale, clampUiScale, isRemote, REMOTE_LOCALE_KEY, REMOTE_SCALE_KEY, REMOTE_WAKE_KEY, syncWakeLock } from '~/utils/runtime'
@@ -131,11 +126,6 @@ const { t, locale, locales: availableLocales, setLocale } = useI18n()
 const appStore = useAppStore()
 const jsonStore = useJsonHandelingStore()
 const appSettings = useAppSettingsStore()
-
-function joinPath(base: string, ...parts: string[]) {
-  const sep = base.includes('\\') ? '\\' : '/'
-  return [base.replace(/[\\/]+$/, ''), ...parts].join(sep)
-}
 
 async function openThemeCreator() {
   try {
@@ -250,49 +240,16 @@ function applyTheme() {
   if (id.startsWith('file:')) {
     clearInlineThemeVars()
     const filename = id.slice(5)
-    invoke<string>('read_text_file_abs', { path: joinPath(appSettings.themesPath, filename) })
-      .then(injectCustomCss)
+    invoke<string>('read_text_file_abs', { path: joinOsPath(appSettings.themesPath, filename) })
+      .then(injectThemeCss)
       .catch((e) => console.error('Failed to load theme file', e))
     return
   }
-  removeCustomCssTag()
+  removeThemeCss()
   const theme = builtinThemes.find((t) => t.id === id)
   if (!theme) return
   jsonStore.setThemeColors(theme.tokens)
   applyThemeTokens(jsonStore.configFile?.settings as unknown as Record<string, unknown>, theme.extras)
-}
-
-function clearInlineThemeVars() {
-  const root = document.documentElement
-  THEME_INLINE_VARS.forEach((k) => root.style.removeProperty(k))
-}
-
-function removeCustomCssTag() {
-  document.getElementById('sn-custom-theme')?.remove()
-}
-
-function injectCustomCss(css: string) {
-  let tag = document.getElementById('sn-custom-theme')
-  if (!tag) {
-    tag = document.createElement('style')
-    tag.id = 'sn-custom-theme'
-    document.head.appendChild(tag)
-  }
-  const parsed = parseThemeCss(css)
-  if (parsed.primaryColor || parsed.bg || parsed.btnBg) {
-    const tokens = { ...THEME_TOKEN_DEFAULTS, ...parsed }
-    const name = parseThemeName(css) || 'theme'
-    const flat = buildThemeCss(name, tokens)
-    const layoutRe = /(--font-btn|--font-tab|--font-size-btn|--font-size-tab|--font-size-md|--btn_width|--border-radius|--btn-border-width|--tab-border-width|--button-gap|--btn_padding|--gif-overlay-hover|--gif-overlay|--title-chip-pad-x|--title-chip-pad-y)\s*:\s*([^;]+);/g
-    const extras: string[] = []
-    let m: RegExpExecArray | null
-    while ((m = layoutRe.exec(css)) !== null) extras.push(`  ${m[1]}: ${m[2]};`)
-    tag.textContent = extras.length
-      ? flat.replace(/\n}\s*$/, `\n${extras.join('\n')}\n}`)
-      : flat
-  } else {
-    tag.textContent = css
-  }
 }
 
 async function loadSavedThemes() {
@@ -341,7 +298,7 @@ async function saveImportedTheme(css: string, name: string) {
   const safeName = themeFileName(name)
   await invoke('make_dir_abs', { path: appSettings.themesPath })
   await invoke('write_text_file_abs', {
-    path: joinPath(appSettings.themesPath, `${safeName}.css`),
+    path: joinOsPath(appSettings.themesPath, `${safeName}.css`),
     contents: css,
   })
   importSuccess.value = t('settings.main.importSuccess')

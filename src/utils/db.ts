@@ -20,20 +20,36 @@ export const PROJECT_FORMAT_VERSION = 2
 // ── Types (mirrors the shape the components already consume) ───────────────────
 export const MAX_GIF_BYTES = 8 * 1024 * 1024
 
+/** A tag of the project: one row of the `tags` table. Sounds name it by `id` in `tagIds`. */
 export interface SoundTag {
   id: string
   name: string
   color: string
 }
 
+/**
+ * Order of the sounds on the board. `user` is the order set by dragging;
+ * `added`, `duration` and `size` sort by `addedAt`, `durationSecs` and
+ * `fileSize`. Stored as the project setting `sortMode`.
+ */
 export type SortMode = 'user' | 'name' | 'added' | 'duration' | 'size'
 
 const SORT_MODES: SortMode[] = ['user', 'name', 'added', 'duration', 'size']
 
+/** Anything that is not a known sort mode, such as a value from a newer build's file, becomes `user`. */
 export function normalizeSortMode(value: unknown): SortMode {
   return SORT_MODES.includes(value as SortMode) ? (value as SortMode) : 'user'
 }
 
+/**
+ * One sound button. Mirrors a row of the `sounds` table together with its
+ * rows in `sound_tabs` (`tabs`, `tabIndexes`) and `sound_tags` (`tagIds`).
+ *
+ * `path` is the absolute path of the audio file and the primary key of the
+ * row. `tabs` always holds `All`. `index` orders the sound on `All`,
+ * `tabIndexes[tab]` on any other tab. `volume` is 0 to 1. `active` is
+ * playback state: it is stored as 0 and read back as false.
+ */
 export interface SoundFile {
   name: string
   path: string
@@ -64,6 +80,7 @@ export interface SoundFile {
   relPath?: string
 }
 
+/** One row of the `gif_blobs` table: an image a sound button shows as its background, found by `SoundFile.gifId`. */
 export interface GifBlobRow {
   id: string
   mime: string
@@ -74,16 +91,23 @@ export interface GifBlobRow {
   byteLen: number
 }
 
+/** Alignment of the sound buttons in a tab or a group. Stored in the `button_align` column of `tabs` and `separators`. */
 export type ButtonAlign = 'left' | 'center' | 'right'
 
+/** Animation of the board when the tab is switched. Stored as the project setting `tabTransition`. */
 export type TabTransition = 'slide' | 'fade' | 'stagger' | 'none'
 
 const TAB_TRANSITIONS: TabTransition[] = ['slide', 'fade', 'stagger', 'none']
 
+/** Anything that is not a known transition becomes `slide`. */
 export function normalizeTabTransition(value: unknown): TabTransition {
   return TAB_TRANSITIONS.includes(value as TabTransition) ? (value as TabTransition) : 'slide'
 }
 
+/**
+ * One tab: a row of the `tabs` table. The built-in `All` tab is never part of
+ * `tabList`. `color` holds a serialized `ColorOverride` (see `colorOverride`).
+ */
 export interface TabEntry {
   name: string
   color?: string
@@ -91,6 +115,11 @@ export interface TabEntry {
   buttonAlign?: ButtonAlign
 }
 
+/**
+ * A group on a tab: one row of the `separators` table. `position` is a slot
+ * on the same number line as the order of the tab's sounds; the sounds that
+ * follow the marker are the group's members (see `boardLayout`).
+ */
 export interface Separator {
   id: string
   tab: string
@@ -104,6 +133,14 @@ export interface Separator {
   buttonAlign?: ButtonAlign
 }
 
+/**
+ * Settings that travel with a project: the `settings` table of the project
+ * file, one row per field, values stored as text.
+ *
+ * `outputSource`, `outputHost`, `outputVolume` and the ASIO channels are
+ * still read from a file that has them but are not written by `saveConfig`:
+ * they are app-wide and live in `app-config.db`.
+ */
 export interface Settings {
   theme: string
   customCss: string
@@ -177,6 +214,11 @@ export interface Settings {
   selectedTagIds?: string[]
 }
 
+/**
+ * The whole board of a project as it is held in memory and in undo history:
+ * settings, tabs, sounds, groups and tags. `loadConfigDetailed` builds it
+ * from the project file and `saveConfig` writes it back.
+ */
 export interface ProjectConfig {
   settings: Settings
   tabList: TabEntry[]
@@ -202,10 +244,18 @@ export interface ProjectMeta {
   saveOptionsSet: boolean
 }
 
+/**
+ * Meta of a project that stores none: no id yet (the first save gives it
+ * one), audio not embedded, images embedded, save options not confirmed.
+ */
 export function defaultMeta(): ProjectMeta {
   return { projectId: '', embedAudio: false, embedGifs: true, saveOptionsSet: false }
 }
 
+/**
+ * Settings of a new project. Loading applies the rows of a file on top of
+ * these, so a setting the file lacks keeps the value given here.
+ */
 export function defaultSettings(): Settings {
   return {
     theme: 'soundninja',
@@ -248,6 +298,7 @@ export function defaultSettings(): Settings {
   }
 }
 
+/** A board with default settings and nothing on it: what a new project starts as and what the store holds before one is open. */
 export function emptyConfig(): ProjectConfig {
   return { settings: defaultSettings(), tabList: [], files: [], separators: [], tags: [] }
 }
@@ -260,11 +311,6 @@ export function parentFolderName(filePath: string): string {
   return parts[parts.length - 2] ?? ''
 }
 
-/**
- * Sounds imported as folders-on-All often have tabs named after those folders
- * but only an `All` row in `sound_tabs`. Assign the matching tab so the board
- * is not empty. Skips sounds that already belong to a non-All tab.
- */
 /** Tabs table can be empty while sound_tabs / separators still name tabs. */
 export function mergeTabsFromUsage(config: ProjectConfig): number {
   const list = config.tabList ?? (config.tabList = [])
@@ -354,6 +400,16 @@ export function dedupeTabList(config: ProjectConfig): number {
   return removed
 }
 
+/**
+ * Puts a sound that is only on `All` onto the tab named like its parent
+ * folder, when the project has such a tab (exact name first, then ignoring
+ * case). Sounds already on another tab are left alone. Returns how many
+ * sounds got a tab.
+ *
+ * For files older than format 2 and for imported boards: a folder import
+ * could leave tabs named after the folders while the sounds only had an
+ * `All` row in `sound_tabs`.
+ */
 export function healFolderTabMembership(config: ProjectConfig): number {
   const names = (config.tabList ?? []).map((t) => t.name).filter(Boolean)
   if (!names.length) return 0
@@ -390,6 +446,13 @@ interface Statement {
   tolerant?: boolean
 }
 
+/**
+ * Options of one save, sent to the Tauri command `project_commit`. Mirrors
+ * the Rust `CommitOptions`, except that `force` stands in for its two checks
+ * (`expectedStamp`, `expectNew`): those are filled in here from what this
+ * session knows about the file. Leaving `embedAudio` or `embedGifs` out
+ * leaves the stored media as it is.
+ */
 export interface CommitOptions {
   /** true: store sound files in the project. false: drop stored audio. */
   embedAudio?: boolean
@@ -423,6 +486,11 @@ export interface ProjectStamp {
 /** What happened to the `.bak` copy of a save. */
 export type BackupOutcome = 'notRequested' | 'skippedNew' | 'skippedLarge' | 'written' | 'failed'
 
+/**
+ * What `project_commit` answers after a save that went through; mirrors the
+ * Rust `CommitReport`. `commitProject` gives null in its place when there was
+ * nothing to write.
+ */
 export interface CommitReport {
   embeddedAudio: number
   embeddedBytes: number
@@ -445,6 +513,7 @@ export interface CommitReport {
  */
 export type ProjectStatus = 'ok' | 'new' | 'missing' | 'damaged' | 'locked' | 'unreadable'
 
+/** Answer of the Tauri command `project_inspect` (see `inspectProject`); mirrors the Rust `ProjectInspect`. */
 export interface ProjectInspect {
   status: ProjectStatus
   /** A half-written save left by a crash was rolled back. */
@@ -830,6 +899,10 @@ function schemaStatements(): Statement[] {
  */
 export type ProjectSchema = Map<string, Set<string>>
 
+/**
+ * Reads the schema in one query. A file without tables gives an empty map;
+ * a file that cannot be read throws.
+ */
 export async function readSchema(d: Db): Promise<ProjectSchema> {
   const rows = await d.select<{ tbl: string; col: string }[]>(
     `SELECT m.name AS tbl, p.name AS col
@@ -909,14 +982,6 @@ export function ensurePerSoundVolume(config: ProjectConfig): boolean {
   return true
 }
 
-/** Write missing sound ids with UPDATE — never a full DELETE+INSERT resync. */
-export async function persistSoundIds(d: Db, files: SoundFile[]): Promise<void> {
-  for (const f of files) {
-    if (!f.id || !f.path) continue
-    await d.execute('UPDATE sounds SET sound_id = $1 WHERE path = $2', [f.id, f.path])
-  }
-}
-
 // ── Sanitise ──────────────────────────────────────────────────────────────────
 function fileBaseName(path: string): string {
   const name = String(path || '').split(/[\\/]/).filter(Boolean).pop() ?? ''
@@ -928,6 +993,7 @@ function num(value: unknown, fallback: number): number {
   return value != null && value !== '' && Number.isFinite(n) ? n : fallback
 }
 
+/** Options of `sanitizeConfig`. */
 export interface SanitizeOptions {
   /** `active` is a playback flag. A stored `true` means the app closed while
    *  a sound played; it must not come back as a button stuck "playing". */
@@ -1131,6 +1197,10 @@ function alignOf(value: unknown): ButtonAlign | undefined {
   return value === 'left' || value === 'center' || value === 'right' ? value : undefined
 }
 
+/**
+ * Result of `loadConfigDetailed`: the board, and the two bookkeeping rows of
+ * the `settings` table that are not part of it.
+ */
 export interface LoadedConfig {
   config: ProjectConfig
   /** null when the file was last written by a build without format versioning. */
@@ -1324,10 +1394,6 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
   return { config, formatVersion, marker }
 }
 
-export async function loadConfig(d: Db): Promise<ProjectConfig> {
-  return (await loadConfigDetailed(d)).config
-}
-
 // ── Save (full re-sync inside one transaction) ────────────────────────────────
 /** Inserts many rows in a few batched multi-VALUES statements.
  *  Chunked so the bound-parameter count stays well under SQLite's limit. */
@@ -1356,6 +1422,7 @@ async function batchInsert(
   }
 }
 
+/** Options of `saveConfig`. */
 export interface SaveConfigOptions {
   /** User cleared the board. Without this, an empty list must not wipe existing rows. */
   allowEmpty?: boolean
@@ -1388,6 +1455,16 @@ export async function readSoundCountMarker(d: Db): Promise<number | null> {
   }
 }
 
+/**
+ * Queues a full rewrite of the board: the rows of `settings`, `tabs`,
+ * `sounds`, `sound_tabs`, `separators`, `tags` and `sound_tags` are deleted
+ * and inserted again. `gif_blobs`, `meta`, `history` and `snapshots` are not
+ * touched. Call it inside `commitProject`, which turns the rewrite into one
+ * transaction.
+ *
+ * `config` is sanitised in place first. Throws when it holds no sounds, the
+ * file holds some and `allowEmpty` is not set.
+ */
 export async function saveConfig(
   d: Db,
   config: ProjectConfig,
@@ -1574,6 +1651,11 @@ export async function loadMeta(d: Db, schema?: ProjectSchema): Promise<ProjectMe
   return meta
 }
 
+/**
+ * Queues the project's `meta` rows (id, embed options) together with a
+ * `savedAt` row holding the current time in milliseconds. Other rows of the
+ * table stay.
+ */
 export async function saveMeta(d: Db, meta: ProjectMeta): Promise<void> {
   const rows: [string, string][] = [
     ['projectId', meta.projectId],
@@ -1615,6 +1697,10 @@ function snapshotFromJson(data: string): ProjectConfig | null {
   }
 }
 
+/**
+ * The undo and redo stacks as the `history` table stores them, oldest step
+ * first. Every entry carries the id of its row in `_hid`.
+ */
 export interface LoadedHistory {
   undo: ProjectConfig[]
   redo: ProjectConfig[]
@@ -1622,6 +1708,10 @@ export interface LoadedHistory {
   sizes: Map<number, number>
 }
 
+/**
+ * Reads the stored undo/redo stacks. Empty when the file has no `history`
+ * table. An entry that is not a board is skipped; the others are sanitised.
+ */
 export async function loadHistory(d: Db, schema?: ProjectSchema): Promise<LoadedHistory> {
   const out: LoadedHistory = { undo: [], redo: [], sizes: new Map() }
   if (!(schema ?? await readSchema(d)).has('history')) return out
@@ -1809,6 +1899,7 @@ export async function upsertGifBlob(d: Db, row: GifBlobRow): Promise<void> {
   )
 }
 
+/** One stored image by id, null when the project does not hold it. */
 export async function loadGifBlob(d: Db, id: string): Promise<GifBlobRow | null> {
   const rows = await d.select<
     { id: string; mime: string; data: string; poster: string | null; byte_len: number }[]
@@ -1818,6 +1909,10 @@ export async function loadGifBlob(d: Db, id: string): Promise<GifBlobRow | null>
   return { id: r.id, mime: r.mime, data: r.data, poster: r.poster ?? null, byteLen: r.byte_len ?? 0 }
 }
 
+/**
+ * The stored images for `ids`; empty and repeated ids are ignored. An id the
+ * project does not hold is left out, so the result can be shorter than `ids`.
+ */
 export async function loadGifBlobsByIds(d: Db, ids: string[]): Promise<GifBlobRow[]> {
   const unique = [...new Set(ids.filter(Boolean))]
   if (!unique.length) return []
@@ -1829,6 +1924,11 @@ export async function loadGifBlobsByIds(d: Db, ids: string[]): Promise<GifBlobRo
   return out
 }
 
+/**
+ * Queues the removal of every stored image whose id is not in `keepIds`.
+ * With no ids to keep that is all of them. The save also passes the images
+ * that only undo/redo entries still use, so an undo can bring them back.
+ */
 export async function gcOrphanGifs(d: Db, keepIds: string[] = []): Promise<void> {
   const keep = [...new Set(keepIds.filter(Boolean))]
   if (!keep.length) {

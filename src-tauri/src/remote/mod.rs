@@ -8,14 +8,22 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{broadcast, oneshot};
 
+/// The machine's IPv4 addresses that other devices on the network can reach,
+/// primary one first. The settings build the address to connect to from them.
+/// Empty when the machine has none.
 #[tauri::command(async)]
 pub fn get_local_ips() -> Vec<netif::LocalIpInfo> {
     netif::list_local_ips()
 }
 
 const BUS_CAP: usize = 64;
+/// Port `remote_status` reports before the server was started for the first
+/// time. The port actually used is the one passed to `remote_start`.
 pub const DEFAULT_PORT: u16 = 7331;
 
+/// One sound of the board as API clients see it: the id they trigger it by,
+/// its name, the tabs it is on and whether it is playing (`active`). No file
+/// path leaves the machine.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteSound {
@@ -25,6 +33,8 @@ pub struct RemoteSound {
     pub active: bool,
 }
 
+/// State of the API server as the frontend gets it. `clients` counts open
+/// WebSocket connections only; plain HTTP requests are not counted.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteStatus {
@@ -33,6 +43,9 @@ pub struct RemoteStatus {
     pub clients: usize,
 }
 
+/// Payload of the `remote_command` event, which is how a client's request
+/// reaches the frontend. `action` is `trigger` (always with the id of a sound)
+/// or `stop` (with an id for one sound, without for everything that plays).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteCommand {
@@ -130,6 +143,16 @@ async fn stop_inner(handle: &RemoteCtl) {
     inner.clients = 0;
 }
 
+/// Starts the API server on `port`, on every network interface, and returns
+/// its status. A server that is already running is stopped first and its
+/// WebSocket clients are disconnected, so this is also how the port or the
+/// token is changed.
+///
+/// `token` empty or `None` means no token: anyone who can reach the port may
+/// then read the board and trigger sounds.
+///
+/// Fails for port 0 and when the port cannot be bound, typically because
+/// another program has it. The server is then not running.
 #[tauri::command]
 pub async fn remote_start(
     app: AppHandle,
@@ -175,6 +198,9 @@ pub async fn remote_start(
     Ok(status_now(&handle))
 }
 
+/// Stops the API server and closes the WebSockets of connected clients.
+/// Returns the status afterwards. Never fails, also when nothing was running.
+/// `shutdown` in `lib.rs` calls it as well.
 #[tauri::command]
 pub async fn remote_stop() -> Result<RemoteStatus, String> {
     let handle = ctl();
@@ -182,6 +208,8 @@ pub async fn remote_stop() -> Result<RemoteStatus, String> {
     Ok(status_now(&handle))
 }
 
+/// Whether the API server runs, on which port, and how many WebSocket clients
+/// are connected right now.
 #[tauri::command]
 pub fn remote_status() -> RemoteStatus {
     status_now(&ctl())
@@ -196,6 +224,10 @@ fn status_now(handle: &RemoteCtl) -> RemoteStatus {
     }
 }
 
+/// Replaces the board the API hands out (`sounds`, and the ids in `playing`)
+/// and pushes it to every WebSocket client as a `state` message. The frontend
+/// calls it while the remote API is enabled. The server knows the board only
+/// from these calls: until the first one, clients get empty lists.
 #[tauri::command(async)]
 pub fn remote_publish_state(sounds: Vec<RemoteSound>, playing: Vec<String>) -> Result<(), String> {
     let handle = ctl();

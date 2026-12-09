@@ -71,29 +71,6 @@ html {
       bottom: 2rem;
     }
 
-    // When tooltips are off, icons keep the absolute pin (centered).
-    > .searchButton,
-    > .multiSelectButton {
-      position: absolute;
-      z-index: 2;
-      left: 50%;
-      transform: translateX(-50%);
-    }
-
-    > .searchButton {
-      top: 2rem;
-    }
-
-    > .multiSelectButton {
-      bottom: 2rem;
-    }
-
-    // Preserve centering when the shared svg hover applies scale(1.1).
-    > .searchButton:hover,
-    > .multiSelectButton:hover {
-      transform: translateX(-50%) scale(1.1);
-    }
-
     .active {
       fill: var(--color-bg, #{$color-bg});
       background: var(--primary_color);

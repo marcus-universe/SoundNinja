@@ -86,6 +86,10 @@ fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
 
 // ── Tauri commands ────────────────────────────────────────────────────────────
 
+/// What `get_default_paths` returns. `projects_path` and `themes_path` are the
+/// portable-first defaults and may be relocated by the user later;
+/// `app_config_db_path` and `app_settings_json_path` are always in the
+/// app-data directory.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct DefaultPaths {
@@ -131,6 +135,8 @@ pub fn relocate_data(
     Ok(target)
 }
 
+/// One project found by `list_projects`: `name` is the name of its folder,
+/// `db_path` the project file inside it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectInfo {

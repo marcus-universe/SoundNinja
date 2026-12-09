@@ -15,6 +15,15 @@ export const RESOLVE_CONFLICT_EVENT = 'sn:project-conflict'
 /** How many file names a note lists before it trails off. */
 const LISTED = 8
 
+/**
+ * For the status button (`ProjectStatus`): the badge to show, its translated
+ * label, the text read out by a screen reader, and `act`, the click handler.
+ * Call it in a component's setup; it uses `useI18n`.
+ *
+ * `act` saves by emitting the Tauri event `menu_save`, raises
+ * `RESOLVE_CONFLICT_EVENT` on `window` for a conflict, and for a warning
+ * shows the notes of the last save and marks them as read.
+ */
 export function useProjectStatus() {
   const { t } = useI18n()
   const json = useJsonHandelingStore()

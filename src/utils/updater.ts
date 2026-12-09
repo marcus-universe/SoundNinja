@@ -3,17 +3,28 @@ import { relaunch } from '@tauri-apps/plugin-process'
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 
+/** Types of `@tauri-apps/plugin-updater`, passed on for callers of `checkForAppUpdate` and `installAppUpdate`. */
 export type { Update, DownloadEvent }
 
 const GITHUB_LATEST_API =
   'https://api.github.com/repos/marcus-universe/SoundNinja/releases/latest'
 
+/**
+ * Outcome of `checkForAppUpdate`. `available`: `update` can be downloaded
+ * and installed with `installAppUpdate`. `availableManual`: a newer release
+ * is on GitHub, but the app cannot install it itself; `url` is its release
+ * page and `version` has no leading `v`. `none`: no newer version was found.
+ */
 export type UpdateCheckResult =
   | { status: 'none' }
   | { status: 'available'; update: Update }
   /** Newer GitHub release exists but updater `latest.json` is missing — open browser. */
   | { status: 'availableManual'; version: string; notes: string; url: string }
 
+/**
+ * The version of the running app, as Tauri reports it. Gives `0.0.0` when
+ * that fails; compared with that, every release counts as newer.
+ */
 export async function getAppVersion(): Promise<string> {
   try {
     return await getVersion()
@@ -124,6 +135,11 @@ export async function installAppUpdate(
   return true
 }
 
+/**
+ * Opens a release page in the system browser (Tauri command
+ * `open_external_url`). Rejects when the backend does not accept the URL or
+ * cannot open it.
+ */
 export async function openReleasePage(url: string): Promise<void> {
   await invoke('open_external_url', { url })
 }

@@ -1,3 +1,16 @@
+//! Sound Ninja's backend: everything the webview cannot or should not do.
+//!
+//! - `audio`: decoding, caching, playback, recording, editing, stem separation
+//! - `project`, `soundboard`, `fsx`, `paths`: project files, import/export, file access
+//! - `remote`, `webui`, `lan`: the Companion HTTP API and the web UI served on the local network
+//! - `menu`, `toolwin`, `hotkeys`: native menu, secondary windows, global hotkeys
+//! - `gifcache`, `httpx`, `perf`, `task`: GIF cache, HTTP client, timing, background work
+//!
+//! [`run`] registers the plugins and commands and owns the shutdown order:
+//! the frontend closes the window only after its save has finished, and
+//! `shutdown` then stops what plays or records, drops the decoded audio and
+//! gives back the hotkeys and both servers.
+
 pub mod audio;
 pub mod fsx;
 pub mod gifcache;
@@ -126,10 +139,10 @@ fn open_external_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Release everything the app holds outside the webview: audio device streams,
-/// decoded PCM, the remote server and OS-level hotkey registrations. Without
-/// this the process can linger with a live output stream after the last window
-/// is gone.
+/// Ends what the app has going outside the webview: playing sounds, a
+/// recording, decoded PCM, OS-level hotkey registrations and both servers.
+/// The output stream is not closed here; it goes with the process, which
+/// ends right after.
 fn shutdown(app: &tauri::AppHandle) {
     // Runs when the main window is destroyed and again when the event loop
     // exits; whichever comes first does the work.
@@ -157,7 +170,9 @@ fn shutdown(app: &tauri::AppHandle) {
     });
 }
 
-/// Desktop entry used by `main.rs`. Same plugins and commands as before.
+/// Builds the app and runs it until the main window is gone: plugins, the
+/// audio thread, the menu, every command the frontend may call, and the
+/// orderly shutdown. Called by `main.rs`.
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())

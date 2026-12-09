@@ -6,6 +6,12 @@ const HOVER = 'rgba(255,255,255,0.45)'
 let cachedAccent = '#00d4ff'
 let accentAt = 0
 
+/**
+ * The theme's accent color (CSS variable `--primary_color`), `#00d4ff` when
+ * it is not set. Read from the DOM at most every two seconds, because the
+ * playhead asks each time it is drawn; a theme change shows up after that
+ * delay.
+ */
 export function readAccentColor(): string {
   const now = Date.now()
   if (now - accentAt < 2000) return cachedAccent
@@ -56,6 +62,12 @@ export class PeakLayer {
   }
 }
 
+/**
+ * Clears the area and draws the peak bars. `data` holds interleaved
+ * [min, max] pairs, as `get_file_waveform` returns them; a value of 1 reaches
+ * from the center line to the edge. Without data a center line is drawn.
+ * Sizes are CSS pixels: scale the context for the device pixel ratio first.
+ */
 export function paintPeaks(
   ctx: CanvasRenderingContext2D,
   cssW: number,
@@ -84,6 +96,7 @@ export function paintPeaks(
   }
 }
 
+/** Clears the area and copies the cached peak bars (the canvas of a `PeakLayer`) into it. Sizes are CSS pixels. */
 export function blitPeaks(
   ctx: CanvasRenderingContext2D,
   layer: HTMLCanvasElement,
@@ -94,6 +107,12 @@ export function blitPeaks(
   ctx.drawImage(layer, 0, 0, cssW, cssH)
 }
 
+/**
+ * Draws the playhead in the accent color on top of what is there and, when
+ * `hover` is given, a dashed line at that position. `duration`, `playhead`
+ * and `hover` are seconds. Draws nothing while the duration is not known
+ * (0 or less).
+ */
 export function drawPlayhead(
   ctx: CanvasRenderingContext2D,
   cssW: number,
@@ -123,7 +142,11 @@ export function drawPlayhead(
   ctx.stroke()
 }
 
-/** ~20fps rAF clock that stops when document is hidden. */
+/**
+ * Calls `tick` at most `fps` times a second, in step with the display's
+ * frames, until `tick` returns false or `stop` is called. While the document
+ * is hidden no tick runs; the clock goes on when it shows again.
+ */
 export function startThrottledClock(
   fps: number,
   tick: () => boolean,

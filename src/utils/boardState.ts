@@ -23,4 +23,8 @@ export interface BoardButtonState {
   badgeCap: ComputedRef<number>
 }
 
+/**
+ * Injection key for {@link BoardButtonState}. `SoundContainer` provides it;
+ * `SoundButton` injects it with `null` as fallback.
+ */
 export const BOARD_STATE_KEY: InjectionKey<BoardButtonState> = Symbol('board-state')

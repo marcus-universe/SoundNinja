@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { BOARD_EVENTS } from '~/utils/boardCommands'
 import { isRemote } from '~/utils/runtime'
 
 /**
@@ -97,7 +98,7 @@ async function playRun() {
     await wait(1200)
   }
   await invoke('stop_all').catch(() => {})
-  window.dispatchEvent(new CustomEvent('sn:stop-all'))
+  window.dispatchEvent(new CustomEvent(BOARD_EVENTS.stopAll))
   stats.stop('selftest play frames')
   off()
 }
@@ -126,9 +127,4 @@ export async function initPerf(): Promise<void> {
     return
   }
   if (flags.selftest) setTimeout(() => { void selfTest() }, 4000)
-}
-
-/** Log a timing line when `SN_PERF=1`. */
-export function perfLog(line: string) {
-  if (flags.perf || flags.selftest) log(line)
 }

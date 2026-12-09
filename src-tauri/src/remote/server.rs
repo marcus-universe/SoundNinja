@@ -1,3 +1,11 @@
+//! Routes of the Companion HTTP API (`/api/v1/…`) and its WebSocket.
+//!
+//! Clients are other programs on the local network (Bitfocus Companion,
+//! scripts, pages in a browser), so every answer carries an open CORS header
+//! and the token is accepted as a bearer header or as `?token=`. A command
+//! only becomes a `remote_command` event for the frontend, which owns the
+//! board and decides what plays.
+
 use crate::lan::SessionEnd;
 use super::{
     bump_clients, emit_command, snapshot_state, state_json, RemoteCtl, RemoteSound,

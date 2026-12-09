@@ -269,13 +269,7 @@ fn fade_window(window_size: usize, fade_size: usize) -> Vec<f32> {
 fn reflect_extend(x: &[f32], border: usize) -> Vec<f32> {
     let n = x.len();
     let mut out = Vec::with_capacity(n + 2 * border);
-    for i in 0..border {
-        let idx = (border - i).min(n - 1).max(1);
-        // mirror: x[border], … → use x[1..=border] reversed
-        out.push(x[idx.min(n - 1)]);
-    }
-    // cleaner left pad
-    out.clear();
+    // Left pad: x[border], …, x[1], the mirror image without the edge sample.
     for i in (1..=border).rev() {
         out.push(x[i.min(n - 1)]);
     }

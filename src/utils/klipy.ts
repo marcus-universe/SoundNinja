@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 
+/** One search result of the GIF picker. Results of both providers, Klipy and GifSnap, are brought into this shape. */
 export type KlipyGif = {
   id: string
   title: string
@@ -97,6 +98,11 @@ function apiUrl(apiKey: string, path: string, query: Record<string, string>): st
   return u.toString()
 }
 
+/**
+ * One page of results. `hasNext` follows the provider's answer, with two
+ * corrections: a full page always counts as having a next one, an empty page
+ * never does.
+ */
 export type KlipyPage = {
   items: KlipyGif[]
   page: number
@@ -137,6 +143,12 @@ async function fetchKlipy(url: string, requestedPage: number, pageSize: number):
 
 const PAGE_SIZE = 24
 
+/**
+ * Searches Klipy: 24 results per page, pages counted from 1, rating `pg`.
+ * The request is made by the backend (Tauri command `http_get_text`), and the
+ * API key is part of the URL path. Rejects on a network or HTTP error and
+ * when the answer is not JSON.
+ */
 export function searchKlipy(apiKey: string, q: string, page = 1): Promise<KlipyPage> {
   return fetchKlipy(
     apiUrl(apiKey, 'gifs/search', {
@@ -151,6 +163,7 @@ export function searchKlipy(apiKey: string, q: string, page = 1): Promise<KlipyP
   )
 }
 
+/** Klipy's trending GIFs. Paging and errors as in `searchKlipy`. */
 export function trendingKlipy(apiKey: string, page = 1): Promise<KlipyPage> {
   return fetchKlipy(
     apiUrl(apiKey, 'gifs/trending', {

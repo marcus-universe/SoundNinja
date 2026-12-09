@@ -1,8 +1,26 @@
+//! The native application menu.
+//!
+//! The menu mostly reports clicks: an item emits a `menu_*` event and the
+//! frontend does the work. The HTML title bar emits the same events, so both
+//! menus end in one code path. Quit closes the main window for the same
+//! reason: the frontend then saves or asks before the process ends. The two
+//! "open folder" items are the exception: they are carried out here.
+//!
+//! Windows and Linux show an HTML title bar by default; there the native menu
+//! is installed only when the user picks native window chrome. macOS always
+//! has it.
+//!
+//! The labels live in `labels_for` because the menu is built without the
+//! webview. They have to equal `menu.*` in `i18n/locales/*.json`; a test
+//! compares the two.
+
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::menu::{Menu, MenuItemBuilder, SubmenuBuilder};
 use tauri::{Emitter, Manager};
 
+/// One entry of File > Open Recent: `name` is the label shown, `path` the
+/// project file sent with `menu_open_recent` when the entry is clicked.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecentProject {
@@ -317,6 +335,13 @@ fn build_menu(
     Menu::with_items(app, &[&file_menu, &settings_menu, &help_menu])
 }
 
+/// Called once at startup. Installs the menu where it is shown from the start
+/// (macOS), in English until `rebuild_menu` sets the language, and registers
+/// the handler that turns a click into a `menu_*` event.
+///
+/// Three items are handled here instead of in the frontend: Quit closes the
+/// main window, and the two "open folder" items create `themes` or `projects`
+/// below `paths::default_base_dir` if needed and open that folder.
 pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     {
         let mut state = menu_state();
@@ -436,6 +461,11 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
 // Window/menu commands must be `async`: a sync command runs on the main thread,
 // and dispatching a window message from there deadlocks WebView2 on Windows —
 // which leaves freshly created tool windows dead (`FailedToReceiveMessage`).
+/// Sets the menu language (a locale code such as `de` or `zh-Hans`; unknown
+/// codes give English) and rebuilds the menu, keeping the recent-projects
+/// list. While the native menu is switched off no menu is built; the language
+/// is kept for when it is switched on. Fails when the menu cannot be built or
+/// installed.
 #[tauri::command]
 pub async fn rebuild_menu(app: tauri::AppHandle, lang: String) -> Result<(), String> {
     {

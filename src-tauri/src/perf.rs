@@ -37,12 +37,16 @@ pub fn ms_since(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * 1000.0
 }
 
+/// The two environment switches as the frontend gets them: `perf` for
+/// `SN_PERF=1`, `selftest` for `SN_PERF_SELFTEST=1`.
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct PerfFlags {
     pub perf: bool,
     pub selftest: bool,
 }
 
+/// Tells the frontend whether to measure as well. Both values are read from
+/// the environment once per process, so they never change while the app runs.
 #[tauri::command(async)]
 pub fn perf_flags() -> PerfFlags {
     PerfFlags {

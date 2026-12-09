@@ -14,10 +14,6 @@ export function newSoundId(existing: Iterable<string> = []): string {
   return `${Date.now().toString(36).slice(-ID_LEN).padStart(ID_LEN, '0')}`
 }
 
-export function isSoundId(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-z0-9]{8}$/.test(value)
-}
-
 /** Assigns missing ids. Returns true when any file changed. */
 export function ensureSoundIds(files: { id?: string }[]): boolean {
   const used = new Set<string>()

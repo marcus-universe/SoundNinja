@@ -8,6 +8,9 @@ use std::sync::Arc;
 
 use super::{FREQ_BINS, HOP_LENGTH, N_FFT, WIN_LENGTH};
 
+/// FFT plans and the Hann window for the model's STFT and its inverse, made
+/// once and used for every chunk of a separation. Works on one channel at a
+/// time; all sizes come from the constants in the parent module.
 pub struct StftEngine {
     forward: Arc<dyn RealToComplex<f32>>,
     inverse: Arc<dyn ComplexToReal<f32>>,

@@ -1,6 +1,6 @@
 //! Incremental waveform peaks.
 //!
-//! A [`PeakAcc`] keeps one absolute peak per fixed window of frames while audio
+//! A `PeakAcc` keeps one absolute peak per fixed window of frames while audio
 //! streams through it. Any number of display buckets can then be produced in
 //! `O(buckets + windows)` without touching the samples again, which is what
 //! lets the pump, the PCM cache and the recorder answer waveform requests
@@ -14,6 +14,11 @@ const INITIAL_WINDOW_FRAMES: usize = 16;
 /// than any scrubber draws.
 const DEFAULT_MAX_WINDOWS: usize = 16_384;
 
+/// Running waveform peaks of one clip: one absolute peak per window of
+/// frames, and never more than `max_windows` of them however long the audio
+/// gets. Fed with [`Self::push`], read with [`Self::to_buckets`]. A clone
+/// copies the peak list, which is how readers take a snapshot and let go of
+/// the lock around it.
 #[derive(Clone, Debug)]
 pub(crate) struct PeakAcc {
     /// Frames covered by one entry of `peaks`. Doubles when the budget is hit.

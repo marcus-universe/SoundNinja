@@ -1,7 +1,9 @@
 /** Steps of a project save, in the order the backend reports them. */
 export const SAVE_PHASES = ['preparing', 'backup', 'board', 'audio', 'images', 'finalizing'] as const
+/** One step of a project save, as the `phase` field of the backend's `project_save_progress` event names it. */
 export type SavePhase = (typeof SAVE_PHASES)[number]
 
+/** How far the running save has come, as it is shown. Updated with `applySaveProgress`. */
 export interface SaveProgress {
   phase: SavePhase
   /** Whole save, 0–100. Never goes backwards within one save. */
@@ -17,6 +19,7 @@ export interface SaveProgressEvent {
   percent?: number
 }
 
+/** Progress of a save the backend has not reported on yet: first phase, 0 percent. */
 export function initialSaveProgress(): SaveProgress {
   return { phase: 'preparing', percent: 0 }
 }

@@ -24,6 +24,12 @@ async function restoreFocus() {
   }
 }
 
+/**
+ * Calls the Tauri command `inspect_import_drop` with the app's audio
+ * extensions: sorts `paths` into loose audio files and folders. Nothing is
+ * added to the board. The answer is raw IPC data; pass it through
+ * `normalizeImportScan` before use.
+ */
 export async function inspectImportDrop(paths: string[]): Promise<ImportDropScan> {
   return await invoke<ImportDropScan>('inspect_import_drop', {
     paths,
@@ -122,6 +128,18 @@ function addLooseFilesToAll(files: ScannedAudioFile[]) {
   )
 }
 
+/**
+ * Where every import of audio files or folders starts: a drop, the file
+ * dialog, the menu. Scans `paths` and leaves out loose files already on the
+ * board.
+ *
+ * Loose files go straight onto "All" when there are no folders among them,
+ * the project has no tabs and no review is open. Otherwise the import review
+ * opens; a review already open gets the new rows added.
+ *
+ * Does not throw. A failed scan, or one that found nothing to import, sets
+ * the app's error message.
+ */
 export async function presentImportPaths(paths: string[]) {
   const appStore = useAppStore()
   const jsonStore = useJsonHandelingStore()
@@ -157,6 +175,10 @@ export async function presentImportPaths(paths: string[]) {
   }
 }
 
+/**
+ * Opens the native file dialog for audio files (several can be chosen) and
+ * hands the choice to `presentImportPaths`. Cancelling imports nothing.
+ */
 export async function pickAudioFilesAndPresent() {
   const selected = await open({
     multiple: true,
@@ -167,6 +189,10 @@ export async function pickAudioFilesAndPresent() {
   await presentImportPaths(pickOpenPaths(selected))
 }
 
+/**
+ * Opens the native folder dialog and hands the chosen folder to
+ * `presentImportPaths`. The dialog takes one folder per call.
+ */
 export async function pickFoldersAndPresent() {
   const selected = await open({
     directory: true,

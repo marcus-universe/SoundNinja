@@ -1,18 +1,17 @@
 //! Global OS shortcuts for sound triggers (optional).
 
 use serde::Deserialize;
-use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+/// One sound trigger from the project settings: a key combination as the
+/// frontend writes it (`Ctrl+Shift+K`, `F8`) and the id of the sound it plays.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalSoundBinding {
     pub combo: String,
     pub sound_id: String,
 }
-
-static LAST_ACCELS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn to_accelerator(combo: &str) -> String {
     if let Some(rest) = combo.strip_prefix("Ctrl+") {
@@ -22,6 +21,17 @@ fn to_accelerator(combo: &str) -> String {
     }
 }
 
+/// Replaces the sound triggers registered with the operating system, so they
+/// fire while another program has the focus.
+///
+/// Every global shortcut of the app is unregistered first. With `enabled`
+/// false that is all. Otherwise each binding with a combo and a sound id is
+/// registered; pressing it emits `global_sound_hotkey` with the sound id, and
+/// the frontend plays the sound. A leading `Ctrl+` is registered as
+/// `CommandOrControl+`.
+///
+/// Fails at the first combination that cannot be registered and names it in
+/// the error. The bindings registered before it stay active.
 #[tauri::command]
 pub fn set_global_sound_hotkeys(
     app: AppHandle,
@@ -29,16 +39,11 @@ pub fn set_global_sound_hotkeys(
     bindings: Vec<GlobalSoundBinding>,
 ) -> Result<(), String> {
     let gs = app.global_shortcut();
-    {
-        let mut last = LAST_ACCELS.lock().map_err(|e| e.to_string())?;
-        last.clear();
-    }
     let _ = gs.unregister_all();
     if !enabled {
         return Ok(());
     }
 
-    let mut accels = Vec::new();
     for b in bindings {
         if b.combo.trim().is_empty() || b.sound_id.trim().is_empty() {
             continue;
@@ -51,10 +56,6 @@ pub fn set_global_sound_hotkeys(
             }
         })
         .map_err(|e| format!("register {accel}: {e}"))?;
-        accels.push(accel);
-    }
-    if let Ok(mut last) = LAST_ACCELS.lock() {
-        *last = accels;
     }
     Ok(())
 }

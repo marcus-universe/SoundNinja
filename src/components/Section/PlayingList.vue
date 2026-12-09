@@ -59,6 +59,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { PeakLayer, blitPeaks, drawPlayhead, startThrottledClock } from '~/utils/waveformDraw'
 import { fetchWaveform } from '~/utils/waveform'
+import { audioFileStem } from '~/utils/importReview'
 
 export interface PlayingInfo {
   path: string
@@ -111,7 +112,7 @@ function scheduleScrubDraw(path: string) {
 }
 
 function displayName(path: string) {
-  return path.replace(/^.*[\\/]/, '').replace(/\.(wav|mp3|ogg|flac)$/i, '')
+  return audioFileStem(path)
 }
 
 function setCanvasRef(path: string, el: unknown) {

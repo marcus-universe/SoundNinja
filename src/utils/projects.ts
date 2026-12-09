@@ -3,6 +3,11 @@ import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialo
 import { tt } from '~/utils/tt'
 import { inspectProject } from '~/utils/db'
 
+/**
+ * A project found in the projects folder. Mirrors the Rust `ProjectInfo`:
+ * `name` is the name of its folder, `dbPath` the absolute path of the project
+ * file inside.
+ */
 export interface ProjectInfo {
   name: string
   dbPath: string
@@ -44,6 +49,12 @@ export function projectDbPath(projectsPath: string, name: string): string {
   return join(projectsPath, safeProjectName(name), PROJECT_BASENAME_SNINJA)
 }
 
+/**
+ * Calls the Tauri command `list_projects`: every subfolder of `projectsPath`
+ * that holds a `project.sninja` or, failing that, a legacy `project.db`,
+ * sorted by name without regard to case. A folder that is not there gives an
+ * empty list. Project files saved anywhere else are not found this way.
+ */
 export async function listProjects(projectsPath: string): Promise<ProjectInfo[]> {
   return invoke<ProjectInfo[]>('list_projects', { projectsPath })
 }
@@ -100,11 +111,6 @@ export async function pickSaveProjectFile(): Promise<string | null> {
   })
   if (!path) return null
   return ensureSaveProjectPath(path)
-}
-
-/** True if path looks like a Sound Ninja project file (.sninja or legacy .db). */
-export function isProjectFilePath(path: string): boolean {
-  return /\.(sninja|db)$/i.test(path)
 }
 
 /**

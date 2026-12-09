@@ -15,6 +15,12 @@
  * operation does; this decides when it may run.
  */
 
+/**
+ * What a queued operation does to the project. The queue treats all kinds
+ * alike; the name is for listeners (`onProjectOp`), which show a save
+ * differently from an open. `media` stores a button image in the project
+ * file; `restore` puts a backup in place of a damaged file.
+ */
 export type ProjectOpKind = 'open' | 'save' | 'saveAs' | 'discard' | 'import' | 'restore' | 'media'
 
 let tail: Promise<unknown> = Promise.resolve()

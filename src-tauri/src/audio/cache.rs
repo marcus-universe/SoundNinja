@@ -46,6 +46,9 @@ fn file_stamp(path: &str) -> Option<(u64, u64)> {
     Some((mtime, size))
 }
 
+/// Remembered length of `path` in seconds. `None` when nothing is stored,
+/// when the file's mtime or size changed since, or when the file cannot be
+/// read: every lookup stats the file.
 pub fn cached_duration(path: &str) -> Option<f64> {
     let (mtime, size) = file_stamp(path)?;
     let guard = duration_cache().lock().ok()?;
@@ -57,6 +60,9 @@ pub fn cached_duration(path: &str) -> Option<f64> {
     }
 }
 
+/// Remember `secs` as the length of `path`, tied to the file's current mtime
+/// and size. A later call replaces an earlier one, which is how a header value
+/// gives way to the decoded length. Does nothing when the file cannot be read.
 pub fn store_duration(path: &str, secs: f64) {
     if let (Some((mtime, size)), Ok(mut guard)) = (file_stamp(path), duration_cache().lock()) {
         if guard.len() > MAX_DURATION_ENTRIES {
@@ -146,6 +152,8 @@ where
 // Tauri commands
 // ---------------------------------------------------------------------------
 
+/// Usage of the decoded-PCM cache, as [`get_cache_stats`] returns it. Sizes
+/// are in bytes; `max_size_bytes` is the budget for the whole cache.
 #[derive(serde::Serialize)]
 pub struct CacheStats {
     pub cached_count: usize,
@@ -232,8 +240,10 @@ pub fn get_cache_stats() -> Result<CacheStats, String> {
 }
 
 /// Update the cache size limits at runtime.
-/// `max_size_mib`  – total RAM limit in MiB (min 32, max 4096).
+/// `max_size_mib`  – total RAM limit in MiB.
 /// `max_entry_mib` – per-file limit in MiB; files above this are never kept.
+/// Nothing is checked here. The settings page keeps what the user types
+/// within 32–4096 for the total; other callers pass on what is stored.
 #[tauri::command(async)]
 pub fn set_cache_config(max_size_mib: u64, max_entry_mib: u64) -> Result<(), String> {
     let max_size = (max_size_mib as usize).saturating_mul(1024 * 1024);

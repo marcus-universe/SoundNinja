@@ -1,3 +1,7 @@
+/**
+ * App actions the user can bind a key combination to in Settings. The names
+ * are the keys of the `hotkeys` object in the app settings.
+ */
 export const APP_HOTKEY_ACTIONS = [
   'save',
   'saveAs',
@@ -7,8 +11,13 @@ export const APP_HOTKEY_ACTIONS = [
   'stopAll',
 ] as const
 
+/** Name of one bindable app action. */
 export type AppHotkeyAction = (typeof APP_HOTKEY_ACTIONS)[number]
 
+/**
+ * The combination of each action until the user sets another, written the
+ * way `eventToCombo` writes it. An empty string means the action has no key.
+ */
 export const DEFAULT_APP_HOTKEYS: Record<AppHotkeyAction, string> = {
   save: 'Ctrl+S',
   saveAs: 'Ctrl+Shift+S',
@@ -18,6 +27,12 @@ export const DEFAULT_APP_HOTKEYS: Record<AppHotkeyAction, string> = {
   stopAll: '',
 }
 
+/**
+ * A key combination that plays a sound: one entry of the project setting
+ * `soundHotkeys`. `soundId` is the sound's `SoundFile.id`, not its path. A
+ * row with an empty `combo` or `soundId` is still being filled in and
+ * triggers nothing.
+ */
 export interface SoundHotkey {
   id: string
   soundId: string
@@ -56,11 +71,11 @@ export function eventToCombo(e: KeyboardEvent): string | null {
   return parts.join('+')
 }
 
-/** Tauri global-shortcut accelerator. */
-export function comboToAccelerator(combo: string): string {
-  return combo.replace(/^Ctrl\+/, 'CommandOrControl+').replace(/\+Ctrl\+/g, '+CommandOrControl+')
-}
-
+/**
+ * Reads the stored `hotkeys` setting. Every action whose stored value is a
+ * string takes that value, the empty string included; every other action
+ * keeps its default. Anything that is not an object gives the defaults.
+ */
 export function parseAppHotkeys(raw: unknown): Record<AppHotkeyAction, string> {
   const out = { ...DEFAULT_APP_HOTKEYS }
   if (!raw || typeof raw !== 'object') return out
@@ -71,21 +86,7 @@ export function parseAppHotkeys(raw: unknown): Record<AppHotkeyAction, string> {
   return out
 }
 
-export function parseSoundHotkeys(raw: unknown): SoundHotkey[] {
-  if (!Array.isArray(raw)) return []
-  const out: SoundHotkey[] = []
-  for (const row of raw) {
-    if (!row || typeof row !== 'object') continue
-    const r = row as Record<string, unknown>
-    const id = typeof r.id === 'string' ? r.id : ''
-    const soundId = typeof r.soundId === 'string' ? r.soundId : ''
-    const combo = typeof r.combo === 'string' ? r.combo : ''
-    if (!id) continue
-    out.push({ id, soundId, combo })
-  }
-  return out
-}
-
+/** Random id for a new sound trigger row: 12 hex characters. */
 export function newHotkeyRowId(): string {
   const buf = new Uint8Array(6)
   crypto.getRandomValues(buf)

@@ -105,6 +105,9 @@ fn descend_mut<'a>(cur: &'a mut Value, key: &str) -> &'a mut Value {
     obj.get_mut(key).expect("just inserted")
 }
 
+/// Remove what `path` (JSON pointer) names. An array element is taken out and
+/// the ones after it move up. Returns `false`, changing nothing, when the path
+/// is empty (the root cannot be deleted) or does not lead anywhere.
 pub fn delete_pointer(root: &mut Value, path: &str) -> bool {
     let parts = tokens(path);
     if parts.is_empty() {

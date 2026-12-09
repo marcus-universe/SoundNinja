@@ -1,19 +1,42 @@
+/** The audio files the soundboard takes in. */
 export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg'] as const
+
+// A sound's name is shown without its extension. This list is wider than
+// what can be imported: a project may still point at an older FLAC file.
+const NAMED_WITHOUT = /\.(wav|mp3|ogg|flac)$/i
+
+/** The file's name without folder and audio extension: `C:\\a\\Air_Horn.mp3` gives `Air_Horn`. */
+export function audioFileStem(path: string): string {
+  return String(path || '').replace(/^.*[\\/]/, '').replace(NAMED_WITHOUT, '')
+}
 
 /** Folder-row dest: create a tab named after the folder. */
 export const NEW_TAB_DEST = '__new__'
 
+/**
+ * One audio file found by the import scan. Mirrors the Rust `ImportAudioFile`:
+ * `fileName` is the name with its extension, without the folder.
+ */
 export type ScannedAudioFile = {
   path: string
   fileName: string
 }
 
+/**
+ * One immediate subfolder of a scanned folder, with the audio found below it
+ * at any depth. Mirrors the Rust `ImportFolderGroup`. The import makes a
+ * group named after it.
+ */
 export type ScannedFolderGroup = {
   name: string
   path: string
   audio: ScannedAudioFile[]
 }
 
+/**
+ * A dropped or picked folder that holds audio: the files directly in it
+ * (`rootAudio`) and one group per subfolder. Mirrors the Rust `ImportFolder`.
+ */
 export type ScannedFolder = {
   path: string
   name: string
@@ -23,20 +46,37 @@ export type ScannedFolder = {
   root_audio?: ScannedAudioFile[]
 }
 
+/**
+ * Answer of the Tauri command `inspect_import_drop`. `skipped` counts the
+ * given paths that yielded nothing: not there, not an audio file, or a
+ * folder without audio.
+ */
 export type ImportDropScan = {
   files: ScannedAudioFile[]
   folders: ScannedFolder[]
   skipped: number
 }
 
+/**
+ * A loose file in the import review. `destTab` names the tab it goes to. A
+ * tab that does not exist when the import is applied counts as `All`.
+ */
 export type ReviewFileRow = ScannedAudioFile & {
   destTab: string
 }
 
+/**
+ * A folder in the import review. `destTab` is a tab name, `All`, or
+ * `NEW_TAB_DEST` for a new tab named after the folder.
+ */
 export type ReviewFolderRow = ScannedFolder & {
   destTab: string
 }
 
+/**
+ * What the import review dialog shows and lets the user change. Kept in the
+ * app store as `importReview`; null there means no review is open.
+ */
 export type ImportReviewState = {
   files: ReviewFileRow[]
   folders: ReviewFolderRow[]
@@ -52,6 +92,10 @@ function normalizeAudio(file: AudioLike): ScannedAudioFile {
   }
 }
 
+/**
+ * The files directly in a scanned folder, with camelCase keys. Falls back to
+ * `root_audio` and `file_name`, because the IPC answer may come in snake_case.
+ */
 export function folderRootAudio(folder: {
   rootAudio?: ScannedAudioFile[]
   root_audio?: ScannedAudioFile[]
@@ -59,6 +103,7 @@ export function folderRootAudio(folder: {
   return (folder.rootAudio ?? folder.root_audio ?? []).map(normalizeAudio)
 }
 
+/** The subfolder groups of a scanned folder, their files normalised like in `folderRootAudio`. A missing list gives `[]`. */
 export function folderGroups(folder: { groups?: ScannedFolderGroup[] }): ScannedFolderGroup[] {
   return (folder.groups ?? []).map((g) => ({
     ...g,
@@ -81,18 +126,29 @@ export function normalizeImportScan(scan: ImportDropScan | null | undefined): Im
   }
 }
 
+/**
+ * The name a sound gets from its file: `Air_HornLoud.mp3` gives `Air Horn Loud`.
+ * Words run together are parted where a capital follows a small letter or a
+ * digit, so `USB` stays one word.
+ */
 export function audioDisplayName(fileName: string): string {
-  return String(fileName || '')
-    .replace(/\.(wav|mp3|ogg)$/i, '')
+  return audioFileStem(fileName)
     .replaceAll('_', ' ')
-    .replace(/([A-Z])/g, ' $1')
+    .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')
+    .replace(/\s+/g, ' ')
     .trim()
 }
 
+/**
+ * Key for comparing paths during an import: backslashes become `/` and the
+ * whole path is lowercased. Two paths that differ only in case therefore
+ * count as the same file on every OS.
+ */
 export function pathKey(p: string): string {
   return String(p || '').replace(/\\/g, '/').toLowerCase()
 }
 
+/** Audio files in a scanned folder: those directly in it plus those of all its groups. */
 export function folderAudioCount(folder: ScannedFolder): number {
   return folderRootAudio(folder).length
     + folderGroups(folder).reduce((n, g) => n + g.audio.length, 0)

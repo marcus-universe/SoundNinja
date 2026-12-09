@@ -11,20 +11,22 @@
     @mouseleave="onLeave"
   >
     <slot />
-    <Teleport v-if="fixed" to="body">
-      <span
-        ref="tipRef"
-        class="qtip__tip qtip__tip--fixed"
-        :class="{
-          'is-open': open,
-          'qtip__tip--below': below && !side,
-          'qtip__tip--left': side === 'left',
-          'qtip__tip--right': side === 'right',
-        }"
-        :style="fixedStyle"
-      >{{ text }}</span>
-    </Teleport>
-    <span v-else class="qtip__tip">{{ text }}</span>
+    <template v-if="!disabled">
+      <Teleport v-if="fixed" to="body">
+        <span
+          ref="tipRef"
+          class="qtip__tip qtip__tip--fixed"
+          :class="{
+            'is-open': open,
+            'qtip__tip--below': below && !side,
+            'qtip__tip--left': side === 'left',
+            'qtip__tip--right': side === 'right',
+          }"
+          :style="fixedStyle"
+        >{{ text }}</span>
+      </Teleport>
+      <span v-else class="qtip__tip">{{ text }}</span>
+    </template>
   </span>
 </template>
 
@@ -37,6 +39,11 @@ const props = defineProps<{
   side?: 'left' | 'right'
   /** Render tip on document.body with fixed coords — escapes overflow clip. */
   fixed?: boolean
+  /**
+   * No tip, same box. For tips the user can switch off: the wrapped element
+   * keeps its place in the layout either way.
+   */
+  disabled?: boolean
 }>()
 
 const rootRef = ref<HTMLElement | null>(null)
@@ -110,7 +117,7 @@ async function clampToViewport() {
 }
 
 async function onEnter() {
-  if (!props.fixed) return
+  if (!props.fixed || props.disabled) return
   place()
   open.value = true
   await nextTick()

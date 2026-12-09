@@ -9,6 +9,10 @@ use tauri::{AppHandle, Emitter, Manager};
 
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
+/// Ask a running [`download_model`] to stop. It notices before its next read
+/// from the network, deletes the partial file and returns `Err("cancelled")`.
+/// With no download running this has no effect: the next one clears the flag
+/// when it starts.
 pub fn cancel_download() {
     CANCEL.store(true, Ordering::SeqCst);
 }
@@ -27,6 +31,9 @@ fn to_hex(bytes: &[u8]) -> String {
 
 use super::{MODEL_BYTES, MODEL_FILENAME, MODEL_SHA256, MODEL_URL};
 
+/// Folder the model is kept in: `models/bs_roformer` in the app data dir.
+/// Created when missing. `Err` when the app data dir cannot be resolved or
+/// the folder cannot be created.
 pub fn model_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
@@ -38,10 +45,15 @@ pub fn model_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+/// Path of the model file inside [`model_dir`], which this creates as well.
+/// Says nothing about whether the file is there; that is [`model_ready`].
 pub fn model_file_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(model_dir(app)?.join(MODEL_FILENAME))
 }
 
+/// Whether the model looks installed: a file of exactly [`MODEL_BYTES`] at
+/// [`model_file_path`]. Only the size is looked at. That it is the published
+/// file is checked by [`read_verified_model`] when the model is loaded.
 pub fn model_ready(app: &AppHandle) -> bool {
     let Ok(path) = model_file_path(app) else {
         return false;
@@ -50,7 +62,7 @@ pub fn model_ready(app: &AppHandle) -> bool {
 }
 
 /// Whether a file of the model's size is there. Asked often (the settings
-/// page, every split), so it does not read the file; see [`verify_model`].
+/// page, every split), so it does not read the file; see [`read_verified_model`].
 fn file_looks_ready(path: &Path) -> bool {
     has_size(path, MODEL_BYTES)
 }

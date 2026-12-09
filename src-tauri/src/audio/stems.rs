@@ -8,9 +8,17 @@ use tauri::{AppHandle, Manager};
 
 use super::dsp::SessionInfo;
 
+/// Id of the model weights, sent to the frontend as `modelName` of
+/// [`StemsStatus`]. It lives here because `roformer` only exists with the
+/// `stems` feature and the status is sent by every build.
 pub const STEMS_MODEL_NAME: &str = "bs_roformer_ep317_sdr12.9755";
+/// Page of the model repository, sent to the frontend as `modelPageUrl`.
 pub const STEMS_MODEL_PAGE: &str = "https://huggingface.co/xycld/BS-RoFormer-ONNX";
+/// Name of the model for people to read, sent to the frontend as
+/// `modelLabel`.
 pub const STEMS_MODEL_LABEL: &str = "BS-RoFormer (ep317, SDR 12.98)";
+/// Size of the download for people to read, sent to the frontend as
+/// `modelSizeHint`. The exact size is [`STEMS_MODEL_BYTES`].
 pub const STEMS_MODEL_SIZE: &str = "~158 MB";
 /// Exact size of the model file. Enough to tell whether it is installed
 /// without reading 158 MB; that it is the right file is what its checksum
@@ -23,13 +31,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(feature = "stems")]
 static BUSY: AtomicBool = AtomicBool::new(false);
 
-#[derive(Clone, Serialize)]
-pub struct StemsProgress {
-    pub stage: String,
-    pub percent: f32,
-    pub message: String,
-}
-
+/// What the frontend needs to decide whether stem separation can run, and
+/// whether to offer the model download. Returned by [`get_stems_status`].
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StemsStatus {
@@ -133,6 +136,10 @@ fn model_ready_status(app: &AppHandle) -> bool {
     }
 }
 
+/// State of the stem engine and its model, worked out anew on every call:
+/// it looks at the model file, the "asked" marker file and, on Windows, the
+/// installer's registry value. Never fails; what cannot be read counts as
+/// not there.
 #[tauri::command(async)]
 pub fn get_stems_status(app: AppHandle) -> StemsStatus {
     let available = cfg!(feature = "stems");
@@ -172,6 +179,10 @@ pub fn get_stems_status(app: AppHandle) -> StemsStatus {
     }
 }
 
+/// Record that the user has been asked about the model download, so the
+/// prompt does not come back: writes the marker file next to the model and
+/// resets the installer's registry value on Windows. Fails when the marker
+/// cannot be written.
 #[tauri::command(async)]
 pub fn dismiss_stems_intent(app: AppHandle) -> Result<(), String> {
     mark_asked(&app)?;
@@ -260,18 +271,27 @@ fn split_session_blocking(
     result
 }
 
+/// Whether a stem split is running. Only one runs at a time: a second
+/// [`split_session`] fails with `Stem separation already running`. A model
+/// download started by [`ensure_stems_model`] does not count.
 #[cfg(feature = "stems")]
 #[tauri::command(async)]
 pub fn stems_busy() -> bool {
     BUSY.load(Ordering::SeqCst)
 }
 
+/// Stop a model download that is running, whether [`ensure_stems_model`] or
+/// a split started it. The command that waits for the download then fails
+/// with `cancelled`. A separation that is already running is not stopped.
 #[cfg(feature = "stems")]
 #[tauri::command(async)]
 pub fn cancel_stems_model_download() {
     crate::audio::roformer::cancel_download();
 }
 
+/// Stand-in for builds without the stem engine. Always fails, with a message
+/// that starts with `STEMS_ENGINE_UNAVAILABLE`; the frontend looks for that
+/// word (`isStemsEngineMissing` in `src/utils/stemsStatus.ts`).
 #[cfg(not(feature = "stems"))]
 #[tauri::command(async)]
 pub fn ensure_stems_model(_app: AppHandle) -> Result<(), String> {
@@ -282,6 +302,9 @@ Rebuild with --features stems."
     )
 }
 
+/// Stand-in for builds without the stem engine. Always fails, with a message
+/// that starts with `STEMS_ENGINE_UNAVAILABLE`, and leaves the session as it
+/// is.
 #[cfg(not(feature = "stems"))]
 #[tauri::command(async)]
 pub fn split_session(
@@ -298,12 +321,16 @@ Rebuild with --features stems."
     )
 }
 
+/// Stand-in for builds without the stem engine: no split can run, so this
+/// is always `false`.
 #[cfg(not(feature = "stems"))]
 #[tauri::command(async)]
 pub fn stems_busy() -> bool {
     false
 }
 
+/// Stand-in for builds without the stem engine: there is no download to
+/// stop, so this does nothing.
 #[cfg(not(feature = "stems"))]
 #[tauri::command(async)]
 pub fn cancel_stems_model_download() {}

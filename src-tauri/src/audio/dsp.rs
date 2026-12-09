@@ -14,6 +14,9 @@ use super::decode::SampleSource;
 use super::peaks::PeakAcc;
 use super::playback::{pause_all, resume_all, stop_all};
 
+/// One recording open in the record editor, decoded into memory in full.
+/// Kept in the session map under the id [`load_edit_session`] handed out,
+/// until [`close_edit_session`]. The edit commands rewrite `samples`.
 #[derive(Clone)]
 pub struct EditSession {
     /// Interleaved f32 samples in [-1, 1].
@@ -37,6 +40,9 @@ fn push_undo(sess: &mut EditSession) {
     sess.undo = Some((sess.samples.clone(), sess.sample_rate, sess.channels));
 }
 
+/// What the commands that load or edit a session return: the id to pass to
+/// the next command, and the format and length of the session's audio as it
+/// is now.
 #[derive(Clone, Serialize)]
 pub struct SessionInfo {
     pub session_id: String,
@@ -555,6 +561,10 @@ pub fn is_sound_pumping(path: String) -> bool {
 // tokio worker. The `*_blocking` functions hold the logic and are what the
 // tests call.
 
+/// Keep only `start_sec..end_sec` (seconds) of the session and throw the rest
+/// away. Both bounds are clamped to the audio, so a range past the end is no
+/// error; an empty or reversed range leaves an empty session. Fails only for
+/// an unknown session id. Can be taken back with [`undo_session`].
 #[tauri::command]
 pub async fn trim_session(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
     run_blocking(move || trim_session_blocking(session_id, start_sec, end_sec)).await
@@ -572,6 +582,10 @@ fn trim_session_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Re
     })
 }
 
+/// Cut `start_sec..end_sec` (seconds) out of the session and join what is
+/// left. Bounds are clamped as in [`trim_session`]. An empty range removes
+/// nothing but still replaces the undo step. Fails only for an unknown
+/// session id.
 #[tauri::command]
 pub async fn delete_range(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
     run_blocking(move || delete_range_blocking(session_id, start_sec, end_sec)).await
@@ -586,6 +600,11 @@ fn delete_range_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Re
     })
 }
 
+/// Scale the range so that its highest peak sits at `target_peak_db` (dB
+/// relative to full scale, default -1.0). A missing bound means from the start
+/// / to the end; only the range is changed. A silent range (peak below 1e-9)
+/// is left as it is and leaves no undo step. Fails when the range is empty or
+/// the session id unknown.
 #[tauri::command]
 pub async fn normalize_session(
     session_id: String,
@@ -685,6 +704,10 @@ fn denoise_session_blocking(
     })
 }
 
+/// Put back the audio from before the last edit; what it replaces becomes
+/// the redo step. There is one level: a second undo in a row fails with
+/// `Nothing to undo`. So does an undo after an edit of a session longer than
+/// `MAX_UNDO_SAMPLES`, of which no copy is kept.
 #[tauri::command]
 pub async fn undo_session(session_id: String) -> Result<SessionInfo, String> {
     run_blocking(move || undo_session_blocking(session_id)).await
@@ -707,6 +730,8 @@ fn undo_session_blocking(session_id: String) -> Result<SessionInfo, String> {
     })
 }
 
+/// Apply again the edit [`undo_session`] took back. Fails with
+/// `Nothing to redo` when no undo came before it or an edit was made since.
 #[tauri::command]
 pub async fn redo_session(session_id: String) -> Result<SessionInfo, String> {
     run_blocking(move || redo_session_blocking(session_id)).await
@@ -729,6 +754,10 @@ fn redo_session_blocking(session_id: String) -> Result<SessionInfo, String> {
     })
 }
 
+/// Write the whole session to `out_path` as a 16-bit PCM WAV at the session's
+/// sample rate and channel count; samples beyond full scale are clipped.
+/// Fails for an unknown session id or when the file cannot be written. The
+/// session map stays locked for the length of the write.
 #[tauri::command]
 pub async fn export_session(session_id: String, out_path: String) -> Result<(), String> {
     run_blocking(move || export_session_blocking(session_id, out_path)).await
@@ -745,6 +774,8 @@ fn export_session_blocking(session_id: String, out_path: String) -> Result<(), S
     })
 }
 
+/// A clip written by [`stage_session_clip`]: the path of its WAV and its
+/// length in seconds.
 #[derive(Clone, Serialize)]
 pub struct StagedClipInfo {
     pub path: String,
@@ -845,29 +876,24 @@ fn preview_session_blocking(
     Ok(())
 }
 
+/// Stop the preview started by [`preview_session`]. The preview is an
+/// ordinary sound on the audio thread, so this is [`stop_all`] and stops
+/// whatever else plays as well.
 #[tauri::command(async)]
 pub fn stop_preview() -> Result<(), String> {
     stop_all()
 }
 
+/// Pause the preview. Same reach as [`stop_preview`]: it is [`pause_all`].
 #[tauri::command(async)]
 pub fn pause_preview() -> Result<(), String> {
     pause_all()
 }
 
+/// Go on with a paused preview. It is [`resume_all`], see [`stop_preview`].
 #[tauri::command(async)]
 pub fn resume_preview() -> Result<(), String> {
     resume_all()
-}
-
-/// Used by stems module to swap session audio after separation.
-pub fn replace_session_samples(
-    session_id: &str,
-    samples: Vec<f32>,
-    sample_rate: u32,
-    channels: u16,
-) -> Result<(), String> {
-    replace_session_range(session_id, None, None, samples, sample_rate, channels)
 }
 
 /// Replace a time range (or the whole session) with processed samples.
@@ -925,34 +951,9 @@ pub fn clone_session_range(
     })
 }
 
-pub fn export_session_to_temp(
-    app: &AppHandle,
-    session_id: &str,
-    start_sec: Option<f64>,
-    end_sec: Option<f64>,
-) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("recordings");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join(format!("{session_id}_stems_in.wav"));
-    with_session_mut(session_id, |sess| {
-        let (start, end) = resolve_sample_range(sess, start_sec, end_sec);
-        if end <= start {
-            return Err("Export range is empty".into());
-        }
-        write_wav(
-            &path,
-            &sess.samples[start..end],
-            sess.sample_rate,
-            sess.channels,
-        )
-    })?;
-    Ok(path)
-}
-
+/// Format and length of a session as it is now, without changing it. `Err`
+/// for an unknown id. `split_session` uses it to report what a stem split
+/// left behind.
 pub fn session_info(session_id: &str) -> Result<SessionInfo, String> {
     with_session_mut(session_id, |sess| Ok(info_of(session_id, sess)))
 }

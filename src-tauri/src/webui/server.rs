@@ -1,3 +1,16 @@
+//! HTTP and WebSocket server of the web UI.
+//!
+//! Serves the frontend the desktop window runs: from the assets embedded in
+//! the app or, while developing, fetched from the dev server on the client's
+//! behalf. Images and fonts of the project come from `/__sn/file`; audio is
+//! never sent, it plays on the desktop. One WebSocket per client carries the
+//! board snapshot, the client's actions and the commands it calls.
+//!
+//! What a client may read or do is decided in the parent module
+//! (`file_allowed`, `action_allowed`, `rpc_allowed`); this file asks before
+//! it answers. Playing and stopping a sound are passed on unasked: they
+//! carry a sound id and nothing else.
+
 use crate::lan::SessionEnd;
 use super::{
     action_allowed, app_handle, current_token, dev_origin_now, emit_in, file_allowed, note_client,
@@ -622,6 +635,10 @@ fn rpc_frame(id: u64, result: Result<Value, String>) -> String {
     }
 }
 
+/// Binds `port` on every interface and starts serving in a background task
+/// that runs until `shutdown_rx` fires or its sender is dropped. Returns once
+/// the port is bound: an error means nothing was started, typically because
+/// the port is taken (after the short retry in `lan::bind`).
 pub async fn spawn(
     ctl: Arc<WebuiCtl>,
     port: u16,

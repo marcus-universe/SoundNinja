@@ -2,12 +2,18 @@
 
 const HEX_RE = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 
+/** A color as hue in degrees (0 to 360) with saturation, lightness and alpha from 0 to 1. */
 export type Hsla = { h: number; s: number; l: number; a: number }
 
 function toHex2(n: number): string {
   return Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')
 }
 
+/**
+ * Reads `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`, with or without the `#`.
+ * The channels come back as 0 to 255, alpha as 0 to 1 (1 when the color
+ * names none). Null for anything else.
+ */
 export function parseHexColor(
   hex: string | undefined | null,
 ): { r: number; g: number; b: number; a: number } | null {
@@ -29,6 +35,10 @@ export function parseHexColor(
   return { r, g, b, a }
 }
 
+/**
+ * Channels from 0 to 255 in; hue in degrees, saturation and lightness from
+ * 0 to 1 out. A gray has hue 0 and saturation 0.
+ */
 export function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
   const rr = r / 255
   const gg = g / 255
@@ -56,6 +66,10 @@ function hue2rgb(p: number, q: number, t: number): number {
   return p
 }
 
+/**
+ * The reverse of `rgbToHsl`. Any hue is taken, also negative or above 360;
+ * it is wrapped around. The channels come back as whole numbers.
+ */
 export function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: number } {
   const hh = (((h % 360) + 360) % 360) / 360
   if (s <= 0) {
@@ -71,12 +85,14 @@ export function hslToRgb(h: number, s: number, l: number): { r: number; g: numbe
   }
 }
 
+/** A hex color (see `parseHexColor`) as HSL, alpha kept. Null when the text is not a hex color. */
 export function hexToHsl(hex: string): Hsla | null {
   const rgb = parseHexColor(hex)
   if (!rgb) return null
   return { ...rgbToHsl(rgb.r, rgb.g, rgb.b), a: rgb.a }
 }
 
+/** Gives `#rrggbb`, or `#rrggbbaa` when `a` (0 to 1) is not fully opaque. */
 export function hslToHex(h: number, s: number, l: number, a = 1): string {
   const { r, g, b } = hslToRgb(h, s, l)
   const rgb = `#${toHex2(r)}${toHex2(g)}${toHex2(b)}`
@@ -100,6 +116,11 @@ export function leadHue(hexes: Array<string | undefined | null>): number {
   return 0
 }
 
+/**
+ * A copy of `colors` with the hue of every value rotated by `delta` degrees
+ * (see `shiftHexHue`). Values that are empty, missing or not a hex color stay
+ * as they are. The hue sliders use it to shift a whole color set at once.
+ */
 export function shiftColorRecord<T extends Record<string, string | undefined>>(
   colors: T,
   delta: number,

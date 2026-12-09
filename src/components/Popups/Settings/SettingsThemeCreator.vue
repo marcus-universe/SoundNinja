@@ -377,14 +377,10 @@ import {
 } from '~/utils/themeTokens'
 import { leadHue, shiftColorRecord } from '~/utils/hue'
 import { themeFileName } from '~/utils/themeFileName'
+import { joinOsPath } from '~/utils/pathPortability'
 
 const { t, locale } = useI18n()
 const appSettings = useAppSettingsStore()
-
-function joinPath(base: string, ...parts: string[]) {
-  const sep = base.includes('\\') ? '\\' : '/'
-  return [base.replace(/[\\/]+$/, ''), ...parts].join(sep)
-}
 
 function onUiScale(value: number) {
   appSettings.setUiScale(value).catch(() => {})
@@ -618,7 +614,7 @@ async function onLoadTheme() {
     const filename = id.slice(5)
     try {
       const css = await invoke<string>('read_text_file_abs', {
-        path: joinPath(appSettings.themesPath, filename),
+        path: joinOsPath(appSettings.themesPath, filename),
       })
       applyParsedTheme(css)
     } catch (e) {
@@ -983,7 +979,7 @@ async function saveThemeToFolder() {
   try {
     await invoke('make_dir_abs', { path: appSettings.themesPath })
     await invoke('write_text_file_abs', {
-      path: joinPath(appSettings.themesPath, `${safeName}.css`),
+      path: joinOsPath(appSettings.themesPath, `${safeName}.css`),
       contents: css,
     })
     await emit('theme_apply', { theme: `file:${safeName}.css` })
