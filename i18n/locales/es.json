@@ -46,9 +46,8 @@
     "tabs": {
       "general": "General",
       "appearance": "Apariencia",
-      "playback": "Reproducción",
       "audio": "Audio",
-      "hotkeys": "Atajos",
+      "controls": "Controles",
       "performance": "Rendimiento y almacenamiento",
       "remote": "Remoto",
       "about": "Acerca de"
@@ -59,6 +58,7 @@
     "projectBadge": "Proyecto",
     "projectBadgeHint": "Se guarda en el archivo del proyecto: los demás proyectos conservan su propio valor.",
     "hotkeys": {
+      "title": "Atajos",
       "actions": "Acciones de la app",
       "actionsHint": "Haz clic en un atajo y pulsa una tecla. Escape cancela. Retroceso borra.",
       "triggers": "Disparadores de sonido",
@@ -149,16 +149,8 @@
       "showTagBadges": "Mostrar insignias de etiquetas",
       "showTagBadgesHint": "Etiquetas de color abajo a la izquierda de los botones",
       "showGifTitleChip": "Fondo del nombre en botones con GIF / imagen",
-      "showGifTitleChipHint": "Fondo sólido detrás del nombre al pasar el cursor o reproducir un botón con imagen o GIF"
-    },
-    "playback": {
-      "sounds": "Sonidos",
+      "showGifTitleChipHint": "Fondo sólido detrás del nombre al pasar el cursor o reproducir un botón con imagen o GIF",
       "player": "Reproductor",
-      "controls": "Controles",
-      "stopOnRetrigger": "Detener al pulsar de nuevo",
-      "stopOnRetriggerHint": "Pulsar de nuevo un sonido que se está reproduciendo lo detiene",
-      "overlapSounds": "Superponer sonidos",
-      "overlapSoundsHint": "Varios sonidos pueden reproducirse a la vez",
       "showPlayer": "Mostrar reproductor",
       "showPlayerHint": "Muestra los controles flotantes de reproducir / detener / grabar encima de los botones de sonido",
       "playerLarge": "Reproductor más grande",
@@ -166,7 +158,14 @@
       "showWaveform": "Mostrar forma de onda",
       "showWaveformHint": "Dibuja la forma de onda en el reproductor. Si está desactivado, muestra una barra de progreso en la que puedes saltar a cualquier punto.",
       "gifPlayOnHover": "GIF solo al pasar el cursor",
-      "gifPlayOnHoverHint": "Anima el fondo GIF de un botón solo mientras el cursor está encima. Si está desactivado, todos los GIF visibles se repiten en bucle.",
+      "gifPlayOnHoverHint": "Anima el fondo GIF de un botón solo mientras el cursor está encima. Si está desactivado, todos los GIF visibles se repiten en bucle."
+    },
+    "controls": {
+      "behavior": "Comportamiento",
+      "stopOnRetrigger": "Detener al pulsar de nuevo",
+      "stopOnRetriggerHint": "Pulsar de nuevo un sonido que se está reproduciendo lo detiene",
+      "overlapSounds": "Superponer sonidos",
+      "overlapSoundsHint": "Varios sonidos pueden reproducirse a la vez",
       "allowReorder": "Permitir reordenar arrastrando",
       "allowReorderHint": "Permite reordenar sonidos y grupos arrastrándolos y soltándolos"
     },
@@ -483,6 +482,7 @@
     "selected": "Seleccionados: {count}",
     "color": "Color",
     "moveToTab": "Mover a pestaña…",
+    "moveToGroup": "Mover a grupo…",
     "delete": "Eliminar",
     "done": "Listo"
   },
@@ -491,6 +491,9 @@
     "remove": "Quitar",
     "moveToTab": "Mover a pestaña",
     "addGroup": "Añadir grupo",
+    "moveToGroup": "Mover a grupo",
+    "newGroup": "Grupo nuevo",
+    "noGroup": "Sin grupo",
     "renameGroup": "Renombrar grupo",
     "removeGroup": "Quitar grupo",
     "untitledGroup": "Grupo",

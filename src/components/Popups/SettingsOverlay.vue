@@ -99,19 +99,19 @@
             <SettingsSection ref="resultsEl">
               <SettingsSection><SettingsGeneral /></SettingsSection>
               <SettingsSection><SettingsAppearance /></SettingsSection>
-              <SettingsSection><SettingsPlayback /></SettingsSection>
+              <SettingsSection><SettingsControls /></SettingsSection>
               <SettingsSection><SettingsPerformance /></SettingsSection>
               <SettingsSection v-if="!isRemote"><SettingsRemote /></SettingsSection>
             </SettingsSection>
             <section v-if="elsewhere.length" class="settings-search__elsewhere">
               <button
-                v-for="tab in elsewhere"
-                :key="tab.id"
+                v-for="place in elsewhere"
+                :key="place.id"
                 type="button"
                 class="settings-btn"
-                @click="selectTab(tab.id)"
+                @click="selectTab(place.tab, place.sub)"
               >
-                {{ $t('settings.searchElsewhere', { name: tab.label }) }}
+                {{ $t('settings.searchElsewhere', { name: place.label }) }}
               </button>
             </section>
             <p v-if="!resultsVisible && !elsewhere.length" class="settings-search__empty" role="status">
@@ -120,9 +120,8 @@
           </template>
           <SettingsGeneral v-else-if="activeTab === 'general'" />
           <SettingsAppearance v-else-if="activeTab === 'appearance'" />
-          <SettingsPlayback v-else-if="activeTab === 'playback'" />
-          <SettingsHotkeys v-else-if="activeTab === 'hotkeys'" />
           <SettingsAudio v-else-if="activeTab === 'audio'" />
+          <SettingsControls v-else-if="activeTab === 'controls'" />
           <SettingsPerformance v-else-if="activeTab === 'performance'" />
           <SettingsRemote v-else-if="activeTab === 'remote'" />
           <SettingsAbout v-else-if="activeTab === 'about'" />
@@ -139,6 +138,7 @@
 import { BOARD_EVENTS } from '~/utils/boardCommands'
 import { isRemote } from '~/utils/runtime'
 import { matchesWords, queryWords } from '~/utils/settingsSearch'
+import { subtabsOf, tabOfSubtab } from '~/utils/settingsTabs'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -148,8 +148,8 @@ const activeTab = ref('general')
 
 // ── Search ─────────────────────────────────────────────────────────────────
 // The tabs built from SettingRow are searched row by row: all of them are
-// shown, each row only when it matches. The others (audio, hotkeys, about)
-// offer a jump to the tab when its name or the names of its parts match.
+// shown, each row only when it matches. The parts that are not (audio, the
+// hotkey lists, about) offer a jump there when their names match.
 const query = ref('')
 const searchEl = ref<HTMLInputElement | null>(null)
 const resultsEl = ref<{ visible: boolean } | null>(null)
@@ -157,18 +157,37 @@ provideSettingsSearch(query)
 const searching = computed(() => queryWords(query.value).length > 0)
 const resultsVisible = computed(() => resultsEl.value?.visible ?? false)
 
-const OTHER_TAB_TERMS: Record<string, string[]> = {
-  audio: ['settings.audio.audioDriver', 'settings.audio.outputDevice', 'settings.audio.inputDevice', 'settings.audio.outputVolume', 'settings.audio.inputVolume', 'settings.audio.asioOutputMatrix', 'settings.audio.asioInputMatrix'],
-  hotkeys: ['settings.hotkeys.actions', 'settings.hotkeys.triggers', 'settings.hotkeys.globalTriggers'],
-  about: ['settings.about.releaseNotes', 'settings.about.licenseLink', 'settings.about.githubLink'],
-}
+const ELSEWHERE: { tab: string; sub?: string; label?: string; terms: string[] }[] = [
+  { tab: 'audio', terms: ['settings.audio.audioDriver', 'settings.audio.outputDevice', 'settings.audio.inputDevice', 'settings.audio.outputVolume', 'settings.audio.inputVolume', 'settings.audio.asioOutputMatrix', 'settings.audio.asioInputMatrix'] },
+  { tab: 'controls', sub: 'hotkeys', label: 'settings.hotkeys.actions', terms: ['settings.hotkeys.actionsHint', 'settings.hotkeys.pressKey'] },
+  { tab: 'controls', sub: 'soundHotkeys', label: 'settings.hotkeys.triggers', terms: ['settings.hotkeys.globalTriggers', 'settings.hotkeys.addTrigger'] },
+  { tab: 'about', terms: ['settings.about.releaseNotes', 'settings.about.licenseLink', 'settings.about.githubLink'] },
+]
 const elsewhere = computed(() => {
   const words = queryWords(query.value)
   if (!words.length) return []
-  return tabs.value.filter((tab) => {
-    const terms = OTHER_TAB_TERMS[tab.id]
-    return terms && matchesWords(words, [tab.label, ...terms.map((key) => t(key))])
+  return ELSEWHERE.flatMap((place) => {
+    const tab = tabs.value.find((x) => x.id === place.tab)
+    if (!tab) return []
+    const label = place.label ? t(place.label) : tab.label
+    // "Hotkeys" finds both hotkey lists even where their names do not say it.
+    const names = [label, ...place.terms.map((key) => t(key)), ...(place.sub ? [t('settings.hotkeys.title'), tab.label] : [])]
+    if (!matchesWords(words, names)) return []
+    return [{ id: place.sub ?? place.tab, tab: place.tab, sub: place.sub, label }]
   })
+})
+
+// ── Sub-tabs ───────────────────────────────────────────────────────────────
+// Each tab remembers its sub-tab while the settings stay open.
+const subByTab = reactive<Record<string, string>>({})
+provideSettingsSubtabs({
+  current: (tab) => {
+    const subs = subtabsOf(tab, isRemote)
+    const picked = subByTab[tab]
+    return subs.some((s) => s.id === picked) ? picked : subs[0]?.id
+  },
+  select: (tab, sub) => { subByTab[tab] = sub },
+  searching,
 })
 
 // The search shortcut (Ctrl+F unless changed) searches the settings while they are open.
@@ -209,8 +228,9 @@ function onMq() {
   if (!narrow.value) detail.value = false
 }
 
-function selectTab(id: string) {
+function selectTab(id: string, sub?: string) {
   activeTab.value = id
+  if (sub) subByTab[id] = sub
   query.value = ''
   if (isRemote && narrow.value) detail.value = true
   focusContent()
@@ -240,18 +260,13 @@ const tabs = computed(() => {
     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 110-20c5.5 0 10 4 10 9a5 5 0 01-5 5h-1.8a1.7 1.7 0 00-1.2 2.9A1.7 1.7 0 0112 22z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/></svg>`,
   },
   {
-    id: 'playback',
-    label: t('settings.tabs.playback'),
-    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>`,
-  },
-  {
     id: 'audio',
     label: t('settings.tabs.audio'),
     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"/></svg>`,
   },
   {
-    id: 'hotkeys',
-    label: t('settings.tabs.hotkeys'),
+    id: 'controls',
+    label: t('settings.tabs.controls'),
     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M6 16h12"/></svg>`,
   },
   {
@@ -278,9 +293,12 @@ watch(() => appStore.activeOverlay, (val) => {
     detail.value = false
     return
   }
+  // A tab, or a sub-tab, which opens its tab on it.
   const pending = appStore.consumePendingSettingsTab()
-  if (pending) {
-    activeTab.value = pending
+  const pendingTab = pending ? (tabOfSubtab(pending) ?? pending) : null
+  if (pending && pendingTab && tabs.value.some((tab) => tab.id === pendingTab)) {
+    activeTab.value = pendingTab
+    if (pendingTab !== pending) subByTab[pendingTab] = pending
     if (narrow.value) detail.value = true
   } else if (narrow.value) {
     detail.value = false

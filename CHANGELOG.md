@@ -17,6 +17,7 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - A recording device that goes away ends the take and keeps what was recorded.
 - The whole window can be used with the arrow keys and with a game controller (also a Steam Deck or Steam Frame). The arrow keys move between sounds, tabs, the navbar, the player and the menu bar; F6 jumps from one area to the next. On a controller: D-pad or left stick to move, A to play or press, B to go back, X for the context menu, Y to stop all sounds, LB and RB to switch tabs, LT, RT and the right stick to scroll, View for multi-select, Menu for the settings. The controller is only read while the window has the focus, so it does nothing here while a game is in front.
 - Sounds can be moved without a mouse: "Move" in the context menu, then the arrow keys or the D-pad, Enter or A to put the sound down, Escape or B to put it back.
+- "Move to group" in a sound's context menu puts the sound into an existing group of the tab, into a new group of its own, or out of every group. With several sounds selected, the bar at the top does the same for all of them.
 
 ### Changed
 
@@ -32,7 +33,7 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - Tooltips also show when a button is reached with the keyboard and after a long press on a touch screen; Escape hides them. The "i" next to a setting is a button now: hover, focus, click or tap shows the hint, which no longer gets cut off at the edge of the settings.
 - The app has its own colour picker for tags, groups, tab and button colours and the Theme Creator, in place of the system's colour dialog, which did not show up under gamescope (Steam Deck, Steam Frame). Pick the colour on a field with the mouse, a finger or the arrow keys (Shift for bigger steps), set the hue on the slider, or type a hex code.
 - Every control shows the same focus ring when it is reached with the keyboard, also the ones that showed none before (sliders, checkboxes, icon buttons). A theme can change it with `--focus-ring-color`, `--focus-ring-width` and `--focus-ring-offset`.
-- The settings are sorted anew into General, Appearance, Playback, Audio, Hotkeys, Performance & storage, Remote and About. A search field finds a setting by its name or description across all tabs; the search shortcut (Ctrl+F unless changed) goes there while the settings are open. Settings that are stored in the project file, and so differ from project to project, carry a "Project" badge. The Companion server and the web control are set up the same way, side by side under Remote.
+- The settings are sorted anew into General, Appearance, Audio, Controls, Performance & storage, Remote and About, and the larger tabs have sub-tabs (for example Appearance: Theme, Window, Buttons, Player, Interface; Controls: Behavior, App actions, Sound triggers). The player settings moved to Appearance, "GIFs play only on hover" to Appearance › Buttons, and "Stop on retrigger", "Overlap sounds" and drag reordering to Controls › Behavior. A search field finds a setting by its name or description across all tabs and sub-tabs; the search shortcut (Ctrl+F unless changed) goes there while the settings are open. Settings that are stored in the project file, and so differ from project to project, carry a "Project" badge. The Companion server and the web control are set up the same way, side by side under Remote.
 - The board and the tab strip are one Tab stop each; the arrow keys move inside them. Each tab remembers which sound had the focus.
 - A long press opens the context menu on a touch screen or with a pen on every platform, not only in the web UI. Buttons no longer stay lit after a tap, and the navbar, tab and player buttons are larger on a touch screen.
 - A two-finger swipe on a trackpad scrolls the tab strip smoothly; a mouse wheel still steps through it.
@@ -42,6 +43,11 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Fixed
 
+- Drag and drop on the soundboard stopped working after a tab switch when the tab transition was "Fade" or "Buttons one by one".
+- A sound dragged into another group, or out of a group, only landed there when it was dropped near the edge of a button; over the middle of a button nothing happened. This also made moving several selected sounds look broken.
+- "Add group" on a sound put every sound after it into the new group as well. The new group now holds only the sound it was made from.
+- The gaps between the buttons of a group showed a grab cursor although nothing could be dragged there. Only a group's name shows it, and only while reordering is allowed.
+- After a pick from a list such as "Move to tab…", the list kept showing the pick instead of going back to its title.
 - Switches and lists in the settings had no name for screen readers.
 - A setting changed while the settings were open (from the menu, another window or by opening a project) could show its old value.
 - While a shortcut was being recorded in the settings, the app's own shortcuts still fired: Ctrl+S saved, and the search shortcut could not be recorded.

@@ -1,74 +1,75 @@
+<!-- The two hotkey sub-tabs of the controls tab: app actions and sound triggers. -->
 <template>
-  <section>
-    <h2 class="settings-content__title">{{ $t('settings.tabs.hotkeys') }}</h2>
+  <div>
+    <SettingsSection sub="hotkeys" :title="$t('settings.hotkeys.actions')" heading="search">
+      <p class="settings-hint settings-hotkeys__hint">{{ $t('settings.hotkeys.actionsHint') }}</p>
 
-    <div class="settings-section-divider">{{ $t('settings.hotkeys.actions') }}</div>
-    <p class="settings-hint settings-hotkeys__hint">{{ $t('settings.hotkeys.actionsHint') }}</p>
-
-    <div
-      v-for="action in actions"
-      :key="action"
-      class="settings-group settings-hotkeys__row"
-    >
-      <div class="settings-toggle-text">
-        <span class="settings-label">{{ $t(`settings.hotkeys.action.${action}`) }}</span>
-      </div>
-      <button
-        type="button"
-        class="settings-hotkeys__capture"
-        :class="{ 'is-capturing': capturing === action }"
-        @click="startCapture(action)"
+      <div
+        v-for="action in actions"
+        :key="action"
+        class="settings-group settings-hotkeys__row"
       >
-        {{ captureLabel(action) }}
-      </button>
-    </div>
-
-    <div class="settings-section-divider">{{ $t('settings.hotkeys.triggers') }}</div>
-    <p class="settings-hint settings-hotkeys__hint">{{ $t('settings.hotkeys.triggersHint') }}</p>
-
-    <div class="settings-group settings-group--toggle">
-      <div class="settings-toggle-text">
-        <span class="settings-label">{{ $t('settings.hotkeys.globalTriggers') }}</span>
-        <span class="settings-hint">{{ $t('settings.hotkeys.globalTriggersHint') }}</span>
+        <div class="settings-toggle-text">
+          <span class="settings-label">{{ $t(`settings.hotkeys.action.${action}`) }}</span>
+        </div>
+        <button
+          type="button"
+          class="settings-hotkeys__capture"
+          :class="{ 'is-capturing': capturing === action }"
+          @click="startCapture(action)"
+        >
+          {{ captureLabel(action) }}
+        </button>
       </div>
-      <UICheckbox :modelValue="soundTriggersGlobal" @update:modelValue="onGlobalToggle" />
-    </div>
+    </SettingsSection>
 
-    <div
-      v-for="row in soundHotkeys"
-      :key="row.id"
-      class="settings-hotkeys__trigger"
-    >
-      <input
-        class="settings-input settings-hotkeys__id"
-        :value="row.soundId"
-        :placeholder="$t('settings.hotkeys.soundIdPlaceholder')"
-        maxlength="8"
-        spellcheck="false"
-        @change="onSoundIdInput(row, $event)"
-      />
-      <span class="settings-hotkeys__name" :class="{ 'is-missing': !soundName(row.soundId) }">
-        {{ soundName(row.soundId) || $t('settings.hotkeys.unknownId') }}
-      </span>
-      <button
-        type="button"
-        class="settings-hotkeys__capture"
-        :class="{ 'is-capturing': capturing === row.id }"
-        @click="startCapture(row.id)"
+    <SettingsSection sub="soundHotkeys" :title="$t('settings.hotkeys.triggers')" heading="search">
+      <p class="settings-hint settings-hotkeys__hint">{{ $t('settings.hotkeys.triggersHint') }}</p>
+
+      <div class="settings-group settings-group--toggle">
+        <div class="settings-toggle-text">
+          <span class="settings-label">{{ $t('settings.hotkeys.globalTriggers') }}</span>
+          <span class="settings-hint">{{ $t('settings.hotkeys.globalTriggersHint') }}</span>
+        </div>
+        <UICheckbox :modelValue="soundTriggersGlobal" @update:modelValue="onGlobalToggle" />
+      </div>
+
+      <div
+        v-for="row in soundHotkeys"
+        :key="row.id"
+        class="settings-hotkeys__trigger"
       >
-        {{ triggerCaptureLabel(row) }}
-      </button>
-      <button type="button" class="settings-hotkeys__remove" @click="removeTrigger(row.id)">
-        {{ $t('settings.hotkeys.remove') }}
-      </button>
-    </div>
+        <input
+          class="settings-input settings-hotkeys__id"
+          :value="row.soundId"
+          :placeholder="$t('settings.hotkeys.soundIdPlaceholder')"
+          maxlength="8"
+          spellcheck="false"
+          @change="onSoundIdInput(row, $event)"
+        />
+        <span class="settings-hotkeys__name" :class="{ 'is-missing': !soundName(row.soundId) }">
+          {{ soundName(row.soundId) || $t('settings.hotkeys.unknownId') }}
+        </span>
+        <button
+          type="button"
+          class="settings-hotkeys__capture"
+          :class="{ 'is-capturing': capturing === row.id }"
+          @click="startCapture(row.id)"
+        >
+          {{ triggerCaptureLabel(row) }}
+        </button>
+        <button type="button" class="settings-hotkeys__remove" @click="removeTrigger(row.id)">
+          {{ $t('settings.hotkeys.remove') }}
+        </button>
+      </div>
 
-    <div class="settings-group">
-      <UIButton @click="addTrigger">{{ $t('settings.hotkeys.addTrigger') }}</UIButton>
-    </div>
+      <div class="settings-group">
+        <UIButton @click="addTrigger">{{ $t('settings.hotkeys.addTrigger') }}</UIButton>
+      </div>
+    </SettingsSection>
 
-    <p v-if="conflictHint" class="settings-hint settings-hotkeys__conflict">{{ conflictHint }}</p>
-  </section>
+    <p v-if="conflictHint" class="settings-hint settings-hotkeys__conflict" role="status">{{ conflictHint }}</p>
+  </div>
 </template>
 
 <script setup lang="ts">

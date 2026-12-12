@@ -288,6 +288,12 @@
       padding-bottom: 7.5rem;
     }
 
+    // Only a group's name moves the group; the gaps between its buttons do
+    // nothing, so they keep the normal cursor.
+    &--reorder .sound-group__name {
+      cursor: grab;
+    }
+
     // Multi-select bar clearance — keep sound buttons clear of hanging chip.
     &--bulk > .SoundContainer__scroll {
       padding-top: calc(var(--bulk-bar-height, 5.2rem) + 1.4rem);
@@ -314,7 +320,6 @@
         border: 0.32rem solid var(--group-border, var(--btn-border, var(--primary_color)));
         border-radius: 0.6rem;
         background: var(--group-bg, transparent);
-        cursor: grab;
 
         &:hover {
           filter: brightness(1.05);
@@ -333,7 +338,6 @@
         opacity: 0.85;
         margin-bottom: 0.5rem;
         user-select: none;
-        cursor: grab;
       }
 
       .sound-group__body,

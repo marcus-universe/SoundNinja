@@ -48,6 +48,14 @@ export default defineNuxtConfig({
   srcDir: 'src/',
   ssr: false,
 
+  // HTML elements newer than Vue's list of native tags, which it would
+  // otherwise try to resolve as components.
+  vue: {
+    compilerOptions: {
+      isCustomElement: (tag) => tag === 'search',
+    },
+  },
+
   typescript: {
     tsConfig: {
       compilerOptions: {

@@ -9,6 +9,10 @@
  * - A `SettingRow` registers in the nearest scope and hands the ids of its
  *   label and hint to the control inside it (`useSettingRowLabel`), so that
  *   a checkbox or a list in a row is named by the row's text.
+ * - The overlay also provides which sub-tab each tab shows
+ *   (`provideSettingsSubtabs`). A section that names a sub-tab shows only
+ *   on it; while a search runs every section shows, so results come from
+ *   all sub-tabs.
  */
 import {
   computed,
@@ -26,6 +30,16 @@ import { queryWords } from '~/utils/settingsSearch'
 const QUERY: InjectionKey<Ref<string>> = Symbol('settings-query')
 const SCOPE: InjectionKey<Scope> = Symbol('settings-scope')
 const ROW: InjectionKey<RowLabel> = Symbol('setting-row')
+const SUBTABS: InjectionKey<SubtabState> = Symbol('settings-subtabs')
+
+/** Which sub-tab each tab shows; given by the overlay. */
+export interface SubtabState {
+  /** The sub-tab `tab` shows now. */
+  current(tab: string): string | undefined
+  select(tab: string, sub: string): void
+  /** True while a search runs: sections ignore their sub-tab then. */
+  searching: ComputedRef<boolean>
+}
 
 interface Scope {
   add(matches: ComputedRef<boolean>): () => void
@@ -76,6 +90,16 @@ export function useSettingsScope(): { visible: ComputedRef<boolean> } {
   })
   useSettingsMatch(visible)
   return { visible }
+}
+
+/** Called by the overlay: which sub-tab of each tab is shown. */
+export function provideSettingsSubtabs(state: SubtabState): void {
+  provide(SUBTABS, state)
+}
+
+/** The sub-tab state, or null outside the overlay (all sections show). */
+export function useSettingsSubtabs(): SubtabState | null {
+  return inject(SUBTABS, null)
 }
 
 /** Called by `SettingRow`: hands its label to the control inside. */

@@ -2,111 +2,146 @@
   <section>
     <h2 class="settings-content__title">{{ $t('settings.tabs.appearance') }}</h2>
 
-    <SettingsSection>
-      <SettingRow :label="$t('settings.appearance.theme')" layout="field" project>
-        <div class="settings-row settings-row--nowrap">
-          <UISelect :model-value="selectedTheme" :options="themeOptions" @update:model-value="pickTheme" />
-          <button
-            v-if="!isRemote"
-            type="button"
-            class="settings-btn settings-btn--primary settings-btn--icon-only"
-            :aria-label="$t('settings.appearance.openThemeCreator')"
-            :title="$t('settings.appearance.openThemeCreator')"
-            @click="openThemeCreator"
-          >
-            <Icons icon="palette" custom-class="settings-btn-icon" />
-          </button>
-        </div>
-      </SettingRow>
+    <SettingsSubtabs tab="appearance" :label="$t('settings.tabs.appearance')">
+      <SettingsSection sub="theme" :title="$t('settings.appearance.theme')" heading="search">
+        <SettingRow :label="$t('settings.appearance.theme')" layout="field" project>
+          <div class="settings-row settings-row--nowrap">
+            <UISelect :model-value="selectedTheme" :options="themeOptions" @update:model-value="pickTheme" />
+            <button
+              v-if="!isRemote"
+              type="button"
+              class="settings-btn settings-btn--primary settings-btn--icon-only"
+              :aria-label="$t('settings.appearance.openThemeCreator')"
+              :title="$t('settings.appearance.openThemeCreator')"
+              @click="openThemeCreator"
+            >
+              <Icons icon="palette" custom-class="settings-btn-icon" />
+            </button>
+          </div>
+        </SettingRow>
 
-      <SettingRow
-        v-if="selectedTheme === 'custom' && !isRemote"
-        :label="$t('settings.appearance.customCss')"
-        :hint="$t('settings.appearance.importCssHint')"
-        layout="stacked"
-      >
-        <div class="settings-row">
-          <button type="button" class="settings-btn" @click="importCustomCssFile">
-            {{ $t('settings.appearance.importCssFile') }}
-          </button>
-        </div>
-        <p v-if="importError" class="settings-error" role="alert">{{ importError }}</p>
-        <p v-if="importSuccess" class="settings-success" role="status">{{ importSuccess }}</p>
-      </SettingRow>
-    </SettingsSection>
+        <SettingRow
+          v-if="selectedTheme === 'custom' && !isRemote"
+          :label="$t('settings.appearance.customCss')"
+          :hint="$t('settings.appearance.importCssHint')"
+          layout="stacked"
+        >
+          <div class="settings-row">
+            <button type="button" class="settings-btn" @click="importCustomCssFile">
+              {{ $t('settings.appearance.importCssFile') }}
+            </button>
+          </div>
+          <p v-if="importError" class="settings-error" role="alert">{{ importError }}</p>
+          <p v-if="importSuccess" class="settings-success" role="status">{{ importSuccess }}</p>
+        </SettingRow>
+      </SettingsSection>
 
-    <SettingsSection :title="$t('settings.appearance.window')">
-      <SettingRow :label="$t('settings.appearance.navbarSide')" layout="field">
-        <UISelect
-          :model-value="appSettings.navbarSide"
-          :options="navbarSideOptions"
-          @update:model-value="(v) => appSettings.setNavbarSide(v === 'right' ? 'right' : 'left')"
-        />
-      </SettingRow>
+      <SettingsSection sub="window" :title="$t('settings.appearance.window')" heading="search">
+        <SettingRow :label="$t('settings.appearance.navbarSide')" layout="field">
+          <UISelect
+            :model-value="appSettings.navbarSide"
+            :options="navbarSideOptions"
+            @update:model-value="(v) => appSettings.setNavbarSide(v === 'right' ? 'right' : 'left')"
+          />
+        </SettingRow>
 
-      <SettingRow
-        v-if="!isRemote"
-        :label="$t('settings.appearance.hideTitlebar')"
-        :hint="$t('settings.appearance.hideTitlebarHint')"
-      >
-        <UICheckbox :model-value="!!appSettings.hideTitlebar || hideTitlebarWarnOpen" @update:model-value="onHideTitlebar" />
-      </SettingRow>
+        <SettingRow
+          v-if="!isRemote"
+          :label="$t('settings.appearance.hideTitlebar')"
+          :hint="$t('settings.appearance.hideTitlebarHint')"
+        >
+          <UICheckbox :model-value="!!appSettings.hideTitlebar || hideTitlebarWarnOpen" @update:model-value="onHideTitlebar" />
+        </SettingRow>
 
-      <SettingRow
-        v-if="!isRemote && !appSettings.hideTitlebar"
-        :label="$t('settings.appearance.systemTitlebar')"
-        :hint="$t('settings.appearance.systemTitlebarHint')"
-      >
-        <UICheckbox v-model="systemTitlebar" />
-      </SettingRow>
-    </SettingsSection>
+        <SettingRow
+          v-if="!isRemote && !appSettings.hideTitlebar"
+          :label="$t('settings.appearance.systemTitlebar')"
+          :hint="$t('settings.appearance.systemTitlebarHint')"
+        >
+          <UICheckbox v-model="systemTitlebar" />
+        </SettingRow>
+      </SettingsSection>
 
-    <SettingsSection :title="$t('settings.appearance.buttons')">
-      <SettingRow
-        :label="$t('settings.appearance.basicButtonColors')"
-        :hint="$t('settings.appearance.basicButtonColorsHint')"
-      >
-        <UICheckbox v-model="basicButtonColors" />
-      </SettingRow>
+      <SettingsSection sub="buttons" :title="$t('settings.appearance.buttons')" heading="search">
+        <SettingRow
+          :label="$t('settings.appearance.basicButtonColors')"
+          :hint="$t('settings.appearance.basicButtonColorsHint')"
+        >
+          <UICheckbox v-model="basicButtonColors" />
+        </SettingRow>
 
-      <SettingRow
-        :label="$t('settings.appearance.uniformButtonHeight')"
-        :hint="$t('settings.appearance.uniformButtonHeightHint')"
-        project
-      >
-        <UICheckbox v-model="uniformButtonHeight" />
-      </SettingRow>
+        <SettingRow
+          :label="$t('settings.appearance.uniformButtonHeight')"
+          :hint="$t('settings.appearance.uniformButtonHeightHint')"
+          project
+        >
+          <UICheckbox v-model="uniformButtonHeight" />
+        </SettingRow>
 
-      <SettingRow :label="$t('settings.appearance.showTagBadges')" :hint="$t('settings.appearance.showTagBadgesHint')">
-        <UICheckbox v-model="showTagBadges" />
-      </SettingRow>
+        <SettingRow :label="$t('settings.appearance.showTagBadges')" :hint="$t('settings.appearance.showTagBadgesHint')">
+          <UICheckbox v-model="showTagBadges" />
+        </SettingRow>
 
-      <SettingRow
-        :label="$t('settings.appearance.showGifTitleChip')"
-        :hint="$t('settings.appearance.showGifTitleChipHint')"
-      >
-        <UICheckbox v-model="gifTitleChip" />
-      </SettingRow>
-    </SettingsSection>
+        <SettingRow
+          :label="$t('settings.appearance.showGifTitleChip')"
+          :hint="$t('settings.appearance.showGifTitleChipHint')"
+        >
+          <UICheckbox v-model="gifTitleChip" />
+        </SettingRow>
 
-    <SettingsSection :title="$t('settings.appearance.interface')">
-      <SettingRow
-        :label="$t('settings.appearance.tabTransition')"
-        :hint="$t('settings.appearance.tabTransitionHint')"
-        layout="field"
-        project
-      >
-        <UISelect
-          :model-value="tabTransition"
-          :options="tabTransitionOptions"
-          @update:model-value="(v) => (tabTransition = normalizeTabTransition(v))"
-        />
-      </SettingRow>
+        <SettingRow
+          :label="$t('settings.appearance.gifPlayOnHover')"
+          :hint="$t('settings.appearance.gifPlayOnHoverHint')"
+          keywords="GIF"
+          project
+        >
+          <UICheckbox v-model="gifPlayOnHover" />
+        </SettingRow>
+      </SettingsSection>
 
-      <SettingRow :label="$t('settings.appearance.navbarTooltips')" :hint="$t('settings.appearance.navbarTooltipsHint')">
-        <UICheckbox v-model="navbarTooltips" />
-      </SettingRow>
-    </SettingsSection>
+      <SettingsSection sub="player" :title="$t('settings.appearance.player')" heading="search">
+        <SettingRow :label="$t('settings.appearance.showPlayer')" :hint="$t('settings.appearance.showPlayerHint')" project>
+          <UICheckbox v-model="showPlayer" />
+        </SettingRow>
+
+        <SettingRow
+          v-if="showPlayer"
+          :label="$t('settings.appearance.playerLarge')"
+          :hint="$t('settings.appearance.playerLargeHint')"
+          project
+        >
+          <UICheckbox v-model="playerLarge" />
+        </SettingRow>
+
+        <SettingRow
+          v-if="showPlayer"
+          :label="$t('settings.appearance.showWaveform')"
+          :hint="$t('settings.appearance.showWaveformHint')"
+          project
+        >
+          <UICheckbox v-model="showWaveform" />
+        </SettingRow>
+      </SettingsSection>
+
+      <SettingsSection sub="interface" :title="$t('settings.appearance.interface')" heading="search">
+        <SettingRow
+          :label="$t('settings.appearance.tabTransition')"
+          :hint="$t('settings.appearance.tabTransitionHint')"
+          layout="field"
+          project
+        >
+          <UISelect
+            :model-value="tabTransition"
+            :options="tabTransitionOptions"
+            @update:model-value="(v) => (tabTransition = normalizeTabTransition(v))"
+          />
+        </SettingRow>
+
+        <SettingRow :label="$t('settings.appearance.navbarTooltips')" :hint="$t('settings.appearance.navbarTooltipsHint')">
+          <UICheckbox v-model="navbarTooltips" />
+        </SettingRow>
+      </SettingsSection>
+    </SettingsSubtabs>
 
     <DialogField
       v-if="hideTitlebarWarnOpen"
@@ -173,6 +208,10 @@ const appSettings = useAppSettingsStore()
 // ── Bound settings ─────────────────────────────────────────────────────────
 const uniformButtonHeight = projectSetting('uniformButtonHeight', offUnlessOn)
 const tabTransition = projectSetting('tabTransition', normalizeTabTransition)
+const gifPlayOnHover = projectSetting('gifPlayOnHover', onUnlessOff)
+const showPlayer = projectSetting('showPlayer', onUnlessOff)
+const playerLarge = projectSetting('playerLarge', offUnlessOn)
+const showWaveform = projectSetting('showWaveform', onUnlessOff)
 const basicButtonColors = bindSetting(() => !!appSettings.basicButtonColors, (v: boolean) => appSettings.setBasicButtonColors(v))
 const showTagBadges = bindSetting(() => appSettings.showTagBadges !== false, (v: boolean) => appSettings.setShowTagBadges(v))
 const gifTitleChip = bindSetting(() => appSettings.gifTitleChip !== false, (v: boolean) => appSettings.setGifTitleChip(v))

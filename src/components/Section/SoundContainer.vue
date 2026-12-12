@@ -4,6 +4,7 @@
         :class="{
           'SoundContainer--player-large': showPlayer && playerLarge,
           'SoundContainer--bulk': appStore.multiSelectActive,
+          'SoundContainer--reorder': canReorder,
         }"
         :style="bulkBarHeight ? { '--bulk-bar-height': bulkBarHeight + 'px' } : {}"
     >
@@ -152,6 +153,14 @@
                         :options="bulkTabOptions"
                         @update:model-value="pickBulkTab"
                     />
+                    <UISelect
+                        v-if="groupedLayout"
+                        select-class="bulk-bar__select"
+                        model-value=""
+                        :aria-label="$t('bulk.moveToGroup')"
+                        :options="bulkGroupOptions"
+                        @update:model-value="pickBulkGroup"
+                    />
                     <button type="button" class="bulk-bar__btn bulk-bar__btn--danger" :disabled="appStore.selectedSoundPaths.length === 0" @click="applyBulkDelete">
                         {{ $t('bulk.delete') }}
                     </button>
@@ -178,7 +187,7 @@ import { BOARD_STATE_KEY } from '~/utils/boardState'
 import { BOARD_EVENTS } from '~/utils/boardCommands'
 import { DRAG_TOLERANCE_PX, createPressTracker } from '~/utils/dragClick'
 import { reconcileProgress, startProgress as newProgress } from '~/utils/soundProgress'
-import { moveInLayout } from '~/utils/boardLayout'
+import { moveInLayout, newSeparatorId } from '~/utils/boardLayout'
 import { nextInDirection, wrapIndex } from '~/utils/focusNav'
 
 const { t } = useI18n()
@@ -198,6 +207,8 @@ const bulkColorOpen = ref(false)
 const bulkBarHeight = ref(0)
 const marqueeRect = ref(null)
 let outerSortable = null
+/** The board element the drag lists were last bound to. */
+let boundBoardEl = null
 /** @type {import('sortablejs').default[]} */
 const innerSortables = []
 /** @type {ResizeObserver | null} */
@@ -420,6 +431,8 @@ function reorderDisabled() {
   return projectStore.configFile?.settings?.allowReorder === false
     || !groupedLayout.value
 }
+/** Drives the grab cursor on group names: shown only where a drag would work. */
+const canReorder = computed(() => !reorderDisabled())
 
 // ── Moving a sound without a pointer ────────────────────────────────────────
 // "Move" in a sound's context menu picks it up; the arrow keys (or the D-pad,
@@ -717,6 +730,12 @@ function bindInnerSortable(el) {
     ghostClass: 'drag-over',
     emptyInsertThreshold: 48,
     swapThreshold: 0.65,
+    // A button coming from another list (group) is checked in "inverted"
+    // mode, where by default only the outer edges of the button under the
+    // pointer count: held over its middle nothing happened, and dropping a
+    // sound into another group looked broken. With 1 the half under the
+    // pointer decides: left half before it, right half after it.
+    invertedSwapThreshold: 1,
     onStart: onInnerStart,
     onEnd: onInnerEnd,
   })
@@ -729,6 +748,7 @@ function setupSortables(retry = true) {
     if (retry) nextTick(() => setupSortables(false))
     return
   }
+  boundBoardEl = boardRef.value
 
   outerSortable = Sortable.create(groupsOuterRef.value, {
     animation: 180,
@@ -957,6 +977,31 @@ function pickBulkTab(value) {
   applyBulkTab()
 }
 
+// Values of the group list that are not a group id.
+const BULK_NO_GROUP = '\u0000none'
+const BULK_NEW_GROUP = '\u0000new'
+const bulkGroupOptions = computed(() => [
+  { value: '', label: t('bulk.moveToGroup') },
+  ...groupSections.value.map((sec) => ({
+    value: sec.sep.id,
+    label: sec.sep.name?.trim() || t('contextMenu.untitledGroup'),
+  })),
+  { value: BULK_NO_GROUP, label: t('contextMenu.noGroup') },
+  { value: BULK_NEW_GROUP, label: t('contextMenu.newGroup') },
+])
+
+/** Selected sounds into one group: an existing one, a new one, or none. */
+function pickBulkGroup(value) {
+  const paths = appStore.selectedSoundPaths
+  if (!value || !paths.length) return
+  const target = value === BULK_NO_GROUP
+    ? null
+    : value === BULK_NEW_GROUP
+      ? { id: newSeparatorId(), create: true }
+      : { id: value }
+  projectStore.moveSoundsToGroup(currentTab.value, paths, target)
+}
+
 const boardSignature = computed(() => {
   const parts = []
   for (const sec of displaySections.value) {
@@ -1013,10 +1058,12 @@ watch(currentTab, () => {
   scheduleBoardRefresh()
 })
 
-// With an out-in tab transition the new tab's element only exists after the
-// old one has left, later than the watchers above. Bind again once it mounts.
-watch(boardRef, (el, prev) => {
-  if (el && prev && el !== prev) scheduleBoardRefresh()
+// With an out-in tab transition (fade, stagger) the new tab's element only
+// exists after the old one has left, later than the watchers above, and the
+// ref passes through null on the way. Bind again whenever the board element
+// is not the one the drag lists hold.
+watch(boardRef, (el) => {
+  if (el && el !== boundBoardEl) scheduleBoardRefresh()
 }, { flush: 'post' })
 
 watch(preloadGifs, (on) => {

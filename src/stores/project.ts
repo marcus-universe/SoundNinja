@@ -13,8 +13,8 @@ import {
 } from '~/utils/db'
 import { createSaveGate, reportProjectPhase, runProjectOp } from '~/utils/projectSession'
 import {
-  applyBoardLayout, boardTabNames, captureBoardLayout, mergeHiddenIntoLayout,
-  setSoundOrderOnTab, soundOrderOnTab, type BoardLayout,
+  applyBoardLayout, boardTabNames, captureBoardLayout, mergeHiddenIntoLayout, moveToGroup,
+  newSeparatorId, setSoundOrderOnTab, soundOrderOnTab, type BoardLayout, type GroupTarget,
 } from '~/utils/boardLayout'
 import { dirOf, resolveMovedPaths, toRelativePath } from '~/utils/pathPortability'
 import { ensureSoundIds, newSoundId } from '~/utils/soundId'
@@ -1642,7 +1642,7 @@ export const useProjectStore = defineStore('project', {
     addSeparator(tab: string, position: number, name?: string) {
       this.pushBeforeChange()
       if (!this.configFile.separators) this.configFile.separators = []
-      const id = `sep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+      const id = newSeparatorId()
       this.configFile.separators.push({
         id,
         tab,
@@ -1760,6 +1760,27 @@ export const useProjectStore = defineStore('project', {
         if (!orderedSepIds.includes(g.id)) groups.push(g)
       }
       this.applyBoardLayout(tab, { orphans: layout.orphans, groups })
+    },
+
+    /**
+     * Put the sounds at `paths` into a group of `tab`: an existing one, a
+     * new one made for exactly these sounds (`{ id, create: true }`, the
+     * caller picks the id with `newSeparatorId`), or none (`null`). Only
+     * the named sounds move; the ones after them stay where they are.
+     * Returns false when nothing could be moved.
+     */
+    moveSoundsToGroup(tab: string, paths: string[], target: GroupTarget, name?: string): boolean {
+      const next = moveToGroup(captureBoardLayout(this.configFile, tab), paths, target)
+      if (!next) return false
+      this.pushBeforeChange()
+      if (target?.create) {
+        if (!this.configFile.separators) this.configFile.separators = []
+        const label = name?.trim()
+        this.configFile.separators.push({ id: target.id, tab, position: 0, ...(label ? { name: label } : {}) })
+      }
+      applyBoardLayout(this.configFile, tab, next)
+      this.writeConfig()
+      return true
     },
 
     // ── Bulk / misc ───────────────────────────────────────────────────────────

@@ -679,6 +679,7 @@ pub(crate) fn action_allowed(store: &str, name: &str) -> bool {
                 | "removeSeparator"
                 | "setSeparatorPosition"
                 | "updateSeparator"
+                | "moveSoundsToGroup"
                 | "setTabButtonAlign"
                 | "applyBoardLayout"
                 | "setTheme"

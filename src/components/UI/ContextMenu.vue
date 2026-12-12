@@ -133,7 +133,28 @@
             <span class="context-menu__chevron" aria-hidden="true">{{ flyoutChevron('tags') }}</span>
           </button>
         </li>
-        <li v-if="isSound || isBoard" role="none">
+        <li v-if="isSound && groupsAvailable" role="none">
+          <button
+            ref="groupsRowEl"
+            type="button"
+            class="context-menu__item"
+            :class="{ 'context-menu__item--flyout-open': activeFlyout === 'groups' }"
+            role="menuitem"
+            aria-haspopup="menu"
+            :aria-expanded="activeFlyout === 'groups'"
+            tabindex="-1"
+            @click="onFlyoutRowClick('groups', $event)"
+            @mouseenter="onFlyoutRowEnter('groups')"
+            @mouseleave="onFlyoutRowLeave"
+          >
+            <span class="context-menu__icon">
+              <Icons icon="page-separator" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.moveToGroup') }}</span>
+            <span class="context-menu__chevron" aria-hidden="true">{{ flyoutChevron('groups') }}</span>
+          </button>
+        </li>
+        <li v-if="isBoard" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="addGroup">
             <span class="context-menu__icon">
               <Icons icon="page-separator" custom-class="context-menu__icon-svg" />
@@ -378,6 +399,53 @@
             </button>
           </li>
         </ul>
+        <ul v-else-if="activeFlyout === 'groups'" class="context-menu__list" role="none">
+          <li v-for="group in tabGroups" :key="group.id" role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitemradio"
+              :aria-checked="soundGroupId === group.id"
+              tabindex="-1"
+              @click.stop="moveSoundToGroup({ id: group.id })"
+            >
+              <span class="context-menu__check" aria-hidden="true">
+                <Icons v-if="soundGroupId === group.id" icon="check" custom-class="context-menu__icon-svg" />
+              </span>
+              <span class="context-menu__label">{{ group.name?.trim() || $t('contextMenu.untitledGroup') }}</span>
+            </button>
+          </li>
+          <li role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitemradio"
+              :aria-checked="soundGroupId === null"
+              tabindex="-1"
+              @click.stop="moveSoundToGroup(null)"
+            >
+              <span class="context-menu__check" aria-hidden="true">
+                <Icons v-if="soundGroupId === null" icon="check" custom-class="context-menu__icon-svg" />
+              </span>
+              <span class="context-menu__label">{{ $t('contextMenu.noGroup') }}</span>
+            </button>
+          </li>
+          <li class="context-menu__sep" role="separator" />
+          <li role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitem"
+              tabindex="-1"
+              @click.stop="moveSoundToGroup({ id: newSeparatorId(), create: true })"
+            >
+              <span class="context-menu__check" aria-hidden="true">
+                <Icons icon="add" custom-class="context-menu__icon-svg" />
+              </span>
+              <span class="context-menu__label">{{ $t('contextMenu.newGroup') }}</span>
+            </button>
+          </li>
+        </ul>
         <ul v-else-if="activeFlyout === 'tags'" class="context-menu__list" role="none">
           <li v-for="tag in projectTags" :key="tag.id" role="none">
             <button
@@ -448,6 +516,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { isRemote } from '~/utils/runtime'
 import { requestStop } from '~/utils/boardCommands'
 import { normalizeSortMode } from '~/utils/db'
+import { newSeparatorId } from '~/utils/boardLayout'
 import { keyboardUsedLast } from '~/utils/keyTarget'
 import { onMenuKeydown, onMenuPointerMove, stopsOf } from '~/utils/menuNav'
 
@@ -465,6 +534,7 @@ const activeFlyout = ref(null)
 const flyoutEl = ref(null)
 const moveToTabRowEl = ref(null)
 const tagsRowEl = ref(null)
+const groupsRowEl = ref(null)
 const colorsRowEl = ref(null)
 const flyoutPos = ref({ x: 0, y: 0 })
 const flyoutSide = ref('right')
@@ -500,6 +570,7 @@ const menuLabel = computed(() => {
 const flyoutLabel = computed(() => {
   if (activeFlyout.value === 'tabs') return $t('contextMenu.moveToTab')
   if (activeFlyout.value === 'tags') return $t('contextMenu.tags')
+  if (activeFlyout.value === 'groups') return $t('contextMenu.moveToGroup')
   return $t('contextMenu.colors')
 })
 
@@ -514,6 +585,26 @@ const soundTagIds = computed(() => {
   const { targetIndex } = appStore.contextMenu
   return projectStore.configFile.files[targetIndex]?.tagIds ?? []
 })
+
+// Groups exist only where the sounds keep their own order (sort mode "user").
+const groupsAvailable = computed(() => normalizeSortMode(projectStore.configFile.settings?.sortMode) === 'user')
+const tabGroups = computed(() => (projectStore.configFile.separators ?? [])
+  .filter((s) => s.tab === appStore.currentTab)
+  .slice()
+  .sort((a, b) => a.position - b.position))
+/** The group the menu's sound is in on this tab, or null. */
+const soundGroupId = computed(() => {
+  const sound = projectStore.configFile.files[appStore.contextMenu.targetIndex]
+  if (!sound) return undefined
+  const layout = projectStore.captureBoardLayout(appStore.currentTab)
+  return layout.groups.find((g) => g.paths.includes(sound.path))?.id ?? null
+})
+
+function moveSoundToGroup(target) {
+  const sound = projectStore.configFile.files[appStore.contextMenu.targetIndex]
+  close()
+  if (sound) projectStore.moveSoundsToGroup(appStore.currentTab, [sound.path], target)
+}
 
 const activeGroup = computed(() => {
   if (appStore.contextMenu.type !== 'separator') return null
@@ -587,6 +678,7 @@ function toggleSoundLoop() {
 function flyoutAnchor(kind) {
   if (kind === 'tabs') return moveToTabRowEl.value
   if (kind === 'tags') return tagsRowEl.value
+  if (kind === 'groups') return groupsRowEl.value
   return colorsRowEl.value
 }
 
@@ -806,29 +898,21 @@ function resetGroupColors() {
   projectStore.updateSeparator(id, { borderColor: undefined, nameColor: undefined, bgColor: undefined })
 }
 
+/** An empty group at the end of the tab (the board's menu). */
 function addGroup() {
-  const { type, targetIndex } = appStore.contextMenu
   const tab = appStore.currentTab
-  appStore.closeContextMenu()
-  resetPanels()
-  if (type === 'board') {
-    const seps = (projectStore.configFile.separators ?? []).filter((s) => s.tab === tab)
-    const sounds = projectStore.configFile.files.filter((f) => f.tabs.includes(tab))
-    let max = -1
-    for (const s of seps) {
-      if (Number.isFinite(s.position)) max = Math.max(max, s.position)
-    }
-    for (const f of sounds) {
-      const order = tab === 'All' ? (f.index ?? 0) : (f.tabIndexes?.[tab] ?? 0)
-      if (Number.isFinite(order)) max = Math.max(max, order)
-    }
-    projectStore.addSeparator(tab, max + 1)
-    return
+  close()
+  const seps = (projectStore.configFile.separators ?? []).filter((s) => s.tab === tab)
+  const sounds = projectStore.configFile.files.filter((f) => f.tabs.includes(tab))
+  let max = -1
+  for (const s of seps) {
+    if (Number.isFinite(s.position)) max = Math.max(max, s.position)
   }
-  const sound = projectStore.configFile.files[targetIndex]
-  if (!sound) return
-  const order = tab === 'All' ? (sound.index ?? 0) : (sound.tabIndexes?.[tab] ?? 0)
-  projectStore.addSeparator(tab, order - 0.5)
+  for (const f of sounds) {
+    const order = tab === 'All' ? (f.index ?? 0) : (f.tabIndexes?.[tab] ?? 0)
+    if (Number.isFinite(order)) max = Math.max(max, order)
+  }
+  projectStore.addSeparator(tab, max + 1)
 }
 
 function toggleSoundTab(tabName) {
@@ -1133,7 +1217,7 @@ function assignHotkey() {
   close()
   if (!sound?.id) return
   appStore.pendingHotkeySoundId = sound.id
-  appStore.openSettingsTab('hotkeys')
+  appStore.openSettingsTab('soundHotkeys')
 }
 
 function openGifPicker() {

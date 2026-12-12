@@ -222,7 +222,10 @@ watch(qrIp, refreshQr)
 onMounted(async () => {
   port.value = savedPort()
   token.value = savedToken()
-  try { ips.value = await getLocalIps() } catch { ips.value = [] }
+  try {
+    const list = await getLocalIps()
+    ips.value = Array.isArray(list) ? list : []
+  } catch { ips.value = [] }
   await refreshStatus()
   await refreshQr()
   pollTimer = setInterval(refreshStatus, 1000)

@@ -46,9 +46,8 @@
     "tabs": {
       "general": "一般",
       "appearance": "外観",
-      "playback": "再生",
       "audio": "オーディオ",
-      "hotkeys": "ホットキー",
+      "controls": "操作",
       "performance": "パフォーマンスとストレージ",
       "remote": "リモート",
       "about": "情報"
@@ -59,6 +58,7 @@
     "projectBadge": "プロジェクト",
     "projectBadgeHint": "プロジェクトファイルに保存されます。他のプロジェクトはそれぞれの値を保ちます。",
     "hotkeys": {
+      "title": "ホットキー",
       "actions": "アプリ操作",
       "actionsHint": "割り当てをクリックしてからキーを押してください。Esc でキャンセル、Backspace で解除します。",
       "triggers": "サウンドトリガー",
@@ -149,16 +149,8 @@
       "showTagBadges": "タグバッジを表示",
       "showTagBadgesHint": "サウンドボタンの左下に色付きのタグを表示します",
       "showGifTitleChip": "GIF / 画像ボタンの名前の背景",
-      "showGifTitleChipHint": "画像・GIF ボタンをホバーまたは再生中、名前の後ろに背景色を表示します"
-    },
-    "playback": {
-      "sounds": "サウンド",
+      "showGifTitleChipHint": "画像・GIF ボタンをホバーまたは再生中、名前の後ろに背景色を表示します",
       "player": "プレーヤー",
-      "controls": "操作",
-      "stopOnRetrigger": "もう一度押して停止",
-      "stopOnRetriggerHint": "再生中のサウンドをもう一度押すと停止します",
-      "overlapSounds": "サウンドを重ねて再生",
-      "overlapSoundsHint": "複数のサウンドを同時に再生できます",
       "showPlayer": "プレーヤーを表示",
       "showPlayerHint": "サウンドボタンの上に、再生・停止・録音のフローティングコントロールを表示します",
       "playerLarge": "大きなプレーヤー",
@@ -166,7 +158,14 @@
       "showWaveform": "波形を表示",
       "showWaveformHint": "プレーヤーに波形を描画します。オフにするとシーク可能なプログレスバーになります。",
       "gifPlayOnHover": "ホバー時のみ GIF を再生",
-      "gifPlayOnHoverHint": "カーソルがボタン上にあるときだけ GIF 背景を再生します。オフにすると、表示中のすべての GIF がループ再生されます。",
+      "gifPlayOnHoverHint": "カーソルがボタン上にあるときだけ GIF 背景を再生します。オフにすると、表示中のすべての GIF がループ再生されます。"
+    },
+    "controls": {
+      "behavior": "動作",
+      "stopOnRetrigger": "もう一度押して停止",
+      "stopOnRetriggerHint": "再生中のサウンドをもう一度押すと停止します",
+      "overlapSounds": "サウンドを重ねて再生",
+      "overlapSoundsHint": "複数のサウンドを同時に再生できます",
       "allowReorder": "ドラッグで並べ替え",
       "allowReorderHint": "サウンドとグループをドラッグ＆ドロップで並べ替えられるようにします"
     },
@@ -483,6 +482,7 @@
     "selected": "{count} 件選択中",
     "color": "色",
     "moveToTab": "タブへ移動…",
+    "moveToGroup": "グループへ移動…",
     "delete": "削除",
     "done": "完了"
   },
@@ -491,6 +491,9 @@
     "remove": "削除",
     "moveToTab": "タブへ移動",
     "addGroup": "グループを追加",
+    "moveToGroup": "グループへ移動",
+    "newGroup": "新しいグループ",
+    "noGroup": "グループなし",
     "renameGroup": "グループ名を変更",
     "removeGroup": "グループを削除",
     "untitledGroup": "グループ",

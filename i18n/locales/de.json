@@ -46,9 +46,8 @@
     "tabs": {
       "general": "Allgemein",
       "appearance": "Darstellung",
-      "playback": "Wiedergabe",
       "audio": "Audio",
-      "hotkeys": "Hotkeys",
+      "controls": "Steuerung",
       "performance": "Leistung & Speicher",
       "remote": "Fernsteuerung",
       "about": "Info"
@@ -59,6 +58,7 @@
     "projectBadge": "Projekt",
     "projectBadgeHint": "Wird in der Projektdatei gespeichert: andere Projekte behalten ihren eigenen Wert.",
     "hotkeys": {
+      "title": "Hotkeys",
       "actions": "App-Aktionen",
       "actionsHint": "Belegung anklicken, dann Taste drücken. Esc bricht ab, Rücktaste löscht.",
       "triggers": "Sound-Trigger",
@@ -149,16 +149,8 @@
       "showTagBadges": "Tag-Badges anzeigen",
       "showTagBadgesHint": "Farb-Tags unten links auf Sound-Buttons",
       "showGifTitleChip": "Namenshintergrund auf GIF-/Bild-Buttons",
-      "showGifTitleChipHint": "Deckender Hintergrund hinter dem Sound-Namen beim Hover oder Abspielen von Bild-/GIF-Buttons"
-    },
-    "playback": {
-      "sounds": "Sounds",
+      "showGifTitleChipHint": "Deckender Hintergrund hinter dem Sound-Namen beim Hover oder Abspielen von Bild-/GIF-Buttons",
       "player": "Player",
-      "controls": "Steuerung",
-      "stopOnRetrigger": "Bei erneutem Auslösen stoppen",
-      "stopOnRetriggerHint": "Erneutes Drücken eines laufenden Sounds stoppt ihn",
-      "overlapSounds": "Sounds überlappen",
-      "overlapSoundsHint": "Mehrere Sounds können gleichzeitig laufen",
       "showPlayer": "Player anzeigen",
       "showPlayerHint": "Schwebende Steuerung (Wiedergabe, Stopp, Aufnahme) über den Sound-Buttons anzeigen",
       "playerLarge": "Größerer Player",
@@ -166,7 +158,14 @@
       "showWaveform": "Wellenform anzeigen",
       "showWaveformHint": "Zeichnet die Audio-Wellenform im Player. Wenn aus, erscheint stattdessen ein Fortschrittsbalken, auf dem du an jede Stelle springen kannst.",
       "gifPlayOnHover": "GIFs nur bei Hover abspielen",
-      "gifPlayOnHoverHint": "GIF-Hintergründe nur animieren, solange der Zeiger über dem Button liegt. Wenn aus, läuft jedes sichtbare GIF in einer Schleife.",
+      "gifPlayOnHoverHint": "GIF-Hintergründe nur animieren, solange der Zeiger über dem Button liegt. Wenn aus, läuft jedes sichtbare GIF in einer Schleife."
+    },
+    "controls": {
+      "behavior": "Verhalten",
+      "stopOnRetrigger": "Bei erneutem Auslösen stoppen",
+      "stopOnRetriggerHint": "Erneutes Drücken eines laufenden Sounds stoppt ihn",
+      "overlapSounds": "Sounds überlappen",
+      "overlapSoundsHint": "Mehrere Sounds können gleichzeitig laufen",
       "allowReorder": "Umsortieren per Ziehen",
       "allowReorderHint": "Sounds und Gruppen per Drag-and-drop umsortieren"
     },
@@ -483,6 +482,7 @@
     "selected": "{count} ausgewählt",
     "color": "Farbe",
     "moveToTab": "In Tab verschieben…",
+    "moveToGroup": "In Gruppe verschieben…",
     "delete": "Löschen",
     "done": "Fertig"
   },
@@ -491,6 +491,9 @@
     "remove": "Entfernen",
     "moveToTab": "In Tab verschieben",
     "addGroup": "Gruppe hinzufügen",
+    "moveToGroup": "In Gruppe verschieben",
+    "newGroup": "Neue Gruppe",
+    "noGroup": "Keine Gruppe",
     "renameGroup": "Gruppe umbenennen",
     "removeGroup": "Gruppe entfernen",
     "untitledGroup": "Gruppe",

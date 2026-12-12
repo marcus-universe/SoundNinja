@@ -387,7 +387,7 @@ async function openPartner() {
 
 function openKlipySettings() {
   close()
-  appStore.openSettingsTab('general', 'klipyApi')
+  appStore.openSettingsTab('integrations', 'klipyApi')
 }
 
 async function acceptGifsnap() {

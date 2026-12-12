@@ -134,12 +134,13 @@ The context menu (`src/components/UI/ContextMenu.vue`) and the menu bar in `Titl
 
 ## Settings
 
-The settings overlay (`src/components/Popups/SettingsOverlay.vue`) has the tabs General, Appearance, Playback, Audio, Hotkeys, Performance & storage, Remote and About, one component each in `src/components/Popups/Settings/`. Their texts sit under `settings.<tab>.*` in the locales.
+The settings overlay (`src/components/Popups/SettingsOverlay.vue`) has the tabs General, Appearance, Audio, Controls, Performance & storage, Remote and About, one component each in `src/components/Popups/Settings/`. Their texts sit under `settings.<tab>.*` in the locales.
 
 - A setting is a `SettingRow` (label, optional hint, the control in the slot) inside a `SettingsSection` (a heading and its rows). The row names the control: `UICheckbox` and `UISelect` pick up the row's label and hint by themselves; a plain `<input>` binds the slot's `labelId` and `describedBy`.
 - Bind the control straight to its store with `bindSetting(get, set)`, or `projectSetting(key, read)` for a value in the project file (`src/composables/useSettingBinding.ts`). There is no local copy, so a change made elsewhere shows at once.
 - Mark a setting stored in the project file with `project` on its row: it shows the "Project" badge.
-- The search field shows the General, Appearance, Playback, Performance and Remote tabs at once and hides every row that does not match its label, hint or `keywords`; a section or tab without a match hides as a whole (`src/composables/useSettingsScope.ts`). A new tab built from rows is added to that list in the overlay; a tab that is not (Audio, Hotkeys, About) gets an entry in `OTHER_TAB_TERMS` and is offered as a jump.
+- Sub-tabs are listed in `src/utils/settingsTabs.ts`; their ids are unique across tabs. A tab wraps its sections in `<SettingsSubtabs tab="…">` and each section names its sub-tab with `sub`; a heading that only repeats the sub-tab's name gets `heading="search"`, so it shows only in the search results. `appStore.openSettingsTab(id)` takes a tab or a sub-tab id.
+- The search field shows the General, Appearance, Controls, Performance and Remote tabs at once, every sub-tab included, and hides every row that does not match its label, hint or `keywords`; a section or tab without a match hides as a whole (`src/composables/useSettingsScope.ts`). A new tab built from rows is added to that list in the overlay; a part that is not (Audio, the two hotkey lists, About) gets an entry in `ELSEWHERE` and is offered as a jump.
 
 ## Keyboard and controller
 

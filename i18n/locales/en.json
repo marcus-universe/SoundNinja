@@ -46,9 +46,8 @@
     "tabs": {
       "general": "General",
       "appearance": "Appearance",
-      "playback": "Playback",
       "audio": "Audio",
-      "hotkeys": "Hotkeys",
+      "controls": "Controls",
       "performance": "Performance & storage",
       "remote": "Remote",
       "about": "About"
@@ -59,6 +58,7 @@
     "projectBadge": "Project",
     "projectBadgeHint": "Saved in the project file: other projects keep their own value.",
     "hotkeys": {
+      "title": "Hotkeys",
       "actions": "App actions",
       "actionsHint": "Click a binding, then press a key. Escape cancels. Backspace clears.",
       "triggers": "Sound triggers",
@@ -149,16 +149,8 @@
       "showTagBadges": "Show tag badges",
       "showTagBadgesHint": "Color tags on the bottom-left of sound buttons",
       "showGifTitleChip": "Name background on GIF / image buttons",
-      "showGifTitleChipHint": "Solid background behind the sound name when hovering or playing a button with an image or GIF"
-    },
-    "playback": {
-      "sounds": "Sounds",
+      "showGifTitleChipHint": "Solid background behind the sound name when hovering or playing a button with an image or GIF",
       "player": "Player",
-      "controls": "Controls",
-      "stopOnRetrigger": "Stop on retrigger",
-      "stopOnRetriggerHint": "Pressing a playing sound again stops it",
-      "overlapSounds": "Overlap sounds",
-      "overlapSoundsHint": "Several sounds can play at the same time",
       "showPlayer": "Show player",
       "showPlayerHint": "Show the floating play / stop / record controls above the sound buttons",
       "playerLarge": "Larger player",
@@ -166,7 +158,14 @@
       "showWaveform": "Show waveform",
       "showWaveformHint": "Draw the audio waveform in the player. Off shows a seekable progress bar instead.",
       "gifPlayOnHover": "GIFs play only on hover",
-      "gifPlayOnHoverHint": "Animate GIF button backgrounds only while the cursor is over that button. When off, every visible GIF loops.",
+      "gifPlayOnHoverHint": "Animate GIF button backgrounds only while the cursor is over that button. When off, every visible GIF loops."
+    },
+    "controls": {
+      "behavior": "Behavior",
+      "stopOnRetrigger": "Stop on retrigger",
+      "stopOnRetriggerHint": "Pressing a playing sound again stops it",
+      "overlapSounds": "Overlap sounds",
+      "overlapSoundsHint": "Several sounds can play at the same time",
       "allowReorder": "Allow drag reordering",
       "allowReorderHint": "Enable drag-and-drop reordering of sounds and groups"
     },
@@ -483,6 +482,7 @@
     "selected": "{count} selected",
     "color": "Color",
     "moveToTab": "Move to tab…",
+    "moveToGroup": "Move to group…",
     "delete": "Delete",
     "done": "Done"
   },
@@ -491,6 +491,9 @@
     "remove": "Remove",
     "moveToTab": "Move to tab",
     "addGroup": "Add group",
+    "moveToGroup": "Move to group",
+    "newGroup": "New group",
+    "noGroup": "No group",
     "renameGroup": "Rename group",
     "removeGroup": "Remove group",
     "untitledGroup": "Group",

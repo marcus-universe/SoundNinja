@@ -296,7 +296,13 @@ function pick(value: string) {
 }
 
 function onNative(event: Event) {
-  emit('update:modelValue', (event.target as HTMLSelectElement).value)
+  const el = event.target as HTMLSelectElement
+  emit('update:modelValue', el.value)
+  // The list shows its value, not the last pick: when the parent keeps the
+  // value (an action list such as "Move to tab…"), it goes back to it.
+  nextTick(() => {
+    if (el.value !== String(props.modelValue)) el.value = String(props.modelValue)
+  })
 }
 
 /** Opens upwards when the list would leave the window below and there is more room above. */

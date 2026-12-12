@@ -227,3 +227,46 @@ export function moveInLayout(layout: BoardLayout, path: string, target: string, 
   to.splice(to.indexOf(target) + (after ? 1 : 0), 0, path)
   return next
 }
+
+/** A fresh id for a group marker (separator). */
+export function newSeparatorId(): string {
+  return `sep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+/**
+ * Where `moveToGroup` puts the sounds: into an existing group, into a new
+ * group made for them (`create`), or out of every group (`null`).
+ */
+export type GroupTarget = { id: string; create?: boolean } | null
+
+/**
+ * The layout with the sounds at `paths` taken out of their sections and put
+ * together, in board order, at the end of the target. A new group is placed
+ * right after the group the first of them was in, or first of all groups
+ * when it was in none, so it appears where the sounds were. Null when none
+ * of the paths is in the layout or the target group does not exist. The
+ * layout given is not changed.
+ */
+export function moveToGroup(layout: BoardLayout, paths: string[], target: GroupTarget): BoardLayout | null {
+  const wanted = new Set(paths)
+  const inOrder = [...layout.orphans, ...layout.groups.flatMap((g) => g.paths)].filter((p) => wanted.has(p))
+  const moving = [...new Set(inOrder)]
+  if (!moving.length) return null
+  if (target && !target.create && !layout.groups.some((g) => g.id === target.id)) return null
+  if (target?.create && layout.groups.some((g) => g.id === target.id)) return null
+
+  const firstGroup = layout.groups.findIndex((g) => g.paths.includes(moving[0]!))
+  const keep = (list: string[]) => list.filter((p) => !wanted.has(p))
+  const next: BoardLayout = {
+    orphans: keep(layout.orphans),
+    groups: layout.groups.map((g) => ({ id: g.id, paths: keep(g.paths) })),
+  }
+  if (!target) {
+    next.orphans.push(...moving)
+  } else if (target.create) {
+    next.groups.splice(firstGroup + 1, 0, { id: target.id, paths: moving })
+  } else {
+    next.groups.find((g) => g.id === target.id)!.paths.push(...moving)
+  }
+  return next
+}

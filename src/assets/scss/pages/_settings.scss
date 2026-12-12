@@ -561,6 +561,62 @@
   color: color-mix(in srgb, var(--color-text, #{$white}) 60%, transparent);
 }
 
+// ── Sub-tabs ──────────────────────────────────────────────────────────────────
+// One row that scrolls sideways when it is wider than the pane, never wraps.
+.settings-subtabs__list {
+  display: flex;
+  gap: 0.4rem;
+  margin: -1.2rem 0 1.2rem;
+  padding: 0 0 0 4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 0.08rem solid color-mix(in srgb, var(--color-text, #{$white}) 10%, transparent);
+  // Room for the focus ring, which a scrolling box would clip.
+  padding-block: var(--focus-ring-room, 0.4rem) 0;
+}
+
+.settings-subtabs__tab {
+  all: unset;
+  flex: none;
+  position: relative;
+  cursor: pointer;
+  padding: 0.8rem 1.2rem;
+  border-radius: 0.48rem 0.48rem 0 0;
+  font-family: $fontRegular;
+  font-size: var(--font-size-sm);
+  color: color-mix(in srgb, var(--color-text, #{$white}) 65%, transparent);
+  white-space: nowrap;
+  transition: color 0.15s, background 0.15s;
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-text, #{$white});
+      background: color-mix(in srgb, var(--color-text, #{$white}) 6%, transparent);
+    }
+  }
+
+  // Not by colour alone: the selected tab is underlined. A border, not a
+  // shadow or background, so it stays in forced-colours mode.
+  &[aria-selected='true'] {
+    color: var(--color-text, #{$white});
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      border-bottom: 0.3rem solid var(--primary_color);
+      border-radius: 0.15rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    min-height: 4.4rem;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
 // ── Form controls ─────────────────────────────────────────────────────────────
 .settings-select,
 .settings-input {
