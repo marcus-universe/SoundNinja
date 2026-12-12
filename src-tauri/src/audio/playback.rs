@@ -1181,7 +1181,7 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
                         });
                         playing.push(PlayingSound {
                             player: new_player,
-                            path: path.clone(),
+                            path,
                             looping,
                             duration_secs,
                             duration_exact,

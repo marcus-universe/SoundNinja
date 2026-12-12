@@ -51,7 +51,7 @@ pub fn set_global_sound_hotkeys(
             continue;
         }
         let accel = to_accelerator(b.combo.trim());
-        let sound_id = b.sound_id.clone();
+        let sound_id = b.sound_id;
         let registered = gs.on_shortcut(accel.as_str(), move |app, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
                 let _ = app.emit("global_sound_hotkey", sound_id.clone());
