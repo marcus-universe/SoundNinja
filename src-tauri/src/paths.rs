@@ -118,11 +118,7 @@ pub fn get_default_paths(app: tauri::AppHandle) -> Result<DefaultPaths, String> 
 /// `mode` = "copy" | "blank". Returns the new absolute path. The caller is
 /// responsible for persisting the new path in `app-config.db`.
 #[tauri::command(async)]
-pub fn relocate_data(
-    old_path: String,
-    target: String,
-    mode: String,
-) -> Result<String, String> {
+pub fn relocate_data(old_path: String, target: String, mode: String) -> Result<String, String> {
     let target_path = PathBuf::from(&target);
     fs::create_dir_all(&target_path).map_err(|e| e.to_string())?;
 

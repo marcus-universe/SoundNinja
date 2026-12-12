@@ -12,9 +12,7 @@
 //! and opens a new stream on the next play.
 
 use rodio::buffer::SamplesBuffer;
-use rodio::{
-    self, ChannelCount, DeviceSinkBuilder, MixerDeviceSink, Player, SampleRate, Source,
-};
+use rodio::{self, ChannelCount, DeviceSinkBuilder, MixerDeviceSink, Player, SampleRate, Source};
 use serde::Serialize;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -70,7 +68,10 @@ fn probe_duration(sound_path: &str) -> Result<f64, String> {
         return Ok(secs);
     }
     let decoder = super::decode::open_decoder(sound_path)?;
-    let secs = decoder.total_duration().map(|d| d.as_secs_f64()).unwrap_or(0.0);
+    let secs = decoder
+        .total_duration()
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
     if secs > 0.0 {
         super::cache::store_duration(sound_path, secs);
     }
@@ -360,8 +361,8 @@ impl AudioStream {
         // after the stream exists so the callback is not behind the mutex.
         let _asio_guard = asio.then(super::devices::lock_asio_api);
         let device = resolve_output_device(device_name, host_name).map_err(|e| e.to_string())?;
-        let resolved_name = super::devices::device_display_name(&device)
-            .unwrap_or_else(|| device_name.to_owned());
+        let resolved_name =
+            super::devices::device_display_name(&device).unwrap_or_else(|| device_name.to_owned());
         // The channel counts only feed the ASIO channel picker. Probing them on
         // other hosts cost two config queries per open and put non-ASIO device
         // names into the ASIO metadata list.
@@ -395,7 +396,13 @@ impl AudioStream {
         set_stream_ident(Some(ident.clone()));
         let (pulse, heartbeat) = Pulse::new(channels, sample_rate);
         device_sink.mixer().add(heartbeat);
-        Ok(Self { device_sink, ident, health, watch: None, pulse })
+        Ok(Self {
+            device_sink,
+            ident,
+            health,
+            watch: None,
+            pulse,
+        })
     }
 }
 
@@ -418,7 +425,10 @@ fn sign_of_life(before: &[(String, Duration)], now: &[(String, Duration)]) -> Si
         return Sign::Unknown;
     }
     let advanced = now.iter().any(|(path, position)| {
-        let was = before.iter().find(|(known, _)| known == path).map_or(Duration::ZERO, |(_, at)| *at);
+        let was = before
+            .iter()
+            .find(|(known, _)| known == path)
+            .map_or(Duration::ZERO, |(_, at)| *at);
         *position > was
     });
     if advanced {
@@ -441,7 +451,10 @@ fn look_at_stream(
     let fresh_doubt = health.take_doubt();
     let Some(running) = watch.as_mut() else {
         if fresh_doubt {
-            *watch = Some(StreamWatch { probe: Probe::start(now), last: positions() });
+            *watch = Some(StreamWatch {
+                probe: Probe::start(now),
+                last: positions(),
+            });
         }
         return;
     };
@@ -464,7 +477,12 @@ fn watch_stream(stream: &mut Option<AudioStream>, playing: &[PlayingSound]) {
     if let Some(open) = stream.as_mut() {
         let now = Instant::now();
         open.pulse.feel(now);
-        look_at_stream(&mut open.watch, &open.health, || moving_positions(playing), now);
+        look_at_stream(
+            &mut open.watch,
+            &open.health,
+            || moving_positions(playing),
+            now,
+        );
     }
 }
 
@@ -537,7 +555,14 @@ fn end_lost_stream(
         return;
     }
     end_all_playing(app, playing);
-    let _ = app.emit("sound_error", SoundError { kind: "deviceLost", device, detail });
+    let _ = app.emit(
+        "sound_error",
+        SoundError {
+            kind: "deviceLost",
+            device,
+            detail,
+        },
+    );
     sync_playing_list(app, playing);
 }
 
@@ -642,7 +667,10 @@ fn adopt_pump_duration(s: &mut PlayingSound) -> bool {
 
 fn append_mapped<S: Source + Send + 'static>(player: &Player, source: S, dst_ch: ChannelCount) {
     if super::channel_map::output_enabled() {
-        player.append(super::channel_map::ChannelScatter::new(source, dst_ch.get()));
+        player.append(super::channel_map::ChannelScatter::new(
+            source,
+            dst_ch.get(),
+        ));
     } else {
         player.append(source);
     }
@@ -717,7 +745,12 @@ fn release_unusable_stream(
         return false;
     };
     let serves = stream_matches(&open.ident, device_name, host_name, mapped);
-    if stream_usable(serves, open.health.lost().is_some(), open.health.outdated(), idle) {
+    if stream_usable(
+        serves,
+        open.health.lost().is_some(),
+        open.health.outdated(),
+        idle,
+    ) {
         return false;
     }
     close_stream(stream);
@@ -1015,7 +1048,7 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
             let first = match recv_msg(&rx, is_playing) {
                 Ok(Some(msg)) => msg,
                 Ok(None) => continue, // timeout — loop back to drain check
-                Err(()) => break,      // channel closed
+                Err(()) => break,     // channel closed
             };
             let mut batch = vec![first];
             while let Ok(m) = rx.try_recv() {
@@ -1027,203 +1060,207 @@ pub fn init_audio_thread(app_handle: tauri::AppHandle) {
             check_stream(&app_handle, &mut stream, &mut playing);
 
             for msg in batch {
-            match msg {
-                AudioMsg::Stop => {
-                    end_all_playing(&app_handle, &mut playing);
-                    sync_playing_list(&app_handle, &playing);
-                }
-
-                AudioMsg::StopOne { path } => {
-                    if let Some(pos) = playing.iter().position(|s| s.path == path) {
-                        let s = playing.remove(pos);
-                        s.ready.cancel();
-                        s.player.stop();
-                        let _ = app_handle.emit("sound_finished", s.path);
-                        sync_playing_list(&app_handle, &playing);
-                    }
-                }
-
-                AudioMsg::PauseOne { path } => {
-                    if let Some(s) = playing.iter().find(|s| s.path == path) {
-                        s.player.pause();
-                        sync_playing_list(&app_handle, &playing);
-                    }
-                }
-
-                AudioMsg::ResumeOne { path } => {
-                    if let Some(s) = playing.iter().find(|s| s.path == path) {
-                        s.player.play();
-                        sync_playing_list(&app_handle, &playing);
-                    }
-                }
-
-                AudioMsg::PauseAll => {
-                    for s in &playing {
-                        s.player.pause();
-                    }
-                    sync_playing_list(&app_handle, &playing);
-                }
-
-                AudioMsg::ResumeAll => {
-                    for s in &playing {
-                        s.player.play();
-                    }
-                    sync_playing_list(&app_handle, &playing);
-                }
-
-                AudioMsg::Play {
-                    path,
-                    device_name,
-                    host_name,
-                    overlap,
-                    mut ready,
-                    mut duration_secs,
-                    volume,
-                    looping,
-                    queued_at,
-                } => {
-                    if !overlap && !playing.is_empty() {
+                match msg {
+                    AudioMsg::Stop => {
                         end_all_playing(&app_handle, &mut playing);
-                        // The mixer stays open across sounds, so there is no
-                        // device to wait for. A short pause only lets the
-                        // stopped players leave the mixer before the new one
-                        // starts; with nothing stopped there is nothing to wait on.
-                        thread::sleep(STOP_SETTLE);
-                    }
-
-                    // A device that went away while this play was on its way:
-                    // its sounds are ended, and the user told, before the new
-                    // one goes to a stream opened anew.
-                    end_lost_stream(&app_handle, &mut stream, &mut playing);
-                    let host = host_name.as_deref();
-                    let released =
-                        release_unusable_stream(&mut stream, &device_name, host, playing.is_empty());
-                    if released {
-                        // Another device was picked for this play. The sounds
-                        // still playing were on the stream that is closed now
-                        // and would stay lit for good.
-                        end_all_playing(&app_handle, &mut playing);
-                    }
-
-                    if let Err(e) = open_stream(&mut stream, &device_name, host, released) {
-                        eprintln!("Failed to open audio device: {}", e);
-                        ready.cancel();
-                        let _ = app_handle.emit(
-                            "sound_error",
-                            SoundError {
-                                kind: "deviceUnavailable",
-                                device: device_name.clone(),
-                                detail: e,
-                            },
-                        );
-                        // The frontend marked this sound active when it sent the
-                        // play; without this it would stay lit forever.
-                        let _ = app_handle.emit("sound_finished", path);
                         sync_playing_list(&app_handle, &playing);
-                        continue;
                     }
 
-                    let st = stream.as_ref().expect("open_stream guarantees Some on Ok");
-                    let new_player = Player::connect_new(st.device_sink.mixer());
-                    let sound_volume = volume.clamp(0.0, 1.0);
-                    new_player.set_volume(effective_volume(sound_volume));
-                    // Cached PCM is the whole decoded file. A pump only knows
-                    // the real length once it reaches the end; a short clip
-                    // may already be there (and in the cache) by now.
-                    let mut duration_exact = matches!(ready, Ready::Cached(_));
-                    if let Some(exact) = ready.settle() {
-                        duration_secs = exact;
-                        duration_exact = true;
+                    AudioMsg::StopOne { path } => {
+                        if let Some(pos) = playing.iter().position(|s| s.path == path) {
+                            let s = playing.remove(pos);
+                            s.ready.cancel();
+                            s.player.stop();
+                            let _ = app_handle.emit("sound_finished", s.path);
+                            sync_playing_list(&app_handle, &playing);
+                        }
                     }
-                    ready.append_to(&new_player, st.ident.channels);
-                    crate::perf::log(|| {
-                        format!(
-                            "play message->appended {:.2}ms '{path}'",
-                            crate::perf::ms_since(queued_at)
-                        )
-                    });
-                    playing.push(PlayingSound {
-                        player: new_player,
-                        path: path.clone(),
+
+                    AudioMsg::PauseOne { path } => {
+                        if let Some(s) = playing.iter().find(|s| s.path == path) {
+                            s.player.pause();
+                            sync_playing_list(&app_handle, &playing);
+                        }
+                    }
+
+                    AudioMsg::ResumeOne { path } => {
+                        if let Some(s) = playing.iter().find(|s| s.path == path) {
+                            s.player.play();
+                            sync_playing_list(&app_handle, &playing);
+                        }
+                    }
+
+                    AudioMsg::PauseAll => {
+                        for s in &playing {
+                            s.player.pause();
+                        }
+                        sync_playing_list(&app_handle, &playing);
+                    }
+
+                    AudioMsg::ResumeAll => {
+                        for s in &playing {
+                            s.player.play();
+                        }
+                        sync_playing_list(&app_handle, &playing);
+                    }
+
+                    AudioMsg::Play {
+                        path,
+                        device_name,
+                        host_name,
+                        overlap,
+                        mut ready,
+                        mut duration_secs,
+                        volume,
                         looping,
-                        duration_secs,
-                        duration_exact,
-                        position_origin_secs: 0.0,
-                        ready,
-                        sound_volume,
-                    });
-                    let keep: Vec<String> = playing.iter().map(|s| s.path.clone()).collect();
-                    super::pcm::evict_idle(&keep);
-                    sync_playing_list(&app_handle, &playing);
-                }
+                        queued_at,
+                    } => {
+                        if !overlap && !playing.is_empty() {
+                            end_all_playing(&app_handle, &mut playing);
+                            // The mixer stays open across sounds, so there is no
+                            // device to wait for. A short pause only lets the
+                            // stopped players leave the mixer before the new one
+                            // starts; with nothing stopped there is nothing to wait on.
+                            thread::sleep(STOP_SETTLE);
+                        }
 
-                AudioMsg::Seek {
-                    path,
-                    position_secs,
-                } => {
-                    let idx = match path.as_deref() {
-                        Some(p) => playing.iter().position(|s| s.path == p),
-                        None => (!playing.is_empty()).then_some(0),
-                    };
-                    if let (Some(i), Some(st)) = (idx, stream.as_mut()) {
-                        seek_playing_slot(&mut playing, i, st, position_secs);
+                        // A device that went away while this play was on its way:
+                        // its sounds are ended, and the user told, before the new
+                        // one goes to a stream opened anew.
+                        end_lost_stream(&app_handle, &mut stream, &mut playing);
+                        let host = host_name.as_deref();
+                        let released = release_unusable_stream(
+                            &mut stream,
+                            &device_name,
+                            host,
+                            playing.is_empty(),
+                        );
+                        if released {
+                            // Another device was picked for this play. The sounds
+                            // still playing were on the stream that is closed now
+                            // and would stay lit for good.
+                            end_all_playing(&app_handle, &mut playing);
+                        }
+
+                        if let Err(e) = open_stream(&mut stream, &device_name, host, released) {
+                            eprintln!("Failed to open audio device: {}", e);
+                            ready.cancel();
+                            let _ = app_handle.emit(
+                                "sound_error",
+                                SoundError {
+                                    kind: "deviceUnavailable",
+                                    device: device_name.clone(),
+                                    detail: e,
+                                },
+                            );
+                            // The frontend marked this sound active when it sent the
+                            // play; without this it would stay lit forever.
+                            let _ = app_handle.emit("sound_finished", path);
+                            sync_playing_list(&app_handle, &playing);
+                            continue;
+                        }
+
+                        let st = stream.as_ref().expect("open_stream guarantees Some on Ok");
+                        let new_player = Player::connect_new(st.device_sink.mixer());
+                        let sound_volume = volume.clamp(0.0, 1.0);
+                        new_player.set_volume(effective_volume(sound_volume));
+                        // Cached PCM is the whole decoded file. A pump only knows
+                        // the real length once it reaches the end; a short clip
+                        // may already be there (and in the cache) by now.
+                        let mut duration_exact = matches!(ready, Ready::Cached(_));
+                        if let Some(exact) = ready.settle() {
+                            duration_secs = exact;
+                            duration_exact = true;
+                        }
+                        ready.append_to(&new_player, st.ident.channels);
+                        crate::perf::log(|| {
+                            format!(
+                                "play message->appended {:.2}ms '{path}'",
+                                crate::perf::ms_since(queued_at)
+                            )
+                        });
+                        playing.push(PlayingSound {
+                            player: new_player,
+                            path: path.clone(),
+                            looping,
+                            duration_secs,
+                            duration_exact,
+                            position_origin_secs: 0.0,
+                            ready,
+                            sound_volume,
+                        });
+                        let keep: Vec<String> = playing.iter().map(|s| s.path.clone()).collect();
+                        super::pcm::evict_idle(&keep);
                         sync_playing_list(&app_handle, &playing);
                     }
-                }
 
-                AudioMsg::SetVolume(_) => {
-                    for s in &playing {
-                        s.player.set_volume(effective_volume(s.sound_volume));
+                    AudioMsg::Seek {
+                        path,
+                        position_secs,
+                    } => {
+                        let idx = match path.as_deref() {
+                            Some(p) => playing.iter().position(|s| s.path == p),
+                            None => (!playing.is_empty()).then_some(0),
+                        };
+                        if let (Some(i), Some(st)) = (idx, stream.as_mut()) {
+                            seek_playing_slot(&mut playing, i, st, position_secs);
+                            sync_playing_list(&app_handle, &playing);
+                        }
                     }
-                }
 
-                AudioMsg::SetSoundVolume { path, volume } => {
-                    let volume = volume.clamp(0.0, 1.0);
-                    for s in &mut playing {
-                        if s.path == path {
-                            s.sound_volume = volume;
-                            s.player.set_volume(effective_volume(volume));
+                    AudioMsg::SetVolume(_) => {
+                        for s in &playing {
+                            s.player.set_volume(effective_volume(s.sound_volume));
+                        }
+                    }
+
+                    AudioMsg::SetSoundVolume { path, volume } => {
+                        let volume = volume.clamp(0.0, 1.0);
+                        for s in &mut playing {
+                            if s.path == path {
+                                s.sound_volume = volume;
+                                s.player.set_volume(effective_volume(volume));
+                            }
+                        }
+                    }
+
+                    AudioMsg::SetLoop { path, looping } => {
+                        let targets: Vec<usize> = match path.as_deref() {
+                            Some(p) => playing
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, s)| s.path == p)
+                                .map(|(i, _)| i)
+                                .collect(),
+                            None => (0..playing.len()).collect(),
+                        };
+                        for i in targets {
+                            playing[i].looping = looping;
+                        }
+                        sync_playing_list(&app_handle, &playing);
+                    }
+
+                    AudioMsg::ApplyChannelMap => {
+                        if playing.is_empty() && stream.is_some() {
+                            thread::sleep(Duration::from_millis(100));
+                            close_stream(&mut stream);
+                        }
+                    }
+
+                    AudioMsg::Prewarm {
+                        device_name,
+                        host_name,
+                    } => {
+                        let host = host_name.as_deref();
+                        if playing.is_empty() && prewarm_allowed(std::env::consts::OS, host) {
+                            // Best effort: a device that cannot be opened now is
+                            // reported by the play that actually needs it.
+                            if let Err(e) = ensure_stream(&mut stream, &device_name, host) {
+                                debug_log(|| format!("[audio] prewarm skipped: {e}"));
+                            }
                         }
                     }
                 }
-
-                AudioMsg::SetLoop { path, looping } => {
-                    let targets: Vec<usize> = match path.as_deref() {
-                        Some(p) => playing
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, s)| s.path == p)
-                            .map(|(i, _)| i)
-                            .collect(),
-                        None => (0..playing.len()).collect(),
-                    };
-                    for i in targets {
-                        playing[i].looping = looping;
-                    }
-                    sync_playing_list(&app_handle, &playing);
-                }
-
-                AudioMsg::ApplyChannelMap => {
-                    if playing.is_empty() && stream.is_some() {
-                        thread::sleep(Duration::from_millis(100));
-                        close_stream(&mut stream);
-                    }
-                }
-
-                AudioMsg::Prewarm {
-                    device_name,
-                    host_name,
-                } => {
-                    let host = host_name.as_deref();
-                    if playing.is_empty() && prewarm_allowed(std::env::consts::OS, host) {
-                        // Best effort: a device that cannot be opened now is
-                        // reported by the play that actually needs it.
-                        if let Err(e) = ensure_stream(&mut stream, &device_name, host) {
-                            debug_log(|| format!("[audio] prewarm skipped: {e}"));
-                        }
-                    }
-                }
-            }
             } // for msg in batch
         }
         // The command channel closed (shutdown): withdraw the stream's
@@ -1356,10 +1393,7 @@ pub fn stop_all() -> Result<(), String> {
 /// entry's `as_of_ms`, not of this call. Empty when nothing plays.
 #[tauri::command(async)]
 pub fn get_playing_sounds() -> Vec<PlayingInfo> {
-    playing_list()
-        .lock()
-        .map(|g| g.clone())
-        .unwrap_or_default()
+    playing_list().lock().map(|g| g.clone()).unwrap_or_default()
 }
 
 /// Move the playhead of `sound_path` to `position_secs` (seconds from the
@@ -1528,7 +1562,10 @@ mod tests {
 
         // What the device callback does when the device is unplugged. A play
         // that comes before anyone looked gets a new stream, not the dead one.
-        health.report(&Error::with_message(ErrorKind::DeviceNotAvailable, "unplugged"));
+        health.report(&Error::with_message(
+            ErrorKind::DeviceNotAvailable,
+            "unplugged",
+        ));
         ensure_stream(&mut stream, "default", None).unwrap();
         let reopened = Arc::clone(&stream.as_ref().unwrap().health);
         assert!(!Arc::ptr_eq(&health, &reopened));
@@ -1536,11 +1573,22 @@ mod tests {
 
         // Asked to be opened anew (Windows: the default device changed). It
         // stays while sounds play on it and is replaced once nothing does.
-        reopened.report(&Error::with_message(ErrorKind::StreamInvalidated, "default changed"));
+        reopened.report(&Error::with_message(
+            ErrorKind::StreamInvalidated,
+            "default changed",
+        ));
         assert_eq!(take_lost_stream(&mut stream), None);
-        assert!(!release_unusable_stream(&mut stream, "default", None, false));
+        assert!(!release_unusable_stream(
+            &mut stream,
+            "default",
+            None,
+            false
+        ));
         assert!(stream.is_some());
-        assert!(!stream_steady(stream.as_ref().unwrap()), "no waiting on this stream");
+        assert!(
+            !stream_steady(stream.as_ref().unwrap()),
+            "no waiting on this stream"
+        );
         assert!(!stream_answers(stream.as_mut().unwrap(), Instant::now()));
         // Nothing plays, so there is nothing to go by: the watch keeps
         // looking and does not give the stream up.
@@ -1551,7 +1599,10 @@ mod tests {
         let again = Arc::clone(&stream.as_ref().unwrap().health);
         assert!(!Arc::ptr_eq(&reopened, &again));
 
-        again.report(&Error::with_message(ErrorKind::DeviceNotAvailable, "switched off"));
+        again.report(&Error::with_message(
+            ErrorKind::DeviceNotAvailable,
+            "switched off",
+        ));
         let name = stream.as_ref().unwrap().ident.device_name.clone();
         let (device, detail) = take_lost_stream(&mut stream).expect("the stream is gone");
         assert_eq!(device, name);
@@ -1599,7 +1650,10 @@ mod tests {
         }
         assert_eq!(health.lost(), None);
         assert!(watch.is_none(), "settled: it plays");
-        assert!(health.outdated(), "and is still to be reopened once nothing plays");
+        assert!(
+            health.outdated(),
+            "and is still to be reopened once nothing plays"
+        );
     }
 
     /// With everything paused, or nothing playing, there is nothing to go by.
@@ -1610,7 +1664,12 @@ mod tests {
         let mut watch = None;
         health.report(&ErrorKind::BackendError.into());
         for tick in 0..=100u64 {
-            look_at_stream(&mut watch, &health, Vec::new, start + Duration::from_millis(tick * 50));
+            look_at_stream(
+                &mut watch,
+                &health,
+                Vec::new,
+                start + Duration::from_millis(tick * 50),
+            );
         }
         assert_eq!(health.lost(), None);
         assert!(watch.is_some(), "still to be settled by the next sound");
@@ -1635,7 +1694,10 @@ mod tests {
         // serves the device, lost, outdated, idle
         assert!(stream_usable(true, false, false, true));
         assert!(stream_usable(true, false, false, false));
-        assert!(!stream_usable(false, false, false, false), "opened for another device");
+        assert!(
+            !stream_usable(false, false, false, false),
+            "opened for another device"
+        );
         assert!(!stream_usable(true, true, false, false), "gone");
         // Sounds play on it: cutting them off is worse than playing one more
         // on the device they are on.
@@ -1650,7 +1712,10 @@ mod tests {
         assert_eq!(sign_of_life(&[at("a", 100)], &[at("a", 100)]), Sign::Still);
         assert_eq!(sign_of_life(&[at("a", 100)], &[at("a", 150)]), Sign::Moved);
         // One of several is enough.
-        assert_eq!(sign_of_life(&[at("a", 100), at("b", 0)], &[at("a", 100), at("b", 5)]), Sign::Moved);
+        assert_eq!(
+            sign_of_life(&[at("a", 100), at("b", 0)], &[at("a", 100), at("b", 5)]),
+            Sign::Moved
+        );
         // A sound started since the last look counts from its start.
         assert_eq!(sign_of_life(&[], &[at("new", 0)]), Sign::Still);
         assert_eq!(sign_of_life(&[], &[at("new", 20)]), Sign::Moved);
@@ -1683,7 +1748,10 @@ mod tests {
         while !player.empty() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
-        assert!(player.empty(), "the output device never consumed the queued audio");
+        assert!(
+            player.empty(),
+            "the output device never consumed the queued audio"
+        );
 
         drop(player);
         close_stream(&mut stream);

@@ -64,9 +64,7 @@ fn asked_marker_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn has_been_asked(app: &AppHandle) -> bool {
-    asked_marker_path(app)
-        .map(|p| p.exists())
-        .unwrap_or(false)
+    asked_marker_path(app).map(|p| p.exists()).unwrap_or(false)
 }
 
 fn mark_asked(app: &AppHandle) -> Result<(), String> {
@@ -103,10 +101,9 @@ fn clear_windows_install_intent() {
         use winreg::enums::HKEY_CURRENT_USER;
         use winreg::RegKey;
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        if let Ok(key) = hkcu.open_subkey_with_flags(
-            "Software\\com.soundninja.dev",
-            winreg::enums::KEY_WRITE,
-        ) {
+        if let Ok(key) =
+            hkcu.open_subkey_with_flags("Software\\com.soundninja.dev", winreg::enums::KEY_WRITE)
+        {
             let _ = key.delete_value("WantStemsModel");
             let _ = key.set_value("WantStemsModel", &0u32);
         }
@@ -243,11 +240,9 @@ fn split_session_blocking(
         if !crate::audio::roformer::model_ready(&app) {
             crate::audio::roformer::download_model(&app)?;
         }
-        let (samples, sr, ch) =
-            super::dsp::clone_session_range(&session_id, start_sec, end_sec)?;
+        let (samples, sr, ch) = super::dsp::clone_session_range(&session_id, start_sec, end_sec)?;
 
-        let vocals =
-            crate::audio::roformer::separate_vocals(&app, &samples, sr, ch)?;
+        let vocals = crate::audio::roformer::separate_vocals(&app, &samples, sr, ch)?;
 
         let mode_l = mode.to_lowercase();
         let out = if mode_l == "vocals" || mode_l == "voice" {

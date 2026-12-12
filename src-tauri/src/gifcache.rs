@@ -101,7 +101,9 @@ pub(crate) fn extension_for(mime: &str) -> &'static str {
 pub(crate) fn is_content_hash(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 128
-        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 fn write_if_missing(path: &Path, base64_data: &str) -> Result<(), String> {
@@ -139,7 +141,9 @@ mod tests {
         let db = dir.path().join("p.sninja");
         let db_str = db.to_string_lossy().into_owned();
         tauri::async_runtime::block_on(async {
-            let options = SqliteConnectOptions::new().filename(&db).create_if_missing(true);
+            let options = SqliteConnectOptions::new()
+                .filename(&db)
+                .create_if_missing(true);
             let mut conn = SqliteConnection::connect_with(&options).await.unwrap();
             for sql in [
                 "CREATE TABLE gif_blobs (id, mime, data, poster)",
@@ -173,7 +177,10 @@ mod tests {
 
         let entry = store_files(dir.path(), "ok", "image/png", "AAAA", None).unwrap();
         assert_eq!(entry.poster_path, entry.path);
-        assert_eq!(hit_on_disk(dir.path(), "ok").map(|e| e.path), Some(entry.path));
+        assert_eq!(
+            hit_on_disk(dir.path(), "ok").map(|e| e.path),
+            Some(entry.path)
+        );
     }
 
     #[test]
@@ -254,7 +261,11 @@ pub(crate) fn hit_on_disk(dir: &Path, id: &str) -> Option<GifCacheEntry> {
         return None;
     }
     let poster = dir.join(format!("{id}.poster.png"));
-    let poster_path = if poster.exists() { poster } else { anim.clone() };
+    let poster_path = if poster.exists() {
+        poster
+    } else {
+        anim.clone()
+    };
     Some(GifCacheEntry {
         id: id.to_owned(),
         mime,
@@ -344,7 +355,10 @@ pub async fn gif_cache_put(
 #[tauri::command(async)]
 pub fn gif_cache_clear(app: AppHandle) -> Result<(), String> {
     let dir = cache_dir(&app)?;
-    for entry in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
+    for entry in std::fs::read_dir(&dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+    {
         let _ = std::fs::remove_file(entry.path());
     }
     Ok(())

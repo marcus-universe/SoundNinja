@@ -7,7 +7,9 @@ const MAX_TEXT: usize = 2 * 1024 * 1024;
 
 fn is_gifsnap_r2(host: &str) -> bool {
     // GifSnap media is on Cloudflare R2 public buckets: pub-<id>.r2.dev
-    host.starts_with("pub-") && host.ends_with(".r2.dev") && host.bytes().filter(|&b| b == b'.').count() == 2
+    host.starts_with("pub-")
+        && host.ends_with(".r2.dev")
+        && host.bytes().filter(|&b| b == b'.').count() == 2
 }
 
 /// Whether the app may fetch from this host: `klipy.com`, `klipycdn.com` and
@@ -39,7 +41,9 @@ pub(crate) fn parse_https_url(url: &str) -> Result<reqwest::Url, String> {
     if parsed.scheme() != "https" {
         return Err("Only HTTPS URLs are allowed".into());
     }
-    let host = parsed.host_str().ok_or_else(|| "URL has no host".to_string())?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "URL has no host".to_string())?;
     if !host_allowed(host) {
         return Err(format!("Host not allowed: {host}"));
     }
@@ -86,7 +90,10 @@ async fn fetch_limited(url: &str, max: usize) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())?;
     let resp = client
         .get(parsed)
-        .header("User-Agent", concat!("SoundNinja/", env!("CARGO_PKG_VERSION")))
+        .header(
+            "User-Agent",
+            concat!("SoundNinja/", env!("CARGO_PKG_VERSION")),
+        )
         .send()
         .await
         .map_err(|e| e.to_string())?;

@@ -297,8 +297,16 @@ fn build_menu(
         .item(&MenuItemBuilder::with_id("open_project", l.open_project).build(app)?)
         .item(&recent_menu)
         .item(&MenuItemBuilder::with_id("select_project", l.select_project).build(app)?)
-        .item(&MenuItemBuilder::with_id("save", l.save).accelerator("CmdOrCtrl+S").build(app)?)
-        .item(&MenuItemBuilder::with_id("save_as", l.save_as).accelerator("CmdOrCtrl+Shift+S").build(app)?)
+        .item(
+            &MenuItemBuilder::with_id("save", l.save)
+                .accelerator("CmdOrCtrl+S")
+                .build(app)?,
+        )
+        .item(
+            &MenuItemBuilder::with_id("save_as", l.save_as)
+                .accelerator("CmdOrCtrl+Shift+S")
+                .build(app)?,
+        )
         .separator()
         .item(&MenuItemBuilder::with_id("import_audio", l.import_audio).build(app)?)
         .item(&MenuItemBuilder::with_id("import_folders", l.import_folders).build(app)?)
@@ -432,7 +440,8 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
                 app.emit("menu_open_themes_folder", ()).unwrap_or_default();
             }
             "open_projects_folder" => {
-                app.emit("menu_open_projects_folder", ()).unwrap_or_default();
+                app.emit("menu_open_projects_folder", ())
+                    .unwrap_or_default();
             }
             "about" => {
                 app.emit("menu_open_about", ()).unwrap_or_default();
@@ -589,7 +598,10 @@ mod tests {
             ("es", include_str!("../../../i18n/locales/es.json")),
             ("fr", include_str!("../../../i18n/locales/fr.json")),
             ("ja", include_str!("../../../i18n/locales/ja.json")),
-            ("zh-Hans", include_str!("../../../i18n/locales/zh-Hans.json")),
+            (
+                "zh-Hans",
+                include_str!("../../../i18n/locales/zh-Hans.json"),
+            ),
         ];
         for (lang, json) in locales {
             let tree: serde_json::Value = serde_json::from_str(json).expect("locale file parses");

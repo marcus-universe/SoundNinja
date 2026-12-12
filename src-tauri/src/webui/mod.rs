@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{broadcast, oneshot};
 
-use crate::lan::{random_token, Sessions};
 pub(crate) use crate::lan::token_matches;
+use crate::lan::{random_token, Sessions};
 
 const BUS_CAP: usize = 256;
 /// Port `webui_status` reports before the server was started for the first
@@ -111,8 +111,10 @@ impl WebuiCtl {
         {
             let mut inner = lock(&ctl.inner);
             inner.token = token.to_string();
-            let folders: Vec<Value> =
-                published.iter().map(|dir| Value::from(dir.to_string_lossy())).collect();
+            let folders: Vec<Value> = published
+                .iter()
+                .map(|dir| Value::from(dir.to_string_lossy()))
+                .collect();
             merge_prefixes(&mut inner, &folders);
         }
         ctl.sessions.open();
@@ -134,13 +136,14 @@ fn lock(inner: &Mutex<WebuiInner>) -> std::sync::MutexGuard<'_, WebuiInner> {
     inner.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-
 fn dev_origin(app: &AppHandle) -> Option<String> {
     #[cfg(debug_assertions)]
     {
-        app.config().build.dev_url.as_ref().map(|u| {
-            u.as_str().trim_end_matches('/').to_string()
-        })
+        app.config()
+            .build
+            .dev_url
+            .as_ref()
+            .map(|u| u.as_str().trim_end_matches('/').to_string())
     }
     #[cfg(not(debug_assertions))]
     {
@@ -274,7 +277,11 @@ fn board_has_sound(state: &Value, path: &str) -> bool {
     state
         .pointer("/config/files")
         .and_then(Value::as_array)
-        .is_some_and(|files| files.iter().any(|file| file.get("path").and_then(Value::as_str) == Some(path)))
+        .is_some_and(|files| {
+            files
+                .iter()
+                .any(|file| file.get("path").and_then(Value::as_str) == Some(path))
+        })
 }
 
 /// Whether the path a command from a browser carries is one the browser has
@@ -297,7 +304,8 @@ pub(crate) async fn rpc_path_allowed(ctl: &WebuiCtl, cmd: &str, args: &Value) ->
         // `play_sound` with `active` set stops the sound of that path and
         // opens nothing. It has to work for whatever is playing, also a
         // sound that was taken off the board in the meantime.
-        let stops = cmd == "play_sound" && args.get("active").and_then(Value::as_bool) == Some(true);
+        let stops =
+            cmd == "play_sound" && args.get("active").and_then(Value::as_bool) == Some(true);
         return stops || board_has_sound(&lock(&ctl.inner).state, raw);
     }
     let roots = lock(&ctl.inner).rpc_roots.clone();
@@ -316,7 +324,11 @@ fn add_root(roots: &mut Vec<Root>, root: Root) {
 
 /// Folders the desktop publishes as such: themes and fonts.
 fn merge_prefixes(inner: &mut WebuiInner, prefixes: &[Value]) {
-    for root in prefixes.iter().filter_map(Value::as_str).filter_map(Root::new) {
+    for root in prefixes
+        .iter()
+        .filter_map(Value::as_str)
+        .filter_map(Root::new)
+    {
         add_root(&mut inner.allow, root.clone());
         add_root(&mut inner.rpc_roots, root);
     }
@@ -430,7 +442,10 @@ pub async fn webui_start(
     let handle = ctl();
     stop_inner(&handle).await;
 
-    let token = match token.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
+    let token = match token
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+    {
         Some(token) => token,
         None => random_token()?,
     };
@@ -758,10 +773,18 @@ mod tests {
         let (second, second_answer) = begin_rpc(&ctl);
         assert_ne!(first, second);
 
-        answer_rpc(&ctl, second, Some(serde_json::json!("for the second")), None);
+        answer_rpc(
+            &ctl,
+            second,
+            Some(serde_json::json!("for the second")),
+            None,
+        );
         answer_rpc(&ctl, first, None, Some("first failed".into()));
 
-        assert_eq!(wait_rpc(&ctl, first, first_answer).await, Err("first failed".into()));
+        assert_eq!(
+            wait_rpc(&ctl, first, first_answer).await,
+            Err("first failed".into())
+        );
         assert_eq!(
             wait_rpc(&ctl, second, second_answer).await,
             Ok(serde_json::json!("for the second"))
@@ -791,7 +814,14 @@ mod tests {
         let inside = themes.join("dark").join("theme.json");
         assert!(rpc_path_allowed(&ctl, "read_text_file_abs", &arg("path", &inside)).await);
         assert!(rpc_path_allowed(&ctl, "read_file_base64_abs", &arg("path", &inside)).await);
-        assert!(rpc_path_allowed(&ctl, "list_dir_files_abs", &arg("dir", &themes.join("dark"))).await);
+        assert!(
+            rpc_path_allowed(
+                &ctl,
+                "list_dir_files_abs",
+                &arg("dir", &themes.join("dark"))
+            )
+            .await
+        );
 
         // Starts inside the folder, ends outside of it.
         let climbing = themes.join("..").join("secret.txt");
@@ -846,7 +876,10 @@ mod tests {
         merge_prefixes_from_paths(&mut lock(&ctl.inner), [gif.clone()].into_iter());
 
         assert!(file_allowed(&ctl, &gif.to_string_lossy()).await.is_some());
-        assert!(file_allowed(&ctl, &notes.to_string_lossy()).await.is_none(), "not an image");
+        assert!(
+            file_allowed(&ctl, &notes.to_string_lossy()).await.is_none(),
+            "not an image"
+        );
         assert!(!rpc_path_allowed(&ctl, "read_text_file_abs", &arg("path", &notes)).await);
         assert!(!rpc_path_allowed(&ctl, "read_file_base64_abs", &arg("path", &gif)).await);
         assert!(!rpc_path_allowed(&ctl, "list_dir_files_abs", &arg("dir", &downloads)).await);
@@ -868,13 +901,22 @@ mod tests {
             ("get_file_waveform_peaks", "path"),
             ("is_sound_pumping", "path"),
         ] {
-            let allowed = rpc_path_allowed(&ctl, cmd, &serde_json::json!({ field: on_board })).await;
+            let allowed =
+                rpc_path_allowed(&ctl, cmd, &serde_json::json!({ field: on_board })).await;
             assert!(allowed, "{cmd}");
-            for foreign in [r"\\evil-host\share\x.wav", "D:/sounds/other.wav", "D:/sounds/AIRHORN.wav", ""] {
+            for foreign in [
+                r"\\evil-host\share\x.wav",
+                "D:/sounds/other.wav",
+                "D:/sounds/AIRHORN.wav",
+                "",
+            ] {
                 let args = serde_json::json!({ field: foreign });
                 assert!(!rpc_path_allowed(&ctl, cmd, &args).await, "{cmd} {foreign}");
             }
-            assert!(!rpc_path_allowed(&ctl, cmd, &serde_json::json!({})).await, "{cmd} without a path");
+            assert!(
+                !rpc_path_allowed(&ctl, cmd, &serde_json::json!({})).await,
+                "{cmd} without a path"
+            );
         }
         // Stopping and the like only compare the path with what plays.
         let args = serde_json::json!({ "soundPath": "anything" });
@@ -882,8 +924,13 @@ mod tests {
         // `play_sound` asked to stop: also for a sound no longer on the board.
         let stop = serde_json::json!({ "soundPath": "D:/sounds/removed.wav", "active": true });
         assert!(rpc_path_allowed(&ctl, "play_sound", &stop).await);
-        for not_a_stop in [serde_json::json!(false), serde_json::json!("true"), serde_json::json!(1)] {
-            let play = serde_json::json!({ "soundPath": "D:/sounds/removed.wav", "active": not_a_stop });
+        for not_a_stop in [
+            serde_json::json!(false),
+            serde_json::json!("true"),
+            serde_json::json!(1),
+        ] {
+            let play =
+                serde_json::json!({ "soundPath": "D:/sounds/removed.wav", "active": not_a_stop });
             assert!(!rpc_path_allowed(&ctl, "play_sound", &play).await, "{play}");
         }
         // The flag means nothing to the commands that always open the file.

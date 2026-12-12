@@ -128,8 +128,7 @@ impl PeakAcc {
             return out;
         }
         let span = (end - start) as u64;
-        let bucket_start =
-            |b: usize| start + ((b as u64 * span) / buckets as u64) as usize;
+        let bucket_start = |b: usize| start + ((b as u64 * span) / buckets as u64) as usize;
         for b in 0..buckets {
             let first = bucket_start(b);
             if first >= loaded {

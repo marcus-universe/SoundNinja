@@ -178,7 +178,11 @@ impl Probe {
     /// nothing. Stillness goes on counting: a host that repeats its error
     /// with every turn would otherwise never be found out.
     pub(super) fn look(&mut self, now: Instant, sign: Sign, fresh_doubt: bool) -> Option<bool> {
-        let sign = if fresh_doubt && sign == Sign::Moved { Sign::Unknown } else { sign };
+        let sign = if fresh_doubt && sign == Sign::Moved {
+            Sign::Unknown
+        } else {
+            sign
+        };
         match sign {
             Sign::Moved => Some(true),
             Sign::Unknown => {
@@ -265,8 +269,21 @@ impl Pulse {
     /// format of that stream so that the mixer has nothing to convert.
     pub(super) fn new(channels: ChannelCount, sample_rate: SampleRate) -> (Self, Heartbeat) {
         let beats = Arc::new(AtomicU64::new(0));
-        let heartbeat = Heartbeat { beats: Arc::clone(&beats), taken: 0, channels, sample_rate };
-        (Self { beats, seen: 0, felt_at: None, moved_at: None }, heartbeat)
+        let heartbeat = Heartbeat {
+            beats: Arc::clone(&beats),
+            taken: 0,
+            channels,
+            sample_rate,
+        };
+        (
+            Self {
+                beats,
+                seen: 0,
+                felt_at: None,
+                moved_at: None,
+            },
+            heartbeat,
+        )
     }
 
     /// Takes the pulse. To be called often: only a beat that came between two
@@ -302,14 +319,22 @@ mod tests {
 
     #[test]
     fn each_kind_of_error_is_judged_for_what_it_says_about_the_stream() {
-        for kind in [ErrorKind::Xrun, ErrorKind::RealtimeDenied, ErrorKind::DeviceChanged] {
+        for kind in [
+            ErrorKind::Xrun,
+            ErrorKind::RealtimeDenied,
+            ErrorKind::DeviceChanged,
+        ] {
             assert_eq!(judge(kind), Verdict::Running, "{kind:?}");
         }
         for kind in [ErrorKind::DeviceNotAvailable, ErrorKind::HostUnavailable] {
             assert_eq!(judge(kind), Verdict::Lost, "{kind:?}");
         }
         assert_eq!(judge(ErrorKind::StreamInvalidated), Verdict::Outdated);
-        for kind in [ErrorKind::BackendError, ErrorKind::DeviceBusy, ErrorKind::Other] {
+        for kind in [
+            ErrorKind::BackendError,
+            ErrorKind::DeviceBusy,
+            ErrorKind::Other,
+        ] {
             assert_eq!(judge(kind), Verdict::Doubtful, "{kind:?}");
         }
     }
@@ -329,7 +354,10 @@ mod tests {
     fn the_error_that_ended_the_stream_is_the_reason_kept() {
         let health = StreamHealth::default();
         health.report(&Error::with_message(ErrorKind::BackendError, "earlier"));
-        health.report(&Error::with_message(ErrorKind::DeviceNotAvailable, "unplugged"));
+        health.report(&Error::with_message(
+            ErrorKind::DeviceNotAvailable,
+            "unplugged",
+        ));
         health.report(&Error::with_message(ErrorKind::StreamInvalidated, "later"));
         let reason = health.lost().expect("the stream is gone");
         assert!(reason.contains("unplugged"), "{reason}");
@@ -344,7 +372,10 @@ mod tests {
         health.report(&ErrorKind::StreamInvalidated.into());
         assert_eq!(health.lost(), None);
         assert!(health.outdated());
-        assert!(health.take_doubt(), "whether it still plays has to be looked at");
+        assert!(
+            health.take_doubt(),
+            "whether it still plays has to be looked at"
+        );
         assert!(!health.take_doubt(), "asked once per error");
         assert!(health.outdated(), "still to be reopened when nothing plays");
     }
@@ -408,8 +439,14 @@ mod tests {
     fn a_stream_in_doubt_is_alive_as_soon_as_sound_moves() {
         let start = Instant::now();
         let mut probe = Probe::start(start);
-        assert_eq!(probe.look(start + Duration::from_millis(50), Sign::Still, false), None);
-        assert_eq!(probe.look(start + Duration::from_millis(100), Sign::Moved, false), Some(true));
+        assert_eq!(
+            probe.look(start + Duration::from_millis(50), Sign::Still, false),
+            None
+        );
+        assert_eq!(
+            probe.look(start + Duration::from_millis(100), Sign::Moved, false),
+            Some(true)
+        );
     }
 
     /// ALSA reports the same error again on every turn of its loop, with the
@@ -444,7 +481,10 @@ mod tests {
         let mut probe = Probe::start(start);
         let later = start + Duration::from_millis(50);
         assert_eq!(probe.look(later, Sign::Moved, true), None);
-        assert_eq!(probe.look(later + PROBE_PATIENCE, Sign::Still, false), Some(false));
+        assert_eq!(
+            probe.look(later + PROBE_PATIENCE, Sign::Still, false),
+            Some(false)
+        );
     }
 
     #[test]
@@ -453,7 +493,10 @@ mod tests {
         let mut probe = Probe::start(start);
         let nearly = start + PROBE_PATIENCE - Duration::from_millis(1);
         assert_eq!(probe.look(nearly, Sign::Still, false), None);
-        assert_eq!(probe.look(start + PROBE_PATIENCE, Sign::Still, false), Some(false));
+        assert_eq!(
+            probe.look(start + PROBE_PATIENCE, Sign::Still, false),
+            Some(false)
+        );
     }
 
     /// Nothing playing, or everything paused, is no evidence that the stream
@@ -464,24 +507,39 @@ mod tests {
         let mut probe = Probe::start(start);
         let later = start + PROBE_PATIENCE * 10;
         assert_eq!(probe.look(later, Sign::Unknown, false), None);
-        assert_eq!(probe.look(later + Duration::from_millis(50), Sign::Still, false), None);
-        assert_eq!(probe.look(later + PROBE_PATIENCE, Sign::Still, false), Some(false));
+        assert_eq!(
+            probe.look(later + Duration::from_millis(50), Sign::Still, false),
+            None
+        );
+        assert_eq!(
+            probe.look(later + PROBE_PATIENCE, Sign::Still, false),
+            Some(false)
+        );
     }
 
     fn stereo_pulse() -> (Pulse, Heartbeat) {
-        Pulse::new(ChannelCount::new(2).unwrap(), SampleRate::new(48_000).unwrap())
+        Pulse::new(
+            ChannelCount::new(2).unwrap(),
+            SampleRate::new(48_000).unwrap(),
+        )
     }
 
     /// What the device does when it fills a buffer of `samples`.
     fn take(heartbeat: &mut Heartbeat, samples: usize) {
-        assert!(heartbeat.by_ref().take(samples).all(|sample| sample == 0.0), "the heartbeat is silent");
+        assert!(
+            heartbeat.by_ref().take(samples).all(|sample| sample == 0.0),
+            "the heartbeat is silent"
+        );
     }
 
     #[test]
     fn a_stream_that_takes_samples_has_a_pulse() {
         let start = Instant::now();
         let (mut pulse, mut heartbeat) = stereo_pulse();
-        assert!(!pulse.beating(start), "nothing is known about a stream just opened");
+        assert!(
+            !pulse.beating(start),
+            "nothing is known about a stream just opened"
+        );
         pulse.feel(start);
         assert!(!pulse.beating(start));
 
@@ -512,7 +570,10 @@ mod tests {
         }
         // The beat came between the first two looks, so it is as old as the
         // first of them.
-        assert!(pulse.beating(start + PULSE_WINDOW), "still within the window");
+        assert!(
+            pulse.beating(start + PULSE_WINDOW),
+            "still within the window"
+        );
         assert!(!pulse.beating(start + PULSE_WINDOW + Duration::from_millis(1)));
         assert!(!pulse.beating(now));
         pulse.feel(now + Duration::from_secs(5));

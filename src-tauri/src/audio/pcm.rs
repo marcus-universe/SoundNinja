@@ -271,7 +271,10 @@ pub fn estimated_bytes(duration_secs: f64, rate: SampleRate, channels: ChannelCo
 
 /// Largest decoded size the cache keeps for one file.
 pub fn max_entry_bytes() -> usize {
-    cache().lock().map(|c| c.max_entry).unwrap_or(DEFAULT_MAX_ENTRY)
+    cache()
+        .lock()
+        .map(|c| c.max_entry)
+        .unwrap_or(DEFAULT_MAX_ENTRY)
 }
 
 /// `true` when a file of this length is worth holding as decoded PCM.
@@ -376,7 +379,10 @@ where
         }
         let entry = build_entry(rate, channels, samples, None);
         let loaded = (entry.buffer.clone(), entry.duration_secs);
-        cache().lock().map_err(|e| e.to_string())?.insert(key, entry);
+        cache()
+            .lock()
+            .map_err(|e| e.to_string())?
+            .insert(key, entry);
         Ok(loaded)
     });
     owned.slot.publish(result.clone());
@@ -413,7 +419,11 @@ pub(crate) fn prefetch_one(path: &str, rate: SampleRate, channels: ChannelCount)
     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let long = secs > PREFETCH_MAX_SECS
         || (secs <= 0.0 && size > PREFETCH_MAX_BYTES)
-        || !fits(if secs > 0.0 { secs } else { PREFETCH_MAX_SECS }, rate, channels);
+        || !fits(
+            if secs > 0.0 { secs } else { PREFETCH_MAX_SECS },
+            rate,
+            channels,
+        );
     if long {
         return Prefetch::Skipped;
     }
@@ -713,7 +723,13 @@ mod tests {
     fn load_keeps_peaks_next_to_the_buffer() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("peaks.wav");
-        write_wav(&path, 8_000, 2, 1_600, |i, _| if i < 800 { 0.8 } else { 0.1 });
+        write_wav(
+            &path,
+            8_000,
+            2,
+            1_600,
+            |i, _| if i < 800 { 0.8 } else { 0.1 },
+        );
         let path = path.to_string_lossy().into_owned();
 
         load(&path, rate(8_000), channels(2)).unwrap();

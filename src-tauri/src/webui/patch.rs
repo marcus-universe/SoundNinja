@@ -93,7 +93,9 @@ fn write_slot(cur: &mut Value, key: &str, value: Value) -> bool {
     if !cur.is_object() {
         *cur = Value::Object(Map::new());
     }
-    cur.as_object_mut().expect("object").insert(key.to_string(), value);
+    cur.as_object_mut()
+        .expect("object")
+        .insert(key.to_string(), value);
     true
 }
 
@@ -182,8 +184,16 @@ mod tests {
     #[test]
     fn set_nested_and_array_index() {
         let mut root = json!({});
-        assert!(set_pointer(&mut root, "/config/files", json!([{"id": "a", "active": false}])));
-        assert!(set_pointer(&mut root, "/config/files/0/active", json!(true)));
+        assert!(set_pointer(
+            &mut root,
+            "/config/files",
+            json!([{"id": "a", "active": false}])
+        ));
+        assert!(set_pointer(
+            &mut root,
+            "/config/files/0/active",
+            json!(true)
+        ));
         assert_eq!(root["config"]["files"][0]["active"], json!(true));
     }
 
@@ -207,7 +217,10 @@ mod tests {
 
         assert!(delete_pointer(&mut root, "/byTab/5/n"));
         assert!(delete_pointer(&mut root, "/files/0/tabIndexes/5"));
-        assert_eq!(root, json!({"files": [{"tabIndexes": {"All": 0}}], "byTab": {"5": {}}}));
+        assert_eq!(
+            root,
+            json!({"files": [{"tabIndexes": {"All": 0}}], "byTab": {"5": {}}})
+        );
     }
 
     #[test]

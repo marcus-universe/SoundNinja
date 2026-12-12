@@ -168,7 +168,11 @@ pub struct CacheStats {
 /// `device_name` / `host_name` decide the target format. When that cannot be
 /// resolved nothing is decoded; the first play of each sound then decodes it.
 #[tauri::command(async)]
-pub fn warm_sound_cache(paths: Vec<String>, device_name: Option<String>, host_name: Option<String>) {
+pub fn warm_sound_cache(
+    paths: Vec<String>,
+    device_name: Option<String>,
+    host_name: Option<String>,
+) {
     let generation = WARM_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     // These are the pads on screen: keep their buffers past the idle TTL.
     super::pcm::set_pinned(&paths);
@@ -307,7 +311,12 @@ mod tests {
     fn warm_paths_starts_files_in_input_order_on_one_thread() {
         let input = paths(10);
         let seen = Mutex::new(Vec::new());
-        warm_paths(&input, 1, |path| seen.lock().unwrap().push(path.to_owned()), || true);
+        warm_paths(
+            &input,
+            1,
+            |path| seen.lock().unwrap().push(path.to_owned()),
+            || true,
+        );
         assert_eq!(seen.into_inner().unwrap(), input);
     }
 

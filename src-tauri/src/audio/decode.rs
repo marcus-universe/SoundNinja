@@ -219,7 +219,13 @@ mod tests {
     fn sample_source_reads_wav_in_batches_until_the_end() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("stereo.wav");
-        write_wav(&path, 8_000, 2, 1_000, |_, ch| if ch == 0 { 0.5 } else { -0.5 });
+        write_wav(
+            &path,
+            8_000,
+            2,
+            1_000,
+            |_, ch| if ch == 0 { 0.5 } else { -0.5 },
+        );
         let mut opened = SampleSource::open(&path.to_string_lossy()).unwrap();
         assert_eq!((opened.sample_rate, opened.channels), (8_000, 2));
         assert!((opened.duration_hint_secs - 0.125).abs() < 1e-9);
@@ -235,14 +241,20 @@ mod tests {
     #[test]
     fn open_decoder_estimates_mp3_duration_from_the_byte_length() {
         let decoder = open_decoder(&fixture("tone-1s.mp3")).unwrap();
-        let secs = decoder.total_duration().map(|d| d.as_secs_f64()).unwrap_or(0.0);
+        let secs = decoder
+            .total_duration()
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0);
         assert!((secs - 1.0).abs() < 0.15, "duration {secs}");
     }
 
     #[test]
     fn open_decoder_reports_exact_vorbis_duration() {
         let decoder = open_decoder(&fixture("tone-1s.ogg")).unwrap();
-        let secs = decoder.total_duration().map(|d| d.as_secs_f64()).unwrap_or(0.0);
+        let secs = decoder
+            .total_duration()
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0);
         assert!((secs - 1.0).abs() < 0.01, "duration {secs}");
     }
 

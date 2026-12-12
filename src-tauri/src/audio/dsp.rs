@@ -480,7 +480,10 @@ fn complete_waveform(peaks: &PeakAcc, buckets: usize, duration_secs: f64) -> Fil
 /// Cheapest source first: finished peaks, the decoded PCM cache entry, a live
 /// pump, and only then a decode of the file. Returns the waveform and the
 /// name of the source that served it.
-fn file_waveform_blocking(path: &str, buckets: usize) -> Result<(FileWaveform, &'static str), String> {
+fn file_waveform_blocking(
+    path: &str,
+    buckets: usize,
+) -> Result<(FileWaveform, &'static str), String> {
     let buckets = buckets.clamp(1, MAX_WAVEFORM_BUCKETS);
     let stamp = super::pcm::file_stamp(path).ok_or_else(|| format!("Cannot stat '{path}'"))?;
 
@@ -506,7 +509,10 @@ fn file_waveform_blocking(path: &str, buckets: usize) -> Result<(FileWaveform, &
         }
         let peaks = Arc::new(live.peaks);
         remember_waveform(path, stamp, &peaks, live.duration_secs);
-        return Ok((complete_waveform(&peaks, buckets, live.duration_secs), "pump-done"));
+        return Ok((
+            complete_waveform(&peaks, buckets, live.duration_secs),
+            "pump-done",
+        ));
     }
 
     let _turn = DecodeTurn::take(path)?;
@@ -566,11 +572,19 @@ pub fn is_sound_pumping(path: String) -> bool {
 /// error; an empty or reversed range leaves an empty session. Fails only for
 /// an unknown session id. Can be taken back with [`undo_session`].
 #[tauri::command]
-pub async fn trim_session(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
+pub async fn trim_session(
+    session_id: String,
+    start_sec: f64,
+    end_sec: f64,
+) -> Result<SessionInfo, String> {
     run_blocking(move || trim_session_blocking(session_id, start_sec, end_sec)).await
 }
 
-fn trim_session_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
+fn trim_session_blocking(
+    session_id: String,
+    start_sec: f64,
+    end_sec: f64,
+) -> Result<SessionInfo, String> {
     with_session_mut(&session_id, |sess| {
         // Both bounds are clamped to the buffer: the UI can ask for a range
         // past the end (stale selection after an undo), and slicing out of
@@ -587,11 +601,19 @@ fn trim_session_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Re
 /// nothing and leaves the undo step alone, so the edit before it can still
 /// be taken back. Fails only for an unknown session id.
 #[tauri::command]
-pub async fn delete_range(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
+pub async fn delete_range(
+    session_id: String,
+    start_sec: f64,
+    end_sec: f64,
+) -> Result<SessionInfo, String> {
     run_blocking(move || delete_range_blocking(session_id, start_sec, end_sec)).await
 }
 
-fn delete_range_blocking(session_id: String, start_sec: f64, end_sec: f64) -> Result<SessionInfo, String> {
+fn delete_range_blocking(
+    session_id: String,
+    start_sec: f64,
+    end_sec: f64,
+) -> Result<SessionInfo, String> {
     with_session_mut(&session_id, |sess| {
         let (start, end) = resolve_sample_range(sess, Some(start_sec), Some(end_sec));
         if start < end {
@@ -815,8 +837,12 @@ fn stage_session_clip_blocking(
     let path = dir.join(format!("clip_{ts}.wav"));
 
     with_session_mut(session_id, |sess| {
-        let start = sec_to_frame(start_sec.unwrap_or(0.0).max(0.0), sess.sample_rate, sess.channels)
-            .min(sess.samples.len());
+        let start = sec_to_frame(
+            start_sec.unwrap_or(0.0).max(0.0),
+            sess.sample_rate,
+            sess.channels,
+        )
+        .min(sess.samples.len());
         let end = match end_sec {
             Some(e) => sec_to_frame(e.max(0.0), sess.sample_rate, sess.channels)
                 .min(sess.samples.len())
@@ -828,8 +854,8 @@ fn stage_session_clip_blocking(
         }
         let slice = &sess.samples[start..end];
         write_wav(&path, slice, sess.sample_rate, sess.channels)?;
-        let duration_secs = slice.len() as f64
-            / (sess.sample_rate as f64 * sess.channels.max(1) as f64);
+        let duration_secs =
+            slice.len() as f64 / (sess.sample_rate as f64 * sess.channels.max(1) as f64);
         Ok(StagedClipInfo {
             path: path.to_string_lossy().to_string(),
             duration_secs,
@@ -862,8 +888,12 @@ fn preview_session_blocking(
 ) -> Result<(), String> {
     let path = temp_preview_path(app)?;
     with_session_mut(session_id, |sess| {
-        let start = sec_to_frame(start_sec.unwrap_or(0.0).max(0.0), sess.sample_rate, sess.channels)
-            .min(sess.samples.len());
+        let start = sec_to_frame(
+            start_sec.unwrap_or(0.0).max(0.0),
+            sess.sample_rate,
+            sess.channels,
+        )
+        .min(sess.samples.len());
         write_wav(
             &path,
             &sess.samples[start..],
@@ -969,7 +999,10 @@ pub fn session_info(session_id: &str) -> Result<SessionInfo, String> {
 /// seconds while a denoise runs, and waiting for it there would freeze the UI.
 #[tauri::command(async)]
 pub fn close_edit_session(session_id: String) -> Result<(), String> {
-    sessions().lock().map_err(|e| e.to_string())?.remove(&session_id);
+    sessions()
+        .lock()
+        .map_err(|e| e.to_string())?
+        .remove(&session_id);
     Ok(())
 }
 
@@ -1007,8 +1040,8 @@ pub(crate) fn insert_test_session(
 mod tests {
     use super::{
         close_edit_session, decode_file_peaks, delete_range_blocking as delete_range,
-        file_waveform_blocking,
-        insert_test_session, normalize_session_blocking as normalize_session, peaks_from_samples,
+        file_waveform_blocking, insert_test_session,
+        normalize_session_blocking as normalize_session, peaks_from_samples,
         redo_session_blocking as redo_session, session_info, trim_session_blocking as trim_session,
         undo_session_blocking as undo_session, WaveformCache,
     };
@@ -1117,7 +1150,13 @@ mod tests {
     fn decode_file_peaks_keeps_loud_then_quiet() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("loud-quiet.wav");
-        write_wav(&path, 8_000, 2, 2_048, |i, _| if i < 1_024 { 0.9 } else { 0.05 });
+        write_wav(
+            &path,
+            8_000,
+            2,
+            2_048,
+            |i, _| if i < 1_024 { 0.9 } else { 0.05 },
+        );
         let (acc, duration) = decode_file_peaks(&path.to_string_lossy()).unwrap();
         assert!((duration - 0.256).abs() < 1e-9);
         let peaks = acc.to_buckets(4, acc.frames());

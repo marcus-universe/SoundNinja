@@ -97,7 +97,10 @@ pub(crate) struct Sessions {
 impl Sessions {
     /// Closed until [`Sessions::open`].
     pub(crate) fn new() -> Self {
-        Self { open: AtomicBool::new(false), generation: watch::channel(0).0 }
+        Self {
+            open: AtomicBool::new(false),
+            generation: watch::channel(0).0,
+        }
     }
 
     /// The server is up, with the token it is going to check: connections are
@@ -118,7 +121,9 @@ impl Sessions {
     /// stopped. [`SessionEnd::ended`] resolves when the server stops.
     pub(crate) fn join(&self) -> Option<SessionEnd> {
         let generation = self.generation.subscribe();
-        self.open.load(Ordering::Acquire).then_some(SessionEnd { generation })
+        self.open
+            .load(Ordering::Acquire)
+            .then_some(SessionEnd { generation })
     }
 }
 
@@ -148,7 +153,10 @@ mod tests {
         assert_eq!(tokens.len(), 200);
         for token in &tokens {
             assert_eq!(token.len(), TOKEN_LEN);
-            assert!(token.bytes().all(|b| TOKEN_ALPHABET.contains(&b)), "{token}");
+            assert!(
+                token.bytes().all(|b| TOKEN_ALPHABET.contains(&b)),
+                "{token}"
+            );
         }
     }
 

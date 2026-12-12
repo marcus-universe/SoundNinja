@@ -209,7 +209,8 @@ impl Capture {
         match self.chunks.try_send(chunk) {
             Ok(()) => {}
             Err(TrySendError::Full(chunk)) => {
-                self.dropped.fetch_add(chunk.len() as u64, Ordering::Relaxed);
+                self.dropped
+                    .fetch_add(chunk.len() as u64, Ordering::Relaxed);
                 self.held = Some(chunk);
             }
             // The recording is ending.
@@ -266,16 +267,16 @@ fn build_stream_for(
     match format {
         Format::F32 => build_stream::<f32>(device, config, capture, health, |s| s),
         Format::F64 => build_stream::<f64>(device, config, capture, health, |s| s as f32),
-        Format::I16 => {
-            build_stream::<i16>(device, config, capture, health, |s| s as f32 / i16::MAX as f32)
-        }
+        Format::I16 => build_stream::<i16>(device, config, capture, health, |s| {
+            s as f32 / i16::MAX as f32
+        }),
         // Raw ALSA devices often deliver nothing else.
-        Format::I32 => {
-            build_stream::<i32>(device, config, capture, health, |s| s as f32 / i32::MAX as f32)
-        }
-        Format::U16 => {
-            build_stream::<u16>(device, config, capture, health, |s| (s as f32 - 32_768.0) / 32_768.0)
-        }
+        Format::I32 => build_stream::<i32>(device, config, capture, health, |s| {
+            s as f32 / i32::MAX as f32
+        }),
+        Format::U16 => build_stream::<u16>(device, config, capture, health, |s| {
+            (s as f32 - 32_768.0) / 32_768.0
+        }),
         // 24 bit is what many ASIO drivers and USB interfaces deliver.
         Format::I24 => build_stream::<cpal::I24>(device, config, capture, health, to_f32),
         Format::U24 => build_stream::<cpal::U24>(device, config, capture, health, to_f32),
@@ -471,8 +472,8 @@ fn start_recording_blocking(
     // The stream is built on its own thread below while this one keeps the
     // lock, and gives it back once the stream exists, so the capture
     // callback never runs behind it.
-    let asio_guard = super::devices::is_asio_host_name(host_name.as_deref())
-        .then(super::devices::lock_asio_api);
+    let asio_guard =
+        super::devices::is_asio_host_name(host_name.as_deref()).then(super::devices::lock_asio_api);
     let device = find_device_holding_asio_lock(&clean_name, host_name.as_deref(), loopback)
         .map_err(|e| e.to_string())?;
 
@@ -541,8 +542,7 @@ fn start_recording_blocking(
     let (ready_tx, ready_rx): (Sender<Result<(), String>>, _) = channel();
 
     let stream_join = thread::spawn(move || {
-        let stream =
-            build_stream_for(sample_format, &device, config, capture, Arc::clone(&health));
+        let stream = build_stream_for(sample_format, &device, config, capture, Arc::clone(&health));
 
         match stream {
             Ok(s) => {
@@ -675,7 +675,9 @@ fn stop_recording_blocking(app: AppHandle) -> Result<String, String> {
 /// Tear down capture without writing a file. Used on shutdown, where the
 /// recorded audio is discarded anyway.
 pub fn abort_recording() {
-    let Ok(mut guard) = active().lock() else { return };
+    let Ok(mut guard) = active().lock() else {
+        return;
+    };
     let Some(rec) = guard.take() else { return };
     RECORDING.store(false, Ordering::Release);
     set_live(None);
@@ -713,7 +715,13 @@ pub fn get_live_record_peaks(
         return Ok((0.0, vec![0.0; buckets * 2]));
     };
     let peaks = take.peaks.lock().map_err(|e| e.to_string())?;
-    Ok(live_peaks(&peaks, take.sample_rate, buckets, start_sec, end_sec))
+    Ok(live_peaks(
+        &peaks,
+        take.sample_rate,
+        buckets,
+        start_sec,
+        end_sec,
+    ))
 }
 
 /// `(duration, peaks)` of the optional time range of a take.
@@ -734,7 +742,10 @@ fn live_peaks(
     let end_s = end_sec.unwrap_or(duration).clamp(start_s, duration);
     let start_frame = ((start_s * rate).round() as usize).min(frames);
     let end_frame = ((end_s * rate).round() as usize).min(frames);
-    (duration, peaks.range_to_buckets(buckets, start_frame, end_frame))
+    (
+        duration,
+        peaks.range_to_buckets(buckets, start_frame, end_frame),
+    )
 }
 
 /// Peak of the buffer the device delivered last, 0–1, after the capture
@@ -798,7 +809,13 @@ mod tests {
         assert_eq!(peak, 0.7);
 
         // Stereo as it comes.
-        fill_chunk(&mut chunk, &[0.1f32, 0.2, 0.3, 0.4], same, 1.0, Some((2, 0, 1)));
+        fill_chunk(
+            &mut chunk,
+            &[0.1f32, 0.2, 0.3, 0.4],
+            same,
+            1.0,
+            Some((2, 0, 1)),
+        );
         assert_eq!(chunk, vec![0.1, 0.2, 0.3, 0.4]);
     }
 
@@ -846,7 +863,14 @@ mod tests {
             dropped: Arc::clone(&dropped),
             delivered: Arc::clone(&delivered),
         };
-        Rig { capture, chunks, spare, stop, dropped, delivered }
+        Rig {
+            capture,
+            chunks,
+            spare,
+            stop,
+            dropped,
+            delivered,
+        }
     }
 
     #[test]
@@ -892,7 +916,10 @@ mod tests {
         }
         let samples = Arc::new(Mutex::new(Vec::new()));
         let live = Arc::new(LiveTake {
-            peaks: Mutex::new(PeakAcc::with_limits(LIVE_PEAK_WINDOW_FRAMES, LIVE_PEAK_MAX_WINDOWS)),
+            peaks: Mutex::new(PeakAcc::with_limits(
+                LIVE_PEAK_WINDOW_FRAMES,
+                LIVE_PEAK_MAX_WINDOWS,
+            )),
             sample_rate: 48_000,
             channels: 1,
         });
@@ -919,7 +946,10 @@ mod tests {
                 if dropped.load(Ordering::Relaxed) == before {
                     break;
                 }
-                assert!(Instant::now() < deadline, "the collector gave no buffer back");
+                assert!(
+                    Instant::now() < deadline,
+                    "the collector gave no buffer back"
+                );
                 dropped.store(before, Ordering::Relaxed);
                 std::thread::sleep(Duration::from_millis(1));
             }
@@ -941,7 +971,10 @@ mod tests {
         // 10 ms at a time: three seconds would be 300 buffers, the queue
         // holds fewer. All of them, each with room for 50 ms: the chunks may
         // get longer than the first one was.
-        assert_eq!(pool_plan(960, stereo_48k), (CHUNK_BUFFERS - EARLY_BUFFERS, 4_800));
+        assert_eq!(
+            pool_plan(960, stereo_48k),
+            (CHUNK_BUFFERS - EARLY_BUFFERS, 4_800)
+        );
         // Eight channels at 192 kHz: 50 ms would be 76 800 samples a buffer.
         assert_eq!(pool_plan(1_536, 1_536_000).1, LEAST_ROOM_CAP);
         assert_eq!(pool_plan(15_360, 1_536_000).1, 19_200);
@@ -963,7 +996,10 @@ mod tests {
         let (spare_tx, spare_rx) = sync_channel(CHUNK_BUFFERS);
         let samples = Arc::new(Mutex::new(Vec::new()));
         let live = Arc::new(LiveTake {
-            peaks: Mutex::new(PeakAcc::with_limits(LIVE_PEAK_WINDOW_FRAMES, LIVE_PEAK_MAX_WINDOWS)),
+            peaks: Mutex::new(PeakAcc::with_limits(
+                LIVE_PEAK_WINDOW_FRAMES,
+                LIVE_PEAK_MAX_WINDOWS,
+            )),
             sample_rate: 48_000,
             channels: 2,
         });
@@ -979,7 +1015,10 @@ mod tests {
         let buffers: Vec<Vec<f32>> = spare_rx.try_iter().collect();
         // The ones made to measure, and the one that came through.
         assert_eq!(buffers.len(), CHUNK_BUFFERS - EARLY_BUFFERS + 1);
-        assert!(buffers.iter().all(|buffer| buffer.capacity() >= 960), "a buffer is too small");
+        assert!(
+            buffers.iter().all(|buffer| buffer.capacity() >= 960),
+            "a buffer is too small"
+        );
     }
 
     #[test]
@@ -1068,7 +1107,13 @@ mod tests {
         let mut watch = None;
         health.report(&ErrorKind::StreamInvalidated.into());
         for tick in 1..=200u64 {
-            watch_capture(&mut watch, &health, 7, true, start + Duration::from_millis(tick * 50));
+            watch_capture(
+                &mut watch,
+                &health,
+                7,
+                true,
+                start + Duration::from_millis(tick * 50),
+            );
         }
         assert_eq!(health.lost(), None);
     }
@@ -1118,7 +1163,9 @@ mod tests {
     #[test]
     fn live_peaks_reports_duration_and_covers_the_whole_take() {
         // One second of mono at 8 kHz: loud first half, quiet second half.
-        let samples: Vec<f32> = (0..8_000).map(|i| if i < 4_000 { 0.8 } else { 0.1 }).collect();
+        let samples: Vec<f32> = (0..8_000)
+            .map(|i| if i < 4_000 { 0.8 } else { 0.1 })
+            .collect();
         let (duration, peaks) = live_peaks(&take(&samples, 1), 8_000, 4, None, None);
         assert!((duration - 1.0).abs() < 1e-9);
         assert_eq!(peaks.len(), 8);
@@ -1128,16 +1175,24 @@ mod tests {
 
     #[test]
     fn live_peaks_zooms_into_a_time_range() {
-        let samples: Vec<f32> = (0..8_000).map(|i| if i < 4_000 { 0.8 } else { 0.1 }).collect();
+        let samples: Vec<f32> = (0..8_000)
+            .map(|i| if i < 4_000 { 0.8 } else { 0.1 })
+            .collect();
         let (duration, peaks) = live_peaks(&take(&samples, 1), 8_000, 4, Some(0.5), Some(1.0));
         assert!((duration - 1.0).abs() < 1e-9);
-        assert!(peaks.chunks_exact(2).all(|p| p[1] < 0.2 && p[1] > 0.0), "{peaks:?}");
+        assert!(
+            peaks.chunks_exact(2).all(|p| p[1] < 0.2 && p[1] > 0.0),
+            "{peaks:?}"
+        );
     }
 
     #[test]
     fn live_peaks_is_silent_for_an_empty_take_or_an_empty_range() {
         let empty = PeakAcc::with_limits(LIVE_PEAK_WINDOW_FRAMES, LIVE_PEAK_MAX_WINDOWS);
-        assert_eq!(live_peaks(&empty, 8_000, 3, None, None), (0.0, vec![0.0; 6]));
+        assert_eq!(
+            live_peaks(&empty, 8_000, 3, None, None),
+            (0.0, vec![0.0; 6])
+        );
 
         let samples = vec![0.5f32; 800];
         let (duration, peaks) = live_peaks(&take(&samples, 1), 8_000, 3, Some(0.05), Some(0.05));

@@ -11,12 +11,12 @@
 //! it answers. Playing and stopping a sound are passed on unasked: they
 //! carry a sound id and nothing else.
 
-use crate::lan::SessionEnd;
 use super::{
     action_allowed, app_handle, begin_rpc, current_token, dev_origin_now, emit_in, file_allowed,
     note_client, rpc_allowed, rpc_path_allowed, subscribe, take_snapshot, token_matches, wait_rpc,
     WebuiCtl,
 };
+use crate::lan::SessionEnd;
 use axum::{
     body::Body,
     extract::{
@@ -76,7 +76,9 @@ fn inject_html(html: &str) -> String {
     );
     let mut stripped = html.to_string();
     while let Some(start) = stripped.find("<meta name=\"viewport\"") {
-        let Some(end) = stripped[start..].find('>') else { break };
+        let Some(end) = stripped[start..].find('>') else {
+            break;
+        };
         stripped.replace_range(start..start + end + 1, "");
     }
     if let Some(idx) = stripped.find("<head>") {
@@ -148,7 +150,10 @@ fn is_immutable(path: &str) -> bool {
 
 fn asset_response(cached: &CachedAsset, headers: &axum::http::HeaderMap) -> Response {
     if !cached.dev {
-        if let Some(inm) = headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()) {
+        if let Some(inm) = headers
+            .get(header::IF_NONE_MATCH)
+            .and_then(|v| v.to_str().ok())
+        {
             if inm == cached.etag {
                 return StatusCode::NOT_MODIFIED.into_response();
             }
@@ -325,10 +330,11 @@ async fn load_asset(
         let fetch = target.fetch.clone();
         let accept = header_str(headers, "accept");
         let dest = header_str(headers, "sec-fetch-dest");
-        let fetched = tokio::task::spawn_blocking(move || fetch_dev(&origin, &fetch, &accept, &dest))
-            .await
-            .map_err(|_| StatusCode::BAD_GATEWAY)?
-            .map_err(|_| StatusCode::BAD_GATEWAY)?;
+        let fetched =
+            tokio::task::spawn_blocking(move || fetch_dev(&origin, &fetch, &accept, &dest))
+                .await
+                .map_err(|_| StatusCode::BAD_GATEWAY)?
+                .map_err(|_| StatusCode::BAD_GATEWAY)?;
         if fetched.0 >= 400 {
             return Err(StatusCode::NOT_FOUND);
         }
@@ -415,7 +421,9 @@ async fn favicon() -> Response {
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "image/vnd.microsoft.icon")
         .header(header::CACHE_CONTROL, "public, max-age=86400")
-        .body(Body::from(include_bytes!("../../icons/icon.ico").as_slice()))
+        .body(Body::from(
+            include_bytes!("../../icons/icon.ico").as_slice(),
+        ))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
@@ -451,15 +459,19 @@ async fn serve_path(state: &AppStateFull, raw: &str, headers: &axum::http::Heade
     }
 }
 
-async fn user_file(
-    State(state): State<AppStateFull>,
-    Query(q): Query<FileQuery>,
-) -> Response {
+async fn user_file(State(state): State<AppStateFull>, Query(q): Query<FileQuery>) -> Response {
     let expected = current_token(&state.ctl);
-    if !q.t.as_deref().is_some_and(|got| token_matches(got, &expected)) {
+    if !q
+        .t
+        .as_deref()
+        .is_some_and(|got| token_matches(got, &expected))
+    {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some(raw) = q.p.as_deref().filter(|p| !p.is_empty() && !p.contains('\0')) else {
+    let Some(raw) =
+        q.p.as_deref()
+            .filter(|p| !p.is_empty() && !p.contains('\0'))
+    else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let Some(canon) = file_allowed(&state.ctl, raw).await else {
@@ -491,7 +503,11 @@ async fn ws_upgrade(
     Query(q): Query<TokenQuery>,
 ) -> Result<Response, StatusCode> {
     // Before the token is looked at, see `Sessions`.
-    let session = state.ctl.sessions.join().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let session = state
+        .ctl
+        .sessions
+        .join()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     let expected = current_token(&state.ctl);
     match q.t.as_deref() {
         Some(got) if token_matches(got, &expected) => {}
@@ -590,7 +606,10 @@ async fn on_client_text(
         "rpc" => {
             let id = msg.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
             let cmd = msg.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
-            let args = msg.get("args").cloned().unwrap_or(Value::Object(serde_json::Map::new()));
+            let args = msg
+                .get("args")
+                .cloned()
+                .unwrap_or(Value::Object(serde_json::Map::new()));
             if id == 0 || !rpc_allowed(cmd) || !rpc_path_allowed(ctl, cmd, &args).await {
                 return Err(rpc_frame(id, Err("Not available in remote".into())));
             }
@@ -615,14 +634,21 @@ async fn on_client_text(
             Ok(())
         }
         "play" => {
-            let id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let id = msg
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if !id.is_empty() {
                 emit_in(ctl, serde_json::json!({ "type": "play", "id": id }));
             }
             Ok(())
         }
         "stop" => {
-            let id = msg.get("id").and_then(|v| v.as_str()).map(|s| s.to_string());
+            let id = msg
+                .get("id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
             emit_in(ctl, serde_json::json!({ "type": "stop", "id": id }));
             Ok(())
         }
@@ -743,8 +769,9 @@ mod tests {
     #[tokio::test]
     async fn stopping_the_server_closes_open_websockets() {
         let (ctl, port, stop) = start("abc234").await;
-        let (mut socket, _) =
-            connect_async(format!("ws://127.0.0.1:{port}/__sn/ws?t=abc234")).await.unwrap();
+        let (mut socket, _) = connect_async(format!("ws://127.0.0.1:{port}/__sn/ws?t=abc234"))
+            .await
+            .unwrap();
         assert_eq!(next_text(&mut socket).await["type"], "snapshot");
 
         // What `stop_inner` does.
@@ -760,7 +787,10 @@ mod tests {
             }
         })
         .await;
-        assert!(closed.is_ok(), "the connection stayed open after the server stopped");
+        assert!(
+            closed.is_ok(),
+            "the connection stayed open after the server stopped"
+        );
     }
 
     /// A request that was on its way when the server stopped must not open a
@@ -788,8 +818,9 @@ mod tests {
         let secret = dir.path().join("secret.txt");
         std::fs::write(&secret, b"secret").unwrap();
         let (_ctl, port, _stop) = start("abc234").await;
-        let (mut socket, _) =
-            connect_async(format!("ws://127.0.0.1:{port}/__sn/ws?t=abc234")).await.unwrap();
+        let (mut socket, _) = connect_async(format!("ws://127.0.0.1:{port}/__sn/ws?t=abc234"))
+            .await
+            .unwrap();
         assert_eq!(next_text(&mut socket).await["type"], "snapshot");
 
         let requests = [
@@ -802,7 +833,10 @@ mod tests {
         ];
         for request in requests {
             let id = request["id"].clone();
-            socket.send(tungstenite::Message::text(request.to_string())).await.unwrap();
+            socket
+                .send(tungstenite::Message::text(request.to_string()))
+                .await
+                .unwrap();
             let answer = next_text(&mut socket).await;
             assert_eq!(answer["type"], "rpcResult");
             assert_eq!(answer["id"], id);
@@ -826,15 +860,26 @@ mod tests {
         let mut server_ids = Vec::new();
         for socket in [&mut first, &mut second] {
             let call = serde_json::json!({ "type": "rpc", "id": 1, "cmd": "stop_all", "args": {} });
-            socket.send(tungstenite::Message::text(call.to_string())).await.unwrap();
+            socket
+                .send(tungstenite::Message::text(call.to_string()))
+                .await
+                .unwrap();
             let deadline = std::time::Instant::now() + Duration::from_secs(3);
             let id = loop {
-                let new_id =
-                    ctl.rpc.lock().unwrap().keys().copied().find(|id| !server_ids.contains(id));
+                let new_id = ctl
+                    .rpc
+                    .lock()
+                    .unwrap()
+                    .keys()
+                    .copied()
+                    .find(|id| !server_ids.contains(id));
                 if let Some(id) = new_id {
                     break id;
                 }
-                assert!(std::time::Instant::now() < deadline, "the call did not arrive");
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "the call did not arrive"
+                );
                 tokio::time::sleep(Duration::from_millis(5)).await;
             };
             server_ids.push(id);
@@ -846,9 +891,15 @@ mod tests {
         super::super::answer_rpc(&ctl, server_ids[0], Some(serde_json::json!("first")), None);
 
         let answer = next_text(&mut first).await;
-        assert_eq!(answer, serde_json::json!({ "type": "rpcResult", "id": 1, "result": "first" }));
+        assert_eq!(
+            answer,
+            serde_json::json!({ "type": "rpcResult", "id": 1, "result": "first" })
+        );
         let answer = next_text(&mut second).await;
-        assert_eq!(answer, serde_json::json!({ "type": "rpcResult", "id": 1, "result": "second" }));
+        assert_eq!(
+            answer,
+            serde_json::json!({ "type": "rpcResult", "id": 1, "result": "second" })
+        );
     }
 
     #[test]

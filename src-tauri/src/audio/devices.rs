@@ -36,7 +36,10 @@ pub fn device_display_name(d: &cpal::Device) -> Option<String> {
             return Some(primary.to_string());
         }
     }
-    d.id().ok().map(|id| id.to_string()).filter(|s| !is_internal_device_label(s))
+    d.id()
+        .ok()
+        .map(|id| id.to_string())
+        .filter(|s| !is_internal_device_label(s))
 }
 
 fn is_internal_device_label(name: &str) -> bool {
@@ -144,7 +147,9 @@ fn asio_registry_names() -> Vec<String> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     let mut names = Vec::new();
     for path in [r"SOFTWARE\ASIO", r"SOFTWARE\WOW6432Node\ASIO"] {
-        let Ok(key) = hklm.open_subkey(path) else { continue };
+        let Ok(key) = hklm.open_subkey(path) else {
+            continue;
+        };
         for name in key.enum_keys().flatten() {
             let name = name.trim().to_string();
             if name.is_empty() {
@@ -164,9 +169,7 @@ fn asio_registry_names() -> Vec<String> {
 }
 
 fn asio_host() -> Option<cpal::Host> {
-    let id = cpal::available_hosts()
-        .into_iter()
-        .find(host_id_is_asio)?;
+    let id = cpal::available_hosts().into_iter().find(host_id_is_asio)?;
     cpal::host_from_id(id).ok()
 }
 
@@ -218,11 +221,18 @@ fn probe_asio_device(want: &str) -> Option<AsioMeta> {
 /// (caller should search all hosts). Errors only when a concrete name was given
 /// and nothing matches.
 fn resolve_host_id(host_name: Option<&str>) -> Result<Option<cpal::HostId>, anyhow::Error> {
-    let Some(wanted) = host_name.map(str::trim).filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("default")) else {
+    let Some(wanted) = host_name
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("default"))
+    else {
         return Ok(None);
     };
     let hosts = cpal::available_hosts();
-    if let Some(id) = hosts.iter().find(|id| host_name_matches(id.name(), wanted)).copied() {
+    if let Some(id) = hosts
+        .iter()
+        .find(|id| host_name_matches(id.name(), wanted))
+        .copied()
+    {
         return Ok(Some(id));
     }
     // Soft fallback: unknown/legacy host labels (e.g. old "WASAPI" vs "Wasapi") —
@@ -538,7 +548,10 @@ pub struct CaptureDeviceInfo {
 /// Returns capture sources: real mics + loopback (PC Audio) outputs.
 #[tauri::command(async)]
 pub fn get_loopback_devices(host: Option<String>) -> Vec<CaptureDeviceInfo> {
-    if host.as_deref().is_some_and(|h| h.eq_ignore_ascii_case("asio")) {
+    if host
+        .as_deref()
+        .is_some_and(|h| h.eq_ignore_ascii_case("asio"))
+    {
         return asio_registry_names()
             .into_iter()
             .map(|name| CaptureDeviceInfo {

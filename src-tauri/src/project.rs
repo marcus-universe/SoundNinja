@@ -47,7 +47,9 @@ static PROJECT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// on exit, from outside the async runtime.
 pub(crate) fn wait_until_idle(limit: std::time::Duration) -> bool {
     tauri::async_runtime::block_on(async {
-        tokio::time::timeout(limit, PROJECT_LOCK.lock()).await.is_ok()
+        tokio::time::timeout(limit, PROJECT_LOCK.lock())
+            .await
+            .is_ok()
     })
 }
 
@@ -94,7 +96,9 @@ fn read_options(path: &str) -> SqliteConnectOptions {
 /// The read takes the lock under which SQLite rolls back a journal left by a
 /// crash.
 async fn open_and_read(path: &str, patience: Duration) -> bool {
-    let options = write_options(path).create_if_missing(false).busy_timeout(patience);
+    let options = write_options(path)
+        .create_if_missing(false)
+        .busy_timeout(patience);
     let Ok(mut conn) = options.connect().await else {
         return false;
     };
@@ -161,9 +165,15 @@ fn skip_blank(sql: &str) -> &str {
     let mut rest = sql.trim_start();
     loop {
         if let Some(after) = rest.strip_prefix("--") {
-            rest = after.split_once('\n').map_or("", |(_, tail)| tail).trim_start();
+            rest = after
+                .split_once('\n')
+                .map_or("", |(_, tail)| tail)
+                .trim_start();
         } else if let Some(after) = rest.strip_prefix("/*") {
-            rest = after.split_once("*/").map_or("", |(_, tail)| tail).trim_start();
+            rest = after
+                .split_once("*/")
+                .map_or("", |(_, tail)| tail)
+                .trim_start();
         } else {
             return rest;
         }
@@ -240,7 +250,9 @@ fn is_read_statement(sql: &str) -> bool {
     match leading_keyword(sql).as_str() {
         "SELECT" | "WITH" => true,
         "PRAGMA" => {
-            let rest = skip_blank(sql)["PRAGMA".len()..].trim_start().to_ascii_lowercase();
+            let rest = skip_blank(sql)["PRAGMA".len()..]
+                .trim_start()
+                .to_ascii_lowercase();
             rest.strip_prefix("table_info")
                 .is_some_and(|args| args.trim_start().starts_with('('))
         }
@@ -451,7 +463,9 @@ fn stamp_of(path: &str) -> Option<ProjectStamp> {
         return None;
     }
     let (size, mtime_ms) = file_stat(Path::new(path))?;
-    let field = |at: usize| u32::from_be_bytes([header[at], header[at + 1], header[at + 2], header[at + 3]]);
+    let field = |at: usize| {
+        u32::from_be_bytes([header[at], header[at + 1], header[at + 2], header[at + 3]])
+    };
     Some(ProjectStamp {
         size: size as u64,
         mtime_ms,
@@ -518,7 +532,9 @@ fn stat(path: &str) -> Result<ProjectStat, String> {
 }
 
 fn changed_error() -> String {
-    format!("{PROJECT_CHANGED}: the project file was changed outside Sound Ninja since it was opened")
+    format!(
+        "{PROJECT_CHANGED}: the project file was changed outside Sound Ninja since it was opened"
+    )
 }
 
 // ── Inspect ───────────────────────────────────────────────────────────────────
@@ -707,11 +723,19 @@ async fn inspect(path: &str) -> ProjectInspect {
     match result {
         Ok(()) => {
             out.ok = true;
-            out.status = if out.is_new { ProjectStatus::New } else { ProjectStatus::Ok };
+            out.status = if out.is_new {
+                ProjectStatus::New
+            } else {
+                ProjectStatus::Ok
+            };
             out.stamp = stamp_of(path);
         }
         Err(e) => {
-            out.status = if failed_check { ProjectStatus::Damaged } else { classify(&e) };
+            out.status = if failed_check {
+                ProjectStatus::Damaged
+            } else {
+                classify(&e)
+            };
             out.error = Some(e.to_string());
         }
     }
@@ -887,7 +911,10 @@ struct ProgressState {
 impl ProgressState {
     /// Units of work planned over all phases.
     fn total(&self) -> u64 {
-        self.planned.iter().map(|units| units.load(Ordering::Relaxed)).sum()
+        self.planned
+            .iter()
+            .map(|units| units.load(Ordering::Relaxed))
+            .sum()
     }
 
     /// Report the current state. Stays at 99 or below: 100 is reserved for
@@ -903,7 +930,10 @@ impl ProgressState {
     fn send(&self, done: u64, total: u64, percent: u32) {
         // `fetch_max` keeps the reported percent monotonic even when the total
         // is corrected upwards in the middle of a save.
-        let percent = self.percent.fetch_max(percent, Ordering::Relaxed).max(percent);
+        let percent = self
+            .percent
+            .fetch_max(percent, Ordering::Relaxed)
+            .max(percent);
         let phase = Phase::ALL[self.phase.load(Ordering::Relaxed).min(Phase::ALL.len() - 1)];
         (self.sink)(SaveProgress {
             path: self.path.clone(),
@@ -988,7 +1018,9 @@ impl Progress {
     /// The save is on disk: report 100 %.
     fn finish(&self) {
         if let Some(state) = &self.state {
-            state.phase.store(Phase::Finalizing as usize, Ordering::Relaxed);
+            state
+                .phase
+                .store(Phase::Finalizing as usize, Ordering::Relaxed);
             let total = state.total();
             state.done.store(total, Ordering::Relaxed);
             state.send(total, total, 100);
@@ -1146,7 +1178,10 @@ fn copy_backup(
         if std::fs::metadata(src)?.len() < chunked_min_bytes {
             on_bytes(std::fs::copy(src, partial)?);
             // Flushing needs a writable handle on Windows.
-            std::fs::OpenOptions::new().write(true).open(partial)?.sync_all()
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(partial)?
+                .sync_all()
         } else {
             let mut reader = std::fs::File::open(src)?;
             let mut writer = std::fs::File::create(partial)?;
@@ -1193,7 +1228,10 @@ async fn copy_backup_at_rest(
     partial: &Path,
     progress: &Progress,
 ) -> Result<Option<ProjectStamp>, String> {
-    sqlx::query("BEGIN").execute(&mut *conn).await.map_err(err)?;
+    sqlx::query("BEGIN")
+        .execute(&mut *conn)
+        .await
+        .map_err(err)?;
     let copied: Result<Option<ProjectStamp>, String> = async {
         // The lock is taken by the first read, not by BEGIN.
         sqlx::query("SELECT COUNT(*) FROM sqlite_master")
@@ -1205,7 +1243,9 @@ async fn copy_backup_at_rest(
         let reporter = progress.clone();
         // A large project takes seconds to copy; keep that off the async thread.
         tauri::async_runtime::spawn_blocking(move || {
-            copy_backup(&src, &dst, BACKUP_CHUNKED_MIN_BYTES, |bytes| reporter.advance(bytes))
+            copy_backup(&src, &dst, BACKUP_CHUNKED_MIN_BYTES, |bytes| {
+                reporter.advance(bytes)
+            })
         })
         .await
         .map_err(err)?
@@ -1227,7 +1267,9 @@ async fn copy_backup_at_rest(
     if small {
         let verdict: Result<String, sqlx::Error> = async {
             let mut copy = read_options(&partial_str).connect().await?;
-            let row = sqlx::query("PRAGMA quick_check(1)").fetch_one(&mut copy).await;
+            let row = sqlx::query("PRAGMA quick_check(1)")
+                .fetch_one(&mut copy)
+                .await;
             let _ = copy.close().await;
             row?.try_get(0)
         }
@@ -1263,7 +1305,9 @@ async fn estimate_media_work(
     // Sounds already in the project, with the stamp of their stored copy.
     let mut known: Vec<(String, Option<(i64, i64)>)> = Vec::new();
     let mut images = 0u64;
-    let has_file = std::fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false);
+    let has_file = std::fs::metadata(path)
+        .map(|m| m.len() > 0)
+        .unwrap_or(false);
     if has_file {
         if let Ok(mut conn) = read_options(path).connect().await {
             if wants_audio && table_exists(&mut conn, "sounds").await {
@@ -1425,12 +1469,13 @@ pub(crate) async fn commit_with(
             return Err(changed_error());
         }
         if options.expect_new {
-            let tables: i64 = sqlx::query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(err)?
-                .try_get(0)
-                .map_err(err)?;
+            let tables: i64 =
+                sqlx::query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")
+                    .fetch_one(&mut *tx)
+                    .await
+                    .map_err(err)?
+                    .try_get(0)
+                    .map_err(err)?;
             if tables > 0 {
                 return Err(changed_error());
             }
@@ -1486,10 +1531,13 @@ pub(crate) async fn commit_with(
         }
         progress.begin(Phase::Finalizing);
         // Part of the transaction: the id lands with the save or not at all.
-        sqlx::query(AssertSqlSafe(format!("PRAGMA user_version = {}", save_id as i32)))
-            .execute(&mut *tx)
-            .await
-            .map_err(err)?;
+        sqlx::query(AssertSqlSafe(format!(
+            "PRAGMA user_version = {}",
+            save_id as i32
+        )))
+        .execute(&mut *tx)
+        .await
+        .map_err(err)?;
         tx.commit().await.map_err(err)?;
         // Only now that the save is on disk does the copy of the previous
         // state become the backup. A save that fails keeps the old backup.
@@ -1516,7 +1564,8 @@ pub(crate) async fn commit_with(
     // the file is no longer ours to rewrite.
     let still_ours = || {
         committed.is_none_or(|counter| {
-            stamp_of(path).is_some_and(|now| now.change_counter == counter && now.save_id == save_id)
+            stamp_of(path)
+                .is_some_and(|now| now.change_counter == counter && now.save_id == save_id)
         })
     };
     let vacuumed = result.is_ok()
@@ -1611,7 +1660,12 @@ fn plan_embed(
             Some((size, _)) if size as u64 > max_bytes => plan.oversized.push(path),
             Some((size, mtime)) => {
                 if stored.get(&id) != Some(&(Some(size), Some(mtime))) {
-                    plan.jobs.push(EmbedJob { path, id, size, mtime });
+                    plan.jobs.push(EmbedJob {
+                        path,
+                        id,
+                        size,
+                        mtime,
+                    });
                 }
             }
         }
@@ -1625,7 +1679,8 @@ fn read_capped(path: &Path, max_bytes: u64) -> std::io::Result<Option<Vec<u8>>> 
     let file = std::fs::File::open(path)?;
     let expected = file.metadata().map_or(0, |m| m.len()).min(max_bytes);
     let mut bytes = Vec::with_capacity(expected as usize);
-    file.take(max_bytes.saturating_add(1)).read_to_end(&mut bytes)?;
+    file.take(max_bytes.saturating_add(1))
+        .read_to_end(&mut bytes)?;
     Ok((bytes.len() as u64 <= max_bytes).then_some(bytes))
 }
 
@@ -1671,7 +1726,11 @@ async fn embed_audio(
     })
     .await
     .map_err(err)?;
-    let EmbedPlan { jobs, missing, oversized } = plan;
+    let EmbedPlan {
+        jobs,
+        missing,
+        oversized,
+    } = plan;
     report.missing_audio.extend(missing);
     report.oversized_audio.extend(oversized);
     // Now the real workload is known: exactly the files that will be read.
@@ -1759,9 +1818,10 @@ async fn import_gifs(
         // the blocking pool and come back with the row to insert.
         let dirs = dirs.clone();
         let lookup_id = id.clone();
-        let image = tauri::async_runtime::spawn_blocking(move || read_library_image(&dirs, &lookup_id))
-            .await
-            .map_err(err)?;
+        let image =
+            tauri::async_runtime::spawn_blocking(move || read_library_image(&dirs, &lookup_id))
+                .await
+                .map_err(err)?;
         progress.advance(IMAGE_UNITS);
         let Some(image) = image else { continue };
         sqlx::query(
@@ -1797,7 +1857,9 @@ fn read_library_image(dirs: &GifDirs, id: &str) -> Option<LibraryImage> {
         .find_map(|dir| gifcache::hit_on_disk(dir, id))?;
     let bytes = std::fs::read(&entry.path).ok()?;
     let poster = if entry.poster_path != entry.path {
-        std::fs::read(&entry.poster_path).ok().map(|b| BASE64.encode(b))
+        std::fs::read(&entry.poster_path)
+            .ok()
+            .map(|b| BASE64.encode(b))
     } else {
         None
     };
@@ -1937,7 +1999,11 @@ fn remove_stale_temps(path: &str) {
     else {
         return;
     };
-    let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    let dir = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -2084,7 +2150,10 @@ pub(crate) async fn restore_backup(path: &str) -> Result<RestoreReport, String> 
     let mut swap = || -> std::io::Result<()> {
         if has_damaged {
             std::fs::copy(path, &damaged)?;
-            std::fs::OpenOptions::new().write(true).open(&damaged)?.sync_all()?;
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(&damaged)?
+                .sync_all()?;
         }
         // The sidecars must be gone before the restored file takes the name:
         // SQLite would apply a journal it finds next to it.
@@ -2156,7 +2225,11 @@ pub async fn project_extract_media(
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
         .take(64)
         .collect();
-    let key = if key.is_empty() { "project".to_string() } else { key };
+    let key = if key.is_empty() {
+        "project".to_string()
+    } else {
+        key
+    };
     let dir = app
         .path()
         .app_data_dir()
@@ -2195,7 +2268,10 @@ fn set_mtime(path: &Path, mtime_ms: i64) -> std::io::Result<()> {
     let time = UNIX_EPOCH
         .checked_add(Duration::from_millis(mtime_ms.max(0) as u64))
         .ok_or_else(|| std::io::Error::other("modification time out of range"))?;
-    std::fs::OpenOptions::new().write(true).open(path)?.set_modified(time)
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)?
+        .set_modified(time)
 }
 
 /// One embedded sound whose original file is missing on this machine.
@@ -2248,7 +2324,16 @@ async fn extract_with(
         }
         let safe_id: String = id.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
         let target = dir.join(format!("{safe_id}-{len}-{}", safe_file_name(&name)));
-        candidates.push((sound_path, len, ExtractJob { id, target, on_disk: None, stored }));
+        candidates.push((
+            sound_path,
+            len,
+            ExtractJob {
+                id,
+                target,
+                on_disk: None,
+                stored,
+            },
+        ));
     }
     drop(rows);
 
@@ -2321,25 +2406,41 @@ mod tests {
     use super::*;
 
     fn stmt(sql: &str, params: Vec<Value>) -> Statement {
-        Statement { sql: sql.into(), params, tolerant: false }
+        Statement {
+            sql: sql.into(),
+            params,
+            tolerant: false,
+        }
     }
 
     fn tolerant(sql: &str) -> Statement {
-        Statement { sql: sql.into(), params: vec![], tolerant: true }
+        Statement {
+            sql: sql.into(),
+            params: vec![],
+            tolerant: true,
+        }
     }
 
     /// A project with the test schema and one sound per name.
     async fn project_with_sounds(dir: &Path, names: &[&str]) -> String {
         let path = dir.join("p.sninja").to_string_lossy().into_owned();
         let none = GifDirs::default();
-        commit(&path, &schema(), &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &schema(), &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         for name in names {
-            add_sound(&path, name, &CommitOptions::default()).await.unwrap();
+            add_sound(&path, name, &CommitOptions::default())
+                .await
+                .unwrap();
         }
         path
     }
 
-    async fn add_sound(path: &str, name: &str, options: &CommitOptions) -> Result<CommitReport, String> {
+    async fn add_sound(
+        path: &str,
+        name: &str,
+        options: &CommitOptions,
+    ) -> Result<CommitReport, String> {
         let insert = stmt(
             "INSERT INTO sounds (path, name) VALUES ($1, $2)",
             vec![format!("/{name}.wav").into(), name.into()],
@@ -2362,45 +2463,67 @@ mod tests {
     #[test]
     fn leading_keyword_looks_past_comments() {
         assert_eq!(leading_keyword("  select 1"), "SELECT");
-        assert_eq!(leading_keyword("-- note\n/* more */ PRAGMA journal_mode = WAL"), "PRAGMA");
+        assert_eq!(
+            leading_keyword("-- note\n/* more */ PRAGMA journal_mode = WAL"),
+            "PRAGMA"
+        );
         assert_eq!(leading_keyword("/* unterminated"), "");
         assert!(is_read_statement("WITH t AS (SELECT 1) SELECT * FROM t"));
         assert!(is_read_statement("PRAGMA table_info(sounds)"));
         assert!(!is_read_statement("PRAGMA journal_mode = WAL"));
         assert!(!is_read_statement("DELETE FROM sounds"));
         assert!(is_save_statement("INSERT INTO sounds (path) VALUES ('a')"));
-        assert!(!is_save_statement("/* x */ attach database 'other.db' AS o"));
+        assert!(!is_save_statement(
+            "/* x */ attach database 'other.db' AS o"
+        ));
     }
 
     #[tokio::test]
     async fn query_never_creates_or_modifies() {
         let dir = tempfile::tempdir().unwrap();
-        let missing = dir.path().join("nope.sninja").to_string_lossy().into_owned();
+        let missing = dir
+            .path()
+            .join("nope.sninja")
+            .to_string_lossy()
+            .into_owned();
         assert!(query(&missing, "SELECT 1", &[]).await.is_err());
         assert!(!Path::new(&missing).exists());
 
         let path = project_with_sounds(dir.path(), &["a", "b"]).await;
         let before = std::fs::read(&path).unwrap();
-        let rows = query(&path, "SELECT COUNT(*) AS n FROM sounds", &[]).await.unwrap();
+        let rows = query(&path, "SELECT COUNT(*) AS n FROM sounds", &[])
+            .await
+            .unwrap();
         assert_eq!(rows[0]["n"], 2);
         // Anything but a read is refused before it reaches the file.
         assert!(query(&path, "DELETE FROM sounds", &[]).await.is_err());
-        assert!(query(&path, "PRAGMA journal_mode = WAL", &[]).await.is_err());
+        assert!(query(&path, "PRAGMA journal_mode = WAL", &[])
+            .await
+            .is_err());
         assert_eq!(std::fs::read(&path).unwrap(), before);
         // The column listing the schema upgrade relies on still works.
-        let columns = query(&path, "PRAGMA table_info(sounds)", &[]).await.unwrap();
+        let columns = query(&path, "PRAGMA table_info(sounds)", &[])
+            .await
+            .unwrap();
         assert!(columns.iter().any(|c| c["name"] == "sound_id"));
     }
 
     #[tokio::test]
     async fn inspect_classifies_damaged_locked_missing() {
         let dir = tempfile::tempdir().unwrap();
-        let missing = dir.path().join("nope.sninja").to_string_lossy().into_owned();
+        let missing = dir
+            .path()
+            .join("nope.sninja")
+            .to_string_lossy()
+            .into_owned();
         assert_eq!(inspect(&missing).await.status, ProjectStatus::Missing);
 
         let garbage = dir.path().join("garbage.sninja");
         std::fs::write(&garbage, vec![7u8; 8192]).unwrap();
-        assert_eq!(inspect(&garbage.to_string_lossy()).await.status, ProjectStatus::Damaged);
+        assert_eq!(
+            inspect(&garbage.to_string_lossy()).await.status,
+            ProjectStatus::Damaged
+        );
 
         let path = project_with_sounds(dir.path(), &["a", "b"]).await;
         let healthy = inspect(&path).await;
@@ -2412,12 +2535,18 @@ mod tests {
         let bytes = std::fs::read(&path).unwrap();
         let cut = dir.path().join("cut.sninja");
         std::fs::write(&cut, &bytes[..bytes.len() / 2 + 100]).unwrap();
-        assert_eq!(inspect(&cut.to_string_lossy()).await.status, ProjectStatus::Damaged);
+        assert_eq!(
+            inspect(&cut.to_string_lossy()).await.status,
+            ProjectStatus::Damaged
+        );
 
         // Held by another program: the file is fine and must not be reported
         // as damaged (that would offer to replace it by its backup).
         let mut other = connect_write(&path).await.unwrap();
-        sqlx::query("BEGIN EXCLUSIVE").execute(&mut other).await.unwrap();
+        sqlx::query("BEGIN EXCLUSIVE")
+            .execute(&mut other)
+            .await
+            .unwrap();
         let held = inspect(&path).await;
         sqlx::query("ROLLBACK").execute(&mut other).await.unwrap();
         let _ = other.close().await;
@@ -2432,29 +2561,47 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let none = GifDirs::default();
-        let mut statements =
-            vec![stmt("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)", vec![])];
+        let mut statements = vec![stmt(
+            "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)",
+            vec![],
+        )];
         for i in 0..2000 {
             statements.push(stmt(
                 "INSERT INTO settings (key, value) VALUES ($1, $2)",
                 vec![format!("key{i}").into(), "x".repeat(500).into()],
             ));
         }
-        commit(&path, &statements, &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &statements, &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         let committed = std::fs::read(&path).unwrap();
 
         // A save that got as far as writing pages into the file, then "crashed":
         // the file and its journal are copied away while the transaction is open.
         let mut writer = connect_write(&path).await.unwrap();
-        sqlx::query("PRAGMA cache_size = 5").execute(&mut writer).await.unwrap();
+        sqlx::query("PRAGMA cache_size = 5")
+            .execute(&mut writer)
+            .await
+            .unwrap();
         sqlx::query("BEGIN").execute(&mut writer).await.unwrap();
-        sqlx::query("UPDATE settings SET value = 'half-written'").execute(&mut writer).await.unwrap();
-        let crashed = dir.path().join("crashed.sninja").to_string_lossy().into_owned();
+        sqlx::query("UPDATE settings SET value = 'half-written'")
+            .execute(&mut writer)
+            .await
+            .unwrap();
+        let crashed = dir
+            .path()
+            .join("crashed.sninja")
+            .to_string_lossy()
+            .into_owned();
         std::fs::copy(&path, &crashed).unwrap();
         std::fs::copy(format!("{path}-journal"), format!("{crashed}-journal")).unwrap();
         sqlx::query("ROLLBACK").execute(&mut writer).await.unwrap();
         let _ = writer.close().await;
-        assert_ne!(std::fs::read(&crashed).unwrap(), committed, "nothing was spilled to the file");
+        assert_ne!(
+            std::fs::read(&crashed).unwrap(),
+            committed,
+            "nothing was spilled to the file"
+        );
 
         let report = inspect(&crashed).await;
 
@@ -2479,10 +2626,16 @@ mod tests {
         assert!(opened.is_some());
 
         // A second instance saves in between.
-        add_sound(&path, "other-instance", &CommitOptions::default()).await.unwrap();
+        add_sound(&path, "other-instance", &CommitOptions::default())
+            .await
+            .unwrap();
         let on_disk = std::fs::read(&path).unwrap();
 
-        let stale = CommitOptions { expected_stamp: opened, backup: true, ..Default::default() };
+        let stale = CommitOptions {
+            expected_stamp: opened,
+            backup: true,
+            ..Default::default()
+        };
         let refused = add_sound(&path, "mine", &stale).await.unwrap_err();
         assert!(refused.starts_with(PROJECT_CHANGED), "{refused}");
         // Nothing was written: not the row, and no backup of the foreign state.
@@ -2491,16 +2644,32 @@ mod tests {
         assert!(!Path::new(&format!("{path}.bak.partial")).exists());
 
         // With the current stamp the save goes through and hands back the next one.
-        let current = CommitOptions { expected_stamp: inspect(&path).await.stamp, ..Default::default() };
+        let current = CommitOptions {
+            expected_stamp: inspect(&path).await.stamp,
+            ..Default::default()
+        };
         let report = add_sound(&path, "mine", &current).await.unwrap();
         assert_eq!(count(&path, "sounds").await, 3);
-        let next = CommitOptions { expected_stamp: report.stamp, ..Default::default() };
+        let next = CommitOptions {
+            expected_stamp: report.stamp,
+            ..Default::default()
+        };
         add_sound(&path, "mine-too", &next).await.unwrap();
 
         // A stamp for a file that has since vanished does not recreate it.
-        let gone = dir.path().join("gone.sninja").to_string_lossy().into_owned();
-        let expecting = CommitOptions { expected_stamp: report.stamp, ..Default::default() };
-        assert!(add_sound(&gone, "x", &expecting).await.unwrap_err().starts_with(PROJECT_CHANGED));
+        let gone = dir
+            .path()
+            .join("gone.sninja")
+            .to_string_lossy()
+            .into_owned();
+        let expecting = CommitOptions {
+            expected_stamp: report.stamp,
+            ..Default::default()
+        };
+        assert!(add_sound(&gone, "x", &expecting)
+            .await
+            .unwrap_err()
+            .starts_with(PROJECT_CHANGED));
         assert!(!Path::new(&gone).exists());
     }
 
@@ -2516,7 +2685,12 @@ mod tests {
             "-- tidy up\nVACUUM".to_owned(),
         ] {
             let batch = [stmt("DELETE FROM sounds", vec![]), stmt(&sql, vec![])];
-            assert!(commit(&path, &batch, &CommitOptions::default(), &none).await.is_err(), "{sql}");
+            assert!(
+                commit(&path, &batch, &CommitOptions::default(), &none)
+                    .await
+                    .is_err(),
+                "{sql}"
+            );
         }
         assert_eq!(count(&path, "sounds").await, 1);
         assert!(!Path::new(&other).exists());
@@ -2527,7 +2701,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let none = GifDirs::default();
-        let with_backup = CommitOptions { backup: true, ..Default::default() };
+        let with_backup = CommitOptions {
+            backup: true,
+            ..Default::default()
+        };
 
         let first = commit(&path, &schema(), &with_backup, &none).await.unwrap();
         assert_eq!(first.backup, BackupOutcome::SkippedNew);
@@ -2539,7 +2716,9 @@ mod tests {
         // The backup is the project as it was before this save.
         assert_eq!(count(&format!("{path}.bak"), "sounds").await, 0);
 
-        let plain = add_sound(&path, "b", &CommitOptions::default()).await.unwrap();
+        let plain = add_sound(&path, "b", &CommitOptions::default())
+            .await
+            .unwrap();
         assert_eq!(plain.backup, BackupOutcome::NotRequested);
     }
 
@@ -2559,7 +2738,10 @@ mod tests {
 
         let plan = plan_embed(sounds, &HashMap::new(), 1_000);
 
-        assert_eq!(plan.jobs.iter().map(|j| j.id.as_str()).collect::<Vec<_>>(), ["small"]);
+        assert_eq!(
+            plan.jobs.iter().map(|j| j.id.as_str()).collect::<Vec<_>>(),
+            ["small"]
+        );
         assert_eq!(plan.oversized, [text(&large)]);
         assert_eq!(plan.missing, [text(&dir.path().join("gone.wav"))]);
     }
@@ -2568,7 +2750,11 @@ mod tests {
     async fn copy_keeps_target_on_failure() {
         let dir = tempfile::tempdir().unwrap();
         let src = project_with_sounds(dir.path(), &["a", "b"]).await;
-        let dst = dir.path().join("copy.sninja").to_string_lossy().into_owned();
+        let dst = dir
+            .path()
+            .join("copy.sninja")
+            .to_string_lossy()
+            .into_owned();
         std::fs::write(&dst, b"what was there before").unwrap();
 
         // Something occupies the name the copy is built under, so it cannot be written.
@@ -2587,7 +2773,10 @@ mod tests {
     async fn restore_keeps_damaged_and_sidecars_and_bak_untouched() {
         let dir = tempfile::tempdir().unwrap();
         let path = project_with_sounds(dir.path(), &["a"]).await;
-        let with_backup = CommitOptions { backup: true, ..Default::default() };
+        let with_backup = CommitOptions {
+            backup: true,
+            ..Default::default()
+        };
         add_sound(&path, "b", &with_backup).await.unwrap();
         let backup = format!("{path}.bak");
         let backup_bytes = std::fs::read(&backup).unwrap();
@@ -2604,7 +2793,10 @@ mod tests {
         assert_eq!(count(&path, "sounds").await, 1);
         assert!(report.stamp.is_some());
         // The damaged file was set aside, not deleted, sidecar included.
-        assert_eq!(std::fs::read(&report.damaged_path).unwrap(), vec![9u8; 6000]);
+        assert_eq!(
+            std::fs::read(&report.damaged_path).unwrap(),
+            vec![9u8; 6000]
+        );
         assert!(Path::new(&format!("{}-journal", report.damaged_path)).exists());
         // The backup itself was only read.
         assert_eq!(std::fs::read(&backup).unwrap(), backup_bytes);
@@ -2631,7 +2823,10 @@ mod tests {
         assert!(leftovers.is_empty(), "{leftovers:?}");
 
         std::fs::remove_file(&backup).unwrap();
-        assert!(restore_backup(&path).await.unwrap_err().contains("No backup"));
+        assert!(restore_backup(&path)
+            .await
+            .unwrap_err()
+            .contains("No backup"));
     }
 
     fn schema() -> Vec<Statement> {
@@ -2662,10 +2857,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let none = GifDirs::default();
-        commit(&path, &schema(), &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &schema(), &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         commit(
             &path,
-            &[stmt("INSERT INTO sounds (path, name) VALUES ($1, $2)", vec!["/a.wav".into(), "A".into()])],
+            &[stmt(
+                "INSERT INTO sounds (path, name) VALUES ($1, $2)",
+                vec!["/a.wav".into(), "A".into()],
+            )],
             &CommitOptions::default(),
             &none,
         )
@@ -2691,7 +2891,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let none = GifDirs::default();
-        commit(&path, &schema(), &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &schema(), &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         commit(
             &path,
             &[
@@ -2714,14 +2916,19 @@ mod tests {
         assert!(fresh.ok && fresh.is_new && !fresh.exists);
 
         let none = GifDirs::default();
-        commit(&path, &schema(), &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &schema(), &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         let legacy = inspect(&path).await;
         assert!(legacy.ok && !legacy.is_new);
         assert_eq!(legacy.format_version, None);
 
         commit(
             &path,
-            &[stmt("INSERT INTO settings (key, value) VALUES ('formatVersion', $1)", vec!["2".into()])],
+            &[stmt(
+                "INSERT INTO settings (key, value) VALUES ('formatVersion', $1)",
+                vec!["2".into()],
+            )],
             &CommitOptions::default(),
             &none,
         )
@@ -2747,14 +2954,23 @@ mod tests {
         let audio = dir.path().join("kick.wav");
         std::fs::write(&audio, b"RIFFdata").unwrap();
         let none = GifDirs::default();
-        commit(&path, &schema(), &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &schema(), &CommitOptions::default(), &none)
+            .await
+            .unwrap();
 
-        let embed = CommitOptions { embed_audio: Some(true), ..Default::default() };
+        let embed = CommitOptions {
+            embed_audio: Some(true),
+            ..Default::default()
+        };
         let report = commit(
             &path,
             &[stmt(
                 "INSERT INTO sounds (path, name, sound_id) VALUES ($1, $2, $3)",
-                vec![audio.to_string_lossy().into_owned().into(), "Kick".into(), "abcd1234".into()],
+                vec![
+                    audio.to_string_lossy().into_owned().into(),
+                    "Kick".into(),
+                    "abcd1234".into(),
+                ],
             )],
             &embed,
             &none,
@@ -2780,7 +2996,10 @@ mod tests {
         assert!(keep.missing_audio.is_empty());
         assert_eq!(count(&path, "media").await, 1);
 
-        let drop = CommitOptions { embed_audio: Some(false), ..Default::default() };
+        let drop = CommitOptions {
+            embed_audio: Some(false),
+            ..Default::default()
+        };
         commit(&path, &[], &drop, &none).await.unwrap();
         assert_eq!(count(&path, "media").await, 0);
     }
@@ -2789,7 +3008,10 @@ mod tests {
     async fn gifs_move_to_the_library_and_back() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
-        let dirs = GifDirs { library: Some(dir.path().join("lib")), cache: None };
+        let dirs = GifDirs {
+            library: Some(dir.path().join("lib")),
+            cache: None,
+        };
         let mut setup = schema();
         setup.push(stmt(
             "CREATE TABLE gif_blobs (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, poster TEXT, byte_len INTEGER)",
@@ -2803,14 +3025,22 @@ mod tests {
             "INSERT INTO sounds (path, name, sound_id, gif_id) VALUES ('/a.wav', 'A', 'aaaaaaaa', 'abc123')",
             vec![],
         ));
-        commit(&path, &setup, &CommitOptions::default(), &dirs).await.unwrap();
+        commit(&path, &setup, &CommitOptions::default(), &dirs)
+            .await
+            .unwrap();
 
-        let out = CommitOptions { embed_gifs: Some(false), ..Default::default() };
+        let out = CommitOptions {
+            embed_gifs: Some(false),
+            ..Default::default()
+        };
         commit(&path, &[], &out, &dirs).await.unwrap();
         assert_eq!(count(&path, "gif_blobs").await, 0);
         assert!(dir.path().join("lib").join("abc123.gif").is_file());
 
-        let back = CommitOptions { embed_gifs: Some(true), ..Default::default() };
+        let back = CommitOptions {
+            embed_gifs: Some(true),
+            ..Default::default()
+        };
         commit(&path, &[], &back, &dirs).await.unwrap();
         assert_eq!(count(&path, "gif_blobs").await, 1);
     }
@@ -2819,11 +3049,18 @@ mod tests {
     async fn copy_project_produces_an_independent_file() {
         let dir = tempfile::tempdir().unwrap();
         let src = dir.path().join("a.sninja").to_string_lossy().into_owned();
-        let dst = dir.path().join("sub").join("b's copy.sninja").to_string_lossy().into_owned();
+        let dst = dir
+            .path()
+            .join("sub")
+            .join("b's copy.sninja")
+            .to_string_lossy()
+            .into_owned();
         let none = GifDirs::default();
         let mut setup = schema();
         setup.push(stmt("INSERT INTO tabs (name) VALUES ('Lolli')", vec![]));
-        commit(&src, &setup, &CommitOptions::default(), &none).await.unwrap();
+        commit(&src, &setup, &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         copy_project(&src, &dst).await.unwrap();
         assert_eq!(count(&dst, "tabs").await, 1);
         // Overwriting an existing destination works too.
@@ -2839,7 +3076,10 @@ mod tests {
         commit(
             &path,
             &[
-                stmt("CREATE TABLE t (i INTEGER, r REAL, s TEXT, n TEXT, b INTEGER)", vec![]),
+                stmt(
+                    "CREATE TABLE t (i INTEGER, r REAL, s TEXT, n TEXT, b INTEGER)",
+                    vec![],
+                ),
                 stmt(
                     "INSERT INTO t (i, r, s, n, b) VALUES ($1, $2, $3, $4, $5)",
                     vec![7.into(), 2.5.into(), "x".into(), Value::Null, true.into()],
@@ -2850,9 +3090,13 @@ mod tests {
         )
         .await
         .unwrap();
-        let rows = query(&path, "SELECT i, r, s, n, b, COUNT(*) AS c FROM t WHERE s = $1", &["x".into()])
-            .await
-            .unwrap();
+        let rows = query(
+            &path,
+            "SELECT i, r, s, n, b, COUNT(*) AS c FROM t WHERE s = $1",
+            &["x".into()],
+        )
+        .await
+        .unwrap();
         assert_eq!(
             Value::Object(rows[0].clone()),
             serde_json::json!({ "i": 7, "r": 2.5, "s": "x", "n": null, "b": 1, "c": 1 })
@@ -2868,7 +3112,11 @@ mod tests {
         // A project as an older build left it when it was killed: WAL journal,
         // the changes still in the sidecar. Closing the connection would merge
         // the sidecar, so the pair is copied while the connection is open.
-        let live = dir.path().join("live.sninja").to_string_lossy().into_owned();
+        let live = dir
+            .path()
+            .join("live.sninja")
+            .to_string_lossy()
+            .into_owned();
         let mut old = SqliteConnectOptions::new()
             .filename(&live)
             .create_if_missing(true)
@@ -2876,9 +3124,18 @@ mod tests {
             .connect()
             .await
             .unwrap();
-        sqlx::query("PRAGMA wal_autocheckpoint = 0").execute(&mut old).await.unwrap();
-        sqlx::query("CREATE TABLE tabs (name TEXT PRIMARY KEY)").execute(&mut old).await.unwrap();
-        sqlx::query("INSERT INTO tabs (name) VALUES ('Lolli')").execute(&mut old).await.unwrap();
+        sqlx::query("PRAGMA wal_autocheckpoint = 0")
+            .execute(&mut old)
+            .await
+            .unwrap();
+        sqlx::query("CREATE TABLE tabs (name TEXT PRIMARY KEY)")
+            .execute(&mut old)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO tabs (name) VALUES ('Lolli')")
+            .execute(&mut old)
+            .await
+            .unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         std::fs::copy(&live, &path).unwrap();
         std::fs::copy(format!("{live}-wal"), format!("{path}-wal")).unwrap();
@@ -2886,15 +3143,26 @@ mod tests {
         assert!(std::fs::metadata(format!("{path}-wal")).is_ok_and(|m| m.len() > 0));
 
         // Reading sees what is parked in the sidecar, and leaves the file as it is.
-        let rows = query(&path, "SELECT COUNT(*) AS n FROM tabs", &[]).await.unwrap();
+        let rows = query(&path, "SELECT COUNT(*) AS n FROM tabs", &[])
+            .await
+            .unwrap();
         assert_eq!(rows[0]["n"], 1);
-        assert_eq!(inspect(&path).await.stamp, None, "a WAL file has no usable stamp");
+        assert_eq!(
+            inspect(&path).await.stamp,
+            None,
+            "a WAL file has no usable stamp"
+        );
 
         // The first save folds the sidecar in. Its backup is taken after that,
         // so it holds the row that only existed in the sidecar.
-        let with_backup = CommitOptions { backup: true, ..Default::default() };
+        let with_backup = CommitOptions {
+            backup: true,
+            ..Default::default()
+        };
         let insert = stmt("INSERT INTO tabs (name) VALUES ('Second')", vec![]);
-        let report = commit(&path, &[insert], &with_backup, &GifDirs::default()).await.unwrap();
+        let report = commit(&path, &[insert], &with_backup, &GifDirs::default())
+            .await
+            .unwrap();
         assert_eq!(report.backup, BackupOutcome::Written);
         assert!(report.stamp.is_some());
         assert!(!std::fs::metadata(format!("{path}-wal")).is_ok_and(|m| m.len() > 0));
@@ -2915,7 +3183,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let none = GifDirs::default();
-        commit(&path, &schema(), &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &schema(), &CommitOptions::default(), &none)
+            .await
+            .unwrap();
 
         let mut statements = Vec::new();
         for i in 0..40 {
@@ -2938,7 +3208,9 @@ mod tests {
             ..Default::default()
         };
         let (progress, events) = recording_progress(&path);
-        let report = commit_with(&path, &statements, &options, &none, &progress).await.unwrap();
+        let report = commit_with(&path, &statements, &options, &none, &progress)
+            .await
+            .unwrap();
         assert_eq!(report.embedded_audio, 40);
         assert!(report.backup_written);
 
@@ -2970,7 +3242,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let (progress, events) = recording_progress(&path);
-        let options = CommitOptions { progress: true, ..Default::default() };
+        let options = CommitOptions {
+            progress: true,
+            ..Default::default()
+        };
         let failed = commit_with(
             &path,
             &[stmt("INSERT INTO no_such_table (x) VALUES (1)", vec![])],
@@ -2989,9 +3264,15 @@ mod tests {
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let none = Progress::none();
         assert!(!none.enabled());
-        commit_with(&path, &schema(), &CommitOptions::default(), &GifDirs::default(), &none)
-            .await
-            .unwrap();
+        commit_with(
+            &path,
+            &schema(),
+            &CommitOptions::default(),
+            &GifDirs::default(),
+            &none,
+        )
+        .await
+        .unwrap();
         // The options default keeps reporting off for existing callers.
         let parsed: CommitOptions = serde_json::from_str(r#"{"backup":true}"#).unwrap();
         assert!(!parsed.progress);
@@ -3016,7 +3297,12 @@ mod tests {
         let (progress, events) = recording_progress("p");
         progress.plan(Phase::Board, 100);
         progress.begin(Phase::Board);
-        progress.state.as_ref().unwrap().done.store(90, Ordering::Relaxed);
+        progress
+            .state
+            .as_ref()
+            .unwrap()
+            .done
+            .store(90, Ordering::Relaxed);
         progress.begin(Phase::Audio);
         // The audio phase finds far more work than the estimate assumed.
         progress.plan(Phase::Audio, 1_000);
@@ -3032,7 +3318,9 @@ mod tests {
         let src = dir.path().join("p.sninja");
         let dst = dir.path().join("p.sninja.bak");
         // Larger than two chunks and not a multiple of the chunk size.
-        let data: Vec<u8> = (0..2 * BACKUP_CHUNK_BYTES + 12_345).map(|i| (i % 251) as u8).collect();
+        let data: Vec<u8> = (0..2 * BACKUP_CHUNK_BYTES + 12_345)
+            .map(|i| (i % 251) as u8)
+            .collect();
         std::fs::write(&src, &data).unwrap();
         std::fs::write(&dst, b"previous backup").unwrap();
 
@@ -3052,7 +3340,10 @@ mod tests {
         let dst = dir.path().join("p.sninja.bak");
         std::fs::write(&src, b"small project").unwrap();
         let mut reported = Vec::new();
-        backup_file(&src, &dst, BACKUP_CHUNKED_MIN_BYTES, |bytes| reported.push(bytes)).unwrap();
+        backup_file(&src, &dst, BACKUP_CHUNKED_MIN_BYTES, |bytes| {
+            reported.push(bytes)
+        })
+        .unwrap();
         assert_eq!(std::fs::read(&dst).unwrap(), b"small project");
         assert_eq!(reported, [13]);
     }
@@ -3073,17 +3364,26 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let none = GifDirs::default();
-        commit(&path, &schema(), &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &schema(), &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         let mut statements = Vec::new();
         for name in ["kick", "snare"] {
             let audio = dir.path().join(format!("{name}.wav"));
             std::fs::write(&audio, format!("RIFF{name}")).unwrap();
             statements.push(stmt(
                 "INSERT INTO sounds (path, name, sound_id) VALUES ($1, $2, $3)",
-                vec![audio.to_string_lossy().into_owned().into(), name.into(), format!("id{name}").into()],
+                vec![
+                    audio.to_string_lossy().into_owned().into(),
+                    name.into(),
+                    format!("id{name}").into(),
+                ],
             ));
         }
-        let embed = CommitOptions { embed_audio: Some(true), ..Default::default() };
+        let embed = CommitOptions {
+            embed_audio: Some(true),
+            ..Default::default()
+        };
         commit(&path, &statements, &embed, &none).await.unwrap();
         // "Other machine": the original files are gone.
         for name in ["kick", "snare"] {
@@ -3156,12 +3456,17 @@ mod tests {
                 vec![],
             ),
         ];
-        commit(&path, &fill, &CommitOptions::default(), &GifDirs::default()).await.unwrap();
+        commit(&path, &fill, &CommitOptions::default(), &GifDirs::default())
+            .await
+            .unwrap();
         path
     }
 
     fn expecting(stamp: Option<ProjectStamp>) -> CommitOptions {
-        CommitOptions { expected_stamp: stamp, ..Default::default() }
+        CommitOptions {
+            expected_stamp: stamp,
+            ..Default::default()
+        }
     }
 
     #[tokio::test]
@@ -3169,16 +3474,25 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         // The very first save creates the file.
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
-        let first = commit(&path, &schema(), &CommitOptions::default(), &GifDirs::default())
-            .await
-            .unwrap();
+        let first = commit(
+            &path,
+            &schema(),
+            &CommitOptions::default(),
+            &GifDirs::default(),
+        )
+        .await
+        .unwrap();
         assert_eq!(first.stamp, stamp_of(&path));
         assert_ne!(first.stamp.unwrap().save_id, 0);
 
         // Every later save can be chained on the stamp of the one before.
         let mut stamp = first.stamp;
         for (i, backup) in [false, true, false].into_iter().enumerate() {
-            let options = CommitOptions { expected_stamp: stamp, backup, ..Default::default() };
+            let options = CommitOptions {
+                expected_stamp: stamp,
+                backup,
+                ..Default::default()
+            };
             let report = add_sound(&path, &format!("s{i}"), &options).await.unwrap();
             assert_eq!(report.stamp, stamp_of(&path), "save {i}");
             assert_ne!(report.stamp.unwrap().save_id, stamp.unwrap().save_id);
@@ -3188,19 +3502,32 @@ mod tests {
         // A save that shrinks the file afterwards reports the shrunk file.
         let audio = dir.path().join("kick.wav");
         std::fs::write(&audio, vec![7u8; 300_000]).unwrap();
-        let embed = CommitOptions { expected_stamp: stamp, embed_audio: Some(true), ..Default::default() };
+        let embed = CommitOptions {
+            expected_stamp: stamp,
+            embed_audio: Some(true),
+            ..Default::default()
+        };
         let add = stmt(
             "INSERT INTO sounds (path, name, sound_id) VALUES ($1, 'kick', 'kick0001')",
             vec![audio.to_string_lossy().into_owned().into()],
         );
-        let stored = commit(&path, &[add], &embed, &GifDirs::default()).await.unwrap();
+        let stored = commit(&path, &[add], &embed, &GifDirs::default())
+            .await
+            .unwrap();
         assert_eq!(stored.embedded_audio, 1);
-        let drop_audio =
-            CommitOptions { expected_stamp: stored.stamp, embed_audio: Some(false), ..Default::default() };
-        let shrunk = commit(&path, &[], &drop_audio, &GifDirs::default()).await.unwrap();
+        let drop_audio = CommitOptions {
+            expected_stamp: stored.stamp,
+            embed_audio: Some(false),
+            ..Default::default()
+        };
+        let shrunk = commit(&path, &[], &drop_audio, &GifDirs::default())
+            .await
+            .unwrap();
         assert_eq!(shrunk.stamp, stamp_of(&path));
         assert!(shrunk.stamp.unwrap().size < stored.stamp.unwrap().size);
-        add_sound(&path, "after", &expecting(shrunk.stamp)).await.unwrap();
+        add_sound(&path, "after", &expecting(shrunk.stamp))
+            .await
+            .unwrap();
     }
 
     /// Two copies of one project, each saved once. Size and SQLite's change
@@ -3209,20 +3536,33 @@ mod tests {
     async fn stamp_tells_diverged_copies_apart() {
         let dir = tempfile::tempdir().unwrap();
         let path = project_with_sounds(dir.path(), &["a"]).await;
-        let other = dir.path().join("other.sninja").to_string_lossy().into_owned();
+        let other = dir
+            .path()
+            .join("other.sninja")
+            .to_string_lossy()
+            .into_owned();
         std::fs::copy(&path, &other).unwrap();
         let opened = inspect(&path).await.stamp;
 
         let mine = add_sound(&path, "mine1", &expecting(opened)).await.unwrap();
-        add_sound(&other, "them1", &CommitOptions::default()).await.unwrap();
+        add_sound(&other, "them1", &CommitOptions::default())
+            .await
+            .unwrap();
         // A sync tool replaces this machine's file with the other machine's.
         std::fs::copy(&other, &path).unwrap();
         let (kept, synced) = (mine.stamp.unwrap(), stamp_of(&path).unwrap());
-        assert_eq!((kept.size, kept.change_counter), (synced.size, synced.change_counter));
+        assert_eq!(
+            (kept.size, kept.change_counter),
+            (synced.size, synced.change_counter)
+        );
 
-        let refused = add_sound(&path, "mine2", &expecting(mine.stamp)).await.unwrap_err();
+        let refused = add_sound(&path, "mine2", &expecting(mine.stamp))
+            .await
+            .unwrap_err();
         assert!(refused.starts_with(PROJECT_CHANGED), "{refused}");
-        let names = query(&path, "SELECT name FROM sounds ORDER BY name", &[]).await.unwrap();
+        let names = query(&path, "SELECT name FROM sounds ORDER BY name", &[])
+            .await
+            .unwrap();
         assert_eq!(names.len(), 2);
         assert_eq!(names[1]["name"], "them1");
     }
@@ -3236,21 +3576,27 @@ mod tests {
         let opened = inspect(&path).await.stamp;
 
         let mut other = connect_write(&path).await.unwrap();
-        sqlx::query("BEGIN EXCLUSIVE").execute(&mut other).await.unwrap();
+        sqlx::query("BEGIN EXCLUSIVE")
+            .execute(&mut other)
+            .await
+            .unwrap();
         sqlx::query("INSERT INTO sounds (path, name) VALUES ('/foreign.wav', 'foreign')")
             .execute(&mut other)
             .await
             .unwrap();
 
         let target = path.clone();
-        let save = tokio::spawn(async move { add_sound(&target, "mine", &expecting(opened)).await });
+        let save =
+            tokio::spawn(async move { add_sound(&target, "mine", &expecting(opened)).await });
         tokio::time::sleep(Duration::from_millis(800)).await;
         sqlx::query("COMMIT").execute(&mut other).await.unwrap();
         let _ = other.close().await;
 
         let refused = save.await.unwrap().unwrap_err();
         assert!(refused.starts_with(PROJECT_CHANGED), "{refused}");
-        let names = query(&path, "SELECT name FROM sounds ORDER BY name", &[]).await.unwrap();
+        let names = query(&path, "SELECT name FROM sounds ORDER BY name", &[])
+            .await
+            .unwrap();
         assert_eq!(names.len(), 2);
         assert_eq!(names[1]["name"], "foreign");
     }
@@ -3311,17 +3657,29 @@ mod tests {
 
         // What a save really sends still goes through.
         let fine = [
-            stmt("  -- note\n INSERT INTO sounds (path, name) VALUES ('/c;d.wav', 'c;d')", vec![]),
+            stmt(
+                "  -- note\n INSERT INTO sounds (path, name) VALUES ('/c;d.wav', 'c;d')",
+                vec![],
+            ),
             stmt("ALTER TABLE sounds ADD COLUMN extra TEXT;", vec![]),
         ];
-        commit(&path, &fine, &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &fine, &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         assert_eq!(count(&path, "sounds").await, 3);
 
         // Queries: one read at a time, and only the one PRAGMA.
-        for refused in ["SELECT 1; SELECT 2", "PRAGMA journal_mode = WAL -- table_info", "PRAGMA user_version"] {
+        for refused in [
+            "SELECT 1; SELECT 2",
+            "PRAGMA journal_mode = WAL -- table_info",
+            "PRAGMA user_version",
+        ] {
             assert!(query(&path, refused, &[]).await.is_err(), "{refused}");
         }
-        assert!(!query(&path, " PRAGMA  table_info (sounds)", &[]).await.unwrap().is_empty());
+        assert!(!query(&path, " PRAGMA  table_info (sounds)", &[])
+            .await
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]
@@ -3347,7 +3705,11 @@ mod tests {
     #[tokio::test]
     async fn stat_tells_nothing_there_from_cannot_tell() {
         let dir = tempfile::tempdir().unwrap();
-        let missing = dir.path().join("none.sninja").to_string_lossy().into_owned();
+        let missing = dir
+            .path()
+            .join("none.sninja")
+            .to_string_lossy()
+            .into_owned();
         let found = stat(&missing).unwrap();
         assert!(!found.exists && found.stamp.is_none());
 
@@ -3373,7 +3735,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = big_project(dir.path(), 400).await;
         let backup = format!("{path}.bak");
-        let with_backup = CommitOptions { backup: true, ..Default::default() };
+        let with_backup = CommitOptions {
+            backup: true,
+            ..Default::default()
+        };
         add_sound(&path, "b", &with_backup).await.unwrap();
         assert_eq!(quick_check(&backup).await, "ok");
         let good_backup = std::fs::read(&backup).unwrap();
@@ -3404,12 +3769,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = project_with_sounds(dir.path(), &["a"]).await;
         let backup = format!("{path}.bak");
-        let with_backup = CommitOptions { backup: true, ..Default::default() };
+        let with_backup = CommitOptions {
+            backup: true,
+            ..Default::default()
+        };
         add_sound(&path, "b", &with_backup).await.unwrap();
         let first_backup = std::fs::read(&backup).unwrap();
 
         let failing = stmt("INSERT INTO no_such_table (x) VALUES (1)", vec![]);
-        assert!(commit(&path, &[failing], &with_backup, &GifDirs::default()).await.is_err());
+        assert!(commit(&path, &[failing], &with_backup, &GifDirs::default())
+            .await
+            .is_err());
         assert_eq!(std::fs::read(&backup).unwrap(), first_backup);
         assert!(!partial_backup_path(Path::new(&backup)).exists());
     }
@@ -3418,8 +3788,19 @@ mod tests {
     async fn restore_refuses_a_healthy_project() {
         let dir = tempfile::tempdir().unwrap();
         let path = project_with_sounds(dir.path(), &["a"]).await;
-        add_sound(&path, "b", &CommitOptions { backup: true, ..Default::default() }).await.unwrap();
-        add_sound(&path, "c", &CommitOptions::default()).await.unwrap();
+        add_sound(
+            &path,
+            "b",
+            &CommitOptions {
+                backup: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        add_sound(&path, "c", &CommitOptions::default())
+            .await
+            .unwrap();
         let before = std::fs::read(&path).unwrap();
 
         let refused = restore_backup(&path).await.unwrap_err();
@@ -3448,9 +3829,15 @@ mod tests {
         let dst_before = std::fs::read(&dst).unwrap();
 
         let mut other = connect_write(&path).await.unwrap();
-        sqlx::query("PRAGMA cache_size = 5").execute(&mut other).await.unwrap();
+        sqlx::query("PRAGMA cache_size = 5")
+            .execute(&mut other)
+            .await
+            .unwrap();
         sqlx::query("BEGIN").execute(&mut other).await.unwrap();
-        sqlx::query("UPDATE junk SET tag = 'uncommitted'").execute(&mut other).await.unwrap();
+        sqlx::query("UPDATE junk SET tag = 'uncommitted'")
+            .execute(&mut other)
+            .await
+            .unwrap();
         assert!(std::fs::metadata(format!("{path}-journal")).is_ok_and(|m| m.len() > 0));
 
         let refused = copy_project(&path, &dst).await;
@@ -3467,7 +3854,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = project_with_sounds(dir.path(), &["a"]).await;
         let mut other = connect_write(&path).await.unwrap();
-        sqlx::query("BEGIN IMMEDIATE").execute(&mut other).await.unwrap();
+        sqlx::query("BEGIN IMMEDIATE")
+            .execute(&mut other)
+            .await
+            .unwrap();
         sqlx::query("INSERT INTO sounds (path, name) VALUES ('/x.wav', 'x')")
             .execute(&mut other)
             .await
@@ -3484,7 +3874,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("p.sninja").to_string_lossy().into_owned();
         let none = GifDirs::default();
-        commit(&path, &schema(), &CommitOptions::default(), &none).await.unwrap();
+        commit(&path, &schema(), &CommitOptions::default(), &none)
+            .await
+            .unwrap();
         let mut add = Vec::new();
         for id in ["kick0001", "snare001"] {
             let audio = dir.path().join(format!("{id}.wav"));
@@ -3494,7 +3886,10 @@ mod tests {
                 vec![audio.to_string_lossy().into_owned().into(), id.into()],
             ));
         }
-        let embed = CommitOptions { embed_audio: Some(true), ..Default::default() };
+        let embed = CommitOptions {
+            embed_audio: Some(true),
+            ..Default::default()
+        };
         commit(&path, &add, &embed, &none).await.unwrap();
         // Both files vanish from where the project remembers them.
         for id in ["kick0001", "snare001"] {
@@ -3538,7 +3933,9 @@ mod tests {
             let file = dir.path().join(name);
             std::fs::write(&file, b"x").unwrap();
             let handle = std::fs::OpenOptions::new().write(true).open(&file).unwrap();
-            handle.set_modified(std::time::SystemTime::now() - age).unwrap();
+            handle
+                .set_modified(std::time::SystemTime::now() - age)
+                .unwrap();
             file
         };
         let day = Duration::from_secs(24 * 60 * 60);
@@ -3553,7 +3950,9 @@ mod tests {
 
         remove_stale_temps(&project.to_string_lossy());
         assert!(!old_copy.exists() && !old_restore.exists() && !old_journal.exists());
-        assert!(running.exists() && users_file.exists() && backup.exists() && other_project.exists());
+        assert!(
+            running.exists() && users_file.exists() && backup.exists() && other_project.exists()
+        );
         // A name that merely starts like a temporary file is somebody's file.
         assert!(users_copy.exists());
     }
@@ -3571,8 +3970,13 @@ mod tests {
 
         let target = path.clone();
         let save = tokio::spawn(async move {
-            commit(&target, &[stmt(write, vec![])], &CommitOptions::default(), &GifDirs::default())
-                .await
+            commit(
+                &target,
+                &[stmt(write, vec![])],
+                &CommitOptions::default(),
+                &GifDirs::default(),
+            )
+            .await
         });
         let saved = tokio::time::timeout(Duration::from_secs(10), save).await;
         assert!(saved.expect("the save never returned").unwrap().is_err());
@@ -3590,20 +3994,37 @@ mod tests {
     #[tokio::test]
     async fn a_save_that_creates_a_project_is_refused_when_one_is_there_by_then() {
         let dir = tempfile::tempdir().unwrap();
-        let creating = CommitOptions { expect_new: true, ..Default::default() };
+        let creating = CommitOptions {
+            expect_new: true,
+            ..Default::default()
+        };
 
         // Nothing there, or an empty file: the save creates the project.
-        let fresh = dir.path().join("fresh.sninja").to_string_lossy().into_owned();
-        commit(&fresh, &schema(), &creating, &GifDirs::default()).await.unwrap();
-        let placeholder = dir.path().join("empty.sninja").to_string_lossy().into_owned();
+        let fresh = dir
+            .path()
+            .join("fresh.sninja")
+            .to_string_lossy()
+            .into_owned();
+        commit(&fresh, &schema(), &creating, &GifDirs::default())
+            .await
+            .unwrap();
+        let placeholder = dir
+            .path()
+            .join("empty.sninja")
+            .to_string_lossy()
+            .into_owned();
         std::fs::write(&placeholder, b"").unwrap();
-        commit(&placeholder, &schema(), &creating, &GifDirs::default()).await.unwrap();
+        commit(&placeholder, &schema(), &creating, &GifDirs::default())
+            .await
+            .unwrap();
 
         // A project is there after all.
         let path = project_with_sounds(dir.path(), &["a", "b"]).await;
         let before = std::fs::read(&path).unwrap();
         let wipe = [stmt("DELETE FROM sounds", vec![])];
-        let refused = commit(&path, &wipe, &creating, &GifDirs::default()).await.unwrap_err();
+        let refused = commit(&path, &wipe, &creating, &GifDirs::default())
+            .await
+            .unwrap_err();
         assert!(refused.starts_with(PROJECT_CHANGED), "{refused}");
         assert_eq!(std::fs::read(&path).unwrap(), before);
         assert_eq!(count(&path, "sounds").await, 2);
@@ -3613,10 +4034,18 @@ mod tests {
     async fn commit_refuses_a_batch_that_starts_with_an_allowed_statement() {
         let dir = tempfile::tempdir().unwrap();
         let path = project_with_sounds(dir.path(), &["a", "b"]).await;
-        let batch = [stmt("DELETE FROM sounds; PRAGMA journal_mode = WAL", vec![])];
-        assert!(commit(&path, &batch, &CommitOptions::default(), &GifDirs::default())
-            .await
-            .is_err());
+        let batch = [stmt(
+            "DELETE FROM sounds; PRAGMA journal_mode = WAL",
+            vec![],
+        )];
+        assert!(commit(
+            &path,
+            &batch,
+            &CommitOptions::default(),
+            &GifDirs::default()
+        )
+        .await
+        .is_err());
         assert_eq!(count(&path, "sounds").await, 2);
     }
 
@@ -3627,8 +4056,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = big_project(dir.path(), 400).await;
         let mut other = connect_write(&path).await.unwrap();
-        sqlx::query("BEGIN EXCLUSIVE").execute(&mut other).await.unwrap();
-        sqlx::query("UPDATE junk SET tag = 'foreign'").execute(&mut other).await.unwrap();
+        sqlx::query("BEGIN EXCLUSIVE")
+            .execute(&mut other)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE junk SET tag = 'foreign'")
+            .execute(&mut other)
+            .await
+            .unwrap();
         assert!(std::fs::metadata(format!("{path}-journal")).is_ok_and(|m| m.len() > 0));
 
         let target = path.clone();
@@ -3655,9 +4090,15 @@ mod tests {
             .await
             .unwrap();
         for statement in schema() {
-            sqlx::query(AssertSqlSafe(statement.sql)).execute(&mut old).await.unwrap();
+            sqlx::query(AssertSqlSafe(statement.sql))
+                .execute(&mut old)
+                .await
+                .unwrap();
         }
-        let options = CommitOptions { backup: true, ..Default::default() };
+        let options = CommitOptions {
+            backup: true,
+            ..Default::default()
+        };
         let refused = add_sound(&path, "new", &options).await.unwrap_err();
         let _ = old.close().await;
         assert!(refused.contains("open in another program"), "{refused}");
@@ -3670,7 +4111,10 @@ mod tests {
     async fn restore_of_a_missing_project_leaves_no_stray_journal() {
         let dir = tempfile::tempdir().unwrap();
         let path = project_with_sounds(dir.path(), &["a"]).await;
-        let options = CommitOptions { backup: true, ..Default::default() };
+        let options = CommitOptions {
+            backup: true,
+            ..Default::default()
+        };
         add_sound(&path, "b", &options).await.unwrap();
         std::fs::remove_file(&path).unwrap();
         std::fs::write(format!("{path}-journal"), b"stale").unwrap();
@@ -3681,7 +4125,12 @@ mod tests {
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
-        assert!(!names.iter().any(|n| n.contains(".damaged-") || n.ends_with("-journal")), "{names:?}");
+        assert!(
+            !names
+                .iter()
+                .any(|n| n.contains(".damaged-") || n.ends_with("-journal")),
+            "{names:?}"
+        );
         assert_eq!(count(&path, "sounds").await, 1);
     }
 }

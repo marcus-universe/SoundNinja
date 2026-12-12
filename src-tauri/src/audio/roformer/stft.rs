@@ -260,7 +260,10 @@ mod tests {
     fn reflect_pad_matches_numpy_when_pad_exceeds_length() {
         let mut out = Vec::new();
         reflect_pad(&[0.0, 1.0, 2.0, 3.0, 4.0], 3, &mut out);
-        assert_eq!(out, vec![3.0, 2.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 3.0, 2.0, 1.0]);
+        assert_eq!(
+            out,
+            vec![3.0, 2.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 3.0, 2.0, 1.0]
+        );
         reflect_pad(&[0.0, 1.0, 2.0], 5, &mut out);
         assert_eq!(
             out,

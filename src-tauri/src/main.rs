@@ -4,7 +4,10 @@
 //! The attribute below keeps Windows from opening a console window next to a
 //! release build.
 
-#![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
+#![cfg_attr(
+    all(not(debug_assertions), target_os = "windows"),
+    windows_subsystem = "windows"
+)]
 
 fn main() {
     app::run();

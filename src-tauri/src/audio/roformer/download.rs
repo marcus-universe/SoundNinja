@@ -91,8 +91,10 @@ fn read_verified(path: &Path, expected_hex: &str) -> Result<Vec<u8>, String> {
         return Ok(bytes);
     }
     let _ = fs::remove_file(path);
-    Err("The stem separation model on disk is damaged. It was removed; start again to download it."
-        .into())
+    Err(
+        "The stem separation model on disk is damaged. It was removed; start again to download it."
+            .into(),
+    )
 }
 
 /// What a finished download has to be before it becomes the model file.
@@ -220,18 +222,29 @@ mod tests {
     #[test]
     fn the_model_is_pinned_to_one_revision_and_one_checksum() {
         assert_eq!(MODEL_SHA256.len(), 64);
-        assert!(MODEL_SHA256.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
+        assert!(MODEL_SHA256
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
         // A branch name can be pointed at another file; a commit cannot.
-        let revision = MODEL_URL.split("/resolve/").nth(1).and_then(|rest| rest.split('/').next());
+        let revision = MODEL_URL
+            .split("/resolve/")
+            .nth(1)
+            .and_then(|rest| rest.split('/').next());
         let revision = revision.expect("a resolve URL");
         assert_eq!(revision.len(), 40, "{revision}");
-        assert!(revision.bytes().all(|b| b.is_ascii_hexdigit()), "{revision}");
+        assert!(
+            revision.bytes().all(|b| b.is_ascii_hexdigit()),
+            "{revision}"
+        );
     }
 
     #[test]
     fn a_download_must_have_the_exact_size_and_checksum() {
         assert_eq!(check_download(MODEL_BYTES, MODEL_SHA256), Ok(()));
-        assert_eq!(check_download(MODEL_BYTES, &MODEL_SHA256.to_uppercase()), Ok(()));
+        assert_eq!(
+            check_download(MODEL_BYTES, &MODEL_SHA256.to_uppercase()),
+            Ok(())
+        );
         assert!(check_download(MODEL_BYTES - 1, MODEL_SHA256).is_err());
         assert!(check_download(MODEL_BYTES, &"0".repeat(64)).is_err());
         assert!(check_download(MODEL_BYTES, "").is_err());
@@ -261,6 +274,9 @@ mod tests {
 
         std::fs::write(&path, b"soundninja-mOdel").unwrap();
         assert!(read_verified(&path, &hex).is_err());
-        assert!(!path.exists(), "the damaged file would be loaded on the next try");
+        assert!(
+            !path.exists(),
+            "the damaged file would be loaded on the next try"
+        );
     }
 }

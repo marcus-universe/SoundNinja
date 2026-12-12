@@ -131,7 +131,11 @@ fn bump_clients(ctl: &RemoteCtl, delta: isize) {
 }
 
 async fn stop_inner(handle: &RemoteCtl) {
-    let tx = handle.shutdown.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let tx = handle
+        .shutdown
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
     if let Some(tx) = tx {
         let _ = tx.send(());
     }

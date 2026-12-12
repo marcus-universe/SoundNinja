@@ -525,9 +525,7 @@ impl<'a> ChunkPublisher<'a> {
         if let Ok(mut g) = self.shared.chunks.write() {
             g.push(chunk);
         }
-        self.shared
-            .samples_ready
-            .fetch_add(add, Ordering::Release);
+        self.shared.samples_ready.fetch_add(add, Ordering::Release);
         // Metadata hint is the timeline. Only grow duration from the buffer
         // when the container did not report a length.
         if self.hint <= 0.0 {
@@ -583,7 +581,13 @@ fn promote(shared: &Shared, max_entry_bytes: usize) -> bool {
         .ok()
         .filter(|p| p.frames() == frames)
         .map(|p| p.clone());
-    super::pcm::store(&shared.path, shared.sample_rate, shared.channels, samples, peaks);
+    super::pcm::store(
+        &shared.path,
+        shared.sample_rate,
+        shared.channels,
+        samples,
+        peaks,
+    );
     true
 }
 
@@ -650,10 +654,16 @@ mod tests {
         // One and a half frames in is the fourth sample, a right-channel one.
         for frames in [1.5, 2.5, 1000.5, 3999.9, 9999.0] {
             let mut source = handle.source();
-            source.try_seek(Duration::from_secs_f64(frames / 44_100.0)).unwrap();
+            source
+                .try_seek(Duration::from_secs_f64(frames / 44_100.0))
+                .unwrap();
             let rest: Vec<f32> = source.collect();
             let skipped = all.len() - rest.len();
-            assert_eq!(skipped % 2, 0, "seek to frame {frames} skipped {skipped} samples");
+            assert_eq!(
+                skipped % 2,
+                0,
+                "seek to frame {frames} skipped {skipped} samples"
+            );
             assert_eq!(rest, all[skipped..]);
         }
         super::super::pcm::invalidate(&path);
@@ -715,7 +725,13 @@ mod tests {
     fn pump_promotes_a_finished_decode_into_the_pcm_cache_with_peaks() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("promote.wav");
-        write_wav(&path, 8_000, 1, 1_600, |i, _| if i < 800 { 0.8 } else { 0.1 });
+        write_wav(
+            &path,
+            8_000,
+            1,
+            1_600,
+            |i, _| if i < 800 { 0.8 } else { 0.1 },
+        );
         let path = path.to_string_lossy().into_owned();
 
         let (handle, pumped) = pump_to_end(&path, 8_000, 1);
@@ -725,7 +741,10 @@ mod tests {
             if let Some(hit) = super::super::pcm::peek(&path, rate(8_000), channels(1)) {
                 break hit;
             }
-            assert!(Instant::now() < deadline, "pump result never reached the cache");
+            assert!(
+                Instant::now() < deadline,
+                "pump result never reached the cache"
+            );
             thread::sleep(Duration::from_millis(5));
         };
         assert_eq!(buffer.collect::<Vec<f32>>(), pumped);
@@ -813,7 +832,10 @@ mod tests {
     fn a_pump_that_delivers_in_time_is_kept() {
         let shared = Shared::new("ready.wav".into(), rate(8_000), channels(1));
         shared.samples_ready.store(8_000, Ordering::Release);
-        assert_eq!(preroll_or_cancel(&shared, Duration::from_millis(30)), Ok(()));
+        assert_eq!(
+            preroll_or_cancel(&shared, Duration::from_millis(30)),
+            Ok(())
+        );
         assert!(!shared.cancel.load(Ordering::Acquire));
     }
 }

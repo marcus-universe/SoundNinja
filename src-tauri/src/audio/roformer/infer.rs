@@ -6,9 +6,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 
 use super::stft::{apply_mask, pack_stereo_input, StftEngine};
-use super::{
-    model_file_path, CHUNK_SIZE, NUM_OVERLAP, SAMPLE_RATE,
-};
+use super::{model_file_path, CHUNK_SIZE, NUM_OVERLAP, SAMPLE_RATE};
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
@@ -156,12 +154,12 @@ pub fn separate_vocals(
     // Remove border padding.
     let (final_l, final_r) = if n_frames_total > 2 * border && border > 0 {
         let end = border + n_frames_total;
-        (
-            out_l[border..end].to_vec(),
-            out_r[border..end].to_vec(),
-        )
+        (out_l[border..end].to_vec(), out_r[border..end].to_vec())
     } else {
-        (out_l[..n_frames_total].to_vec(), out_r[..n_frames_total].to_vec())
+        (
+            out_l[..n_frames_total].to_vec(),
+            out_r[..n_frames_total].to_vec(),
+        )
     };
 
     emit_progress(app, "done", 100.0, "Done");
@@ -333,7 +331,10 @@ fn from_stereo_441(
         return Ok(planes.swap_remove(0));
     }
     let mut out = vec![0.0f32; frames * ch];
-    for (frame, (left, right)) in out.chunks_exact_mut(ch).zip(planes[0].iter().zip(&planes[1])) {
+    for (frame, (left, right)) in out
+        .chunks_exact_mut(ch)
+        .zip(planes[0].iter().zip(&planes[1]))
+    {
         frame[0] = *left;
         frame[1] = *right;
     }
@@ -344,11 +345,7 @@ fn from_stereo_441(
 /// uses, which gives back as many frames as the two rates call for and no
 /// shift in time. The vocals are taken away from the mix sample by sample,
 /// so a shift of a few samples would leave an echo instead of the music.
-fn resample_planes(
-    planes: &[Vec<f32>],
-    from_sr: u32,
-    to_sr: u32,
-) -> Result<Vec<Vec<f32>>, String> {
+fn resample_planes(planes: &[Vec<f32>], from_sr: u32, to_sr: u32) -> Result<Vec<Vec<f32>>, String> {
     planes
         .iter()
         .map(|plane| crate::audio::pcm::resample_mono(plane, from_sr, to_sr))
@@ -363,14 +360,20 @@ mod tests {
         (0..frames)
             .flat_map(|i| {
                 let t = i as f32 / rate as f32;
-                (0..channels).map(move |c| (t * 440.0 * (c + 1) as f32 * std::f32::consts::TAU).sin() * 0.5)
+                (0..channels)
+                    .map(move |c| (t * 440.0 * (c + 1) as f32 * std::f32::consts::TAU).sin() * 0.5)
             })
             .collect()
     }
 
     #[test]
     fn the_way_to_the_model_and_back_keeps_length_and_channels() {
-        for (rate, channels, frames) in [(48_000, 2, 48_001), (22_050, 1, 10_007), (44_100, 2, 5_000), (96_000, 6, 9_999)] {
+        for (rate, channels, frames) in [
+            (48_000, 2, 48_001),
+            (22_050, 1, 10_007),
+            (44_100, 2, 5_000),
+            (96_000, 6, 9_999),
+        ] {
             let input = sine(frames, rate, channels);
             let (planes, orig_sr, orig_ch) = to_stereo_441(&input, rate, channels as u16).unwrap();
             assert_eq!(planes.len(), 2);
@@ -401,6 +404,11 @@ mod tests {
         let out = from_stereo_441(&left, &right, SAMPLE_RATE, 4, 100).unwrap();
         assert_eq!(out.len(), 400);
         assert!(out.chunks_exact(4).all(|f| f == [0.25, -0.25, 0.0, 0.0]));
-        assert_eq!(from_stereo_441(&left, &right, SAMPLE_RATE, 1, 120).unwrap().len(), 120);
+        assert_eq!(
+            from_stereo_441(&left, &right, SAMPLE_RATE, 1, 120)
+                .unwrap()
+                .len(),
+            120
+        );
     }
 }

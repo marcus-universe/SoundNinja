@@ -15,12 +15,12 @@ mod health;
 pub mod pcm;
 pub mod peaks;
 pub mod playback;
-pub mod resample;
-pub mod stream;
 pub mod record;
+pub mod resample;
 #[cfg(feature = "stems")]
 pub mod roformer;
 pub mod stems;
+pub mod stream;
 
 pub use cache::{clear_sound_cache, get_cache_stats, set_cache_config, warm_sound_cache};
 pub use devices::get_out_devices;

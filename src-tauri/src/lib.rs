@@ -23,9 +23,9 @@ pub mod perf;
 pub mod project;
 pub mod remote;
 pub mod soundboard;
-pub mod webui;
 pub mod task;
 pub mod toolwin;
+pub mod webui;
 
 #[tauri::command(async)]
 fn get_system_fonts() -> Vec<String> {
@@ -382,9 +382,6 @@ mod tests {
 
     #[test]
     fn strip_font_family_name_drops_truetype_and_bold() {
-        assert_eq!(
-            strip_font_family_name("Nunito Bold (TrueType)"),
-            "Nunito"
-        );
+        assert_eq!(strip_font_family_name("Nunito Bold (TrueType)"), "Nunito");
     }
 }

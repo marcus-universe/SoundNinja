@@ -82,7 +82,10 @@ pub(crate) fn sanitize_zip_rel(rel: &str) -> Result<String, String> {
     if norm.starts_with('/') || norm.contains('\0') || norm.contains(':') {
         return Err(format!("invalid zip path: {rel}"));
     }
-    if norm.split('/').any(|seg| seg.is_empty() || seg == "." || seg == "..") {
+    if norm
+        .split('/')
+        .any(|seg| seg.is_empty() || seg == "." || seg == "..")
+    {
         return Err(format!("invalid zip path: {rel}"));
     }
     Ok(norm)
@@ -171,7 +174,8 @@ fn write_archive(
             let opts = SimpleFileOptions::default()
                 .compression_method(CompressionMethod::Deflated)
                 .large_file(len >= ZIP64_THRESHOLD);
-            zip.start_file(name.as_str(), opts).map_err(|e| e.to_string())?;
+            zip.start_file(name.as_str(), opts)
+                .map_err(|e| e.to_string())?;
             // Streamed: a long recording never sits in memory as a whole.
             io::copy(&mut src, &mut zip).map_err(|e| format!("{}: {e}", entry.src))?;
             progress((i + 1) as u32, total);
@@ -359,8 +363,11 @@ fn extract_into(
             }
             let mut outfile = File::create(&out).map_err(|e| e.to_string())?;
             // One byte past the budget is enough to know it was exceeded.
-            let written = io::copy(&mut entry.by_ref().take(budget.saturating_add(1)), &mut outfile)
-                .map_err(|e| e.to_string())?;
+            let written = io::copy(
+                &mut entry.by_ref().take(budget.saturating_add(1)),
+                &mut outfile,
+            )
+            .map_err(|e| e.to_string())?;
             if written > budget {
                 return Err(too_large(limits));
             }
@@ -442,7 +449,10 @@ mod tests {
         let zip = dir.join("board.zip");
         write_archive(
             &zip,
-            &[entry(&project, "project.sninja"), entry(&sound, "sounds/a.wav")],
+            &[
+                entry(&project, "project.sninja"),
+                entry(&sound, "sounds/a.wav"),
+            ],
             &|_, _| {},
         )
         .unwrap();
@@ -476,7 +486,10 @@ mod tests {
 
         assert_eq!(project, dest.join("project.sninja"));
         assert_eq!(fs::read(&project).unwrap(), b"project");
-        assert_eq!(fs::read(dest.join("sounds").join("a.wav")).unwrap(), vec![7u8; 4_000]);
+        assert_eq!(
+            fs::read(dest.join("sounds").join("a.wav")).unwrap(),
+            vec![7u8; 4_000]
+        );
         // Nothing but the archive and the finished project folder is left.
         assert_eq!(names_in(dir.path()), ["Imported", "board.zip"]);
     }
@@ -568,7 +581,14 @@ mod tests {
         for name in ["NUL", "nul.wav", "COM1", "lpt9.txt", "Aux", "con .wav"] {
             assert!(is_windows_device_name(name), "{name}");
         }
-        for name in ["null.wav", "COM0", "COM10", "console.wav", "a.nul", "sounds"] {
+        for name in [
+            "null.wav",
+            "COM0",
+            "COM10",
+            "console.wav",
+            "a.nul",
+            "sounds",
+        ] {
             assert!(!is_windows_device_name(name), "{name}");
         }
     }
@@ -622,8 +642,14 @@ mod tests {
 
         // The taken name is left alone; the board lands beside it.
         assert_eq!(fs::read(dest.join("project.sninja")).unwrap(), b"mine");
-        assert_eq!(project, dir.path().join("Existing_2").join("project.sninja"));
-        assert_eq!(names_in(dir.path()), ["Existing", "Existing_2", "board.zip"]);
+        assert_eq!(
+            project,
+            dir.path().join("Existing_2").join("project.sninja")
+        );
+        assert_eq!(
+            names_in(dir.path()),
+            ["Existing", "Existing_2", "board.zip"]
+        );
 
         // And again: the same archive can be imported any number of times.
         let again = extract_archive(&zip, &dest, IMPORT_LIMITS, &|_, _| {}).unwrap();

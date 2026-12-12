@@ -25,7 +25,11 @@ pub(crate) fn write_atomic(
 
     // A link is followed, so the file it points to is the one replaced. A
     // rename onto the link itself would swap the link for a regular file.
-    let resolved = if path.is_symlink() { fs::canonicalize(path).ok() } else { None };
+    let resolved = if path.is_symlink() {
+        fs::canonicalize(path).ok()
+    } else {
+        None
+    };
     let path = resolved.as_deref().unwrap_or(path);
 
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
@@ -92,7 +96,8 @@ pub fn write_text_file_abs(path: String, contents: String) -> Result<(), String>
     // Themes and settings exports: an interrupted write must not leave a
     // truncated file where a working one was.
     write_atomic(Path::new(&path), |file| {
-        file.write_all(contents.as_bytes()).map_err(|e| e.to_string())
+        file.write_all(contents.as_bytes())
+            .map_err(|e| e.to_string())
     })
 }
 
@@ -124,7 +129,9 @@ pub fn open_folder_abs(app: tauri::AppHandle, path: String) -> Result<(), String
     if !dir.is_dir() {
         return Err(format!("Not a folder: {path}"));
     }
-    app.opener().open_path(path, None::<String>).map_err(|e| e.to_string())
+    app.opener()
+        .open_path(path, None::<String>)
+        .map_err(|e| e.to_string())
 }
 
 /// `path` as a folder path [`open_folder_abs`] accepts: not empty and absolute.
@@ -490,7 +497,9 @@ pub struct SoundFileMeta {
 pub fn get_sound_file_meta(paths: Vec<String>) -> Vec<SoundFileMeta> {
     let mut out = Vec::with_capacity(paths.len());
     for path in paths {
-        let Ok(meta) = fs::metadata(&path) else { continue };
+        let Ok(meta) = fs::metadata(&path) else {
+            continue;
+        };
         let size = meta.len();
         let mtime = meta
             .modified()
@@ -519,10 +528,8 @@ pub fn find_files_by_names(
     max_depth: usize,
 ) -> Result<Vec<FileNameMatch>, String> {
     use std::collections::HashMap;
-    let wanted: std::collections::HashSet<String> = names
-        .iter()
-        .map(|n| n.to_lowercase())
-        .collect();
+    let wanted: std::collections::HashSet<String> =
+        names.iter().map(|n| n.to_lowercase()).collect();
     let mut found: HashMap<String, Vec<String>> = HashMap::new();
 
     for root in roots {
@@ -544,7 +551,10 @@ pub fn find_files_by_names(
                 if ty.is_file() {
                     let name = entry.file_name().to_string_lossy().to_string();
                     if wanted.contains(&name.to_lowercase()) {
-                        found.entry(name).or_default().push(path.to_string_lossy().to_string());
+                        found
+                            .entry(name)
+                            .or_default()
+                            .push(path.to_string_lossy().to_string());
                     }
                 } else if ty.is_dir() && depth < max_depth {
                     queue.push_back((path, depth + 1));
@@ -626,11 +636,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sn-import-empty-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let scan = inspect_import_drop(
-            vec![dir.to_string_lossy().into_owned()],
-            vec!["mp3".into()],
-        )
-        .unwrap();
+        let scan =
+            inspect_import_drop(vec![dir.to_string_lossy().into_owned()], vec!["mp3".into()])
+                .unwrap();
         let _ = fs::remove_dir_all(&dir);
         assert!(scan.files.is_empty());
         assert!(scan.folders.is_empty());
@@ -643,11 +651,9 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         write_bytes(&dir.join("clip.wav"), b"wav");
-        let scan = inspect_import_drop(
-            vec![dir.to_string_lossy().into_owned()],
-            vec!["wav".into()],
-        )
-        .unwrap();
+        let scan =
+            inspect_import_drop(vec![dir.to_string_lossy().into_owned()], vec!["wav".into()])
+                .unwrap();
         let _ = fs::remove_dir_all(&dir);
         assert!(scan.files.is_empty());
         assert_eq!(scan.folders.len(), 1);
@@ -686,8 +692,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         write_bytes(&dir.join("hit.mp3"), b"mp3");
-        let scan = inspect_import_drop(vec![dir.to_string_lossy().into_owned()], vec![])
-            .unwrap();
+        let scan = inspect_import_drop(vec![dir.to_string_lossy().into_owned()], vec![]).unwrap();
         let _ = fs::remove_dir_all(&dir);
         assert_eq!(scan.folders.len(), 1);
         assert_eq!(scan.folders[0].root_audio.len(), 1);
@@ -703,14 +708,18 @@ mod tests {
         let listed = list_image_files_abs(dir.to_string_lossy().into_owned()).unwrap();
         let _ = fs::remove_dir_all(&dir);
         assert_eq!(listed.len(), 2);
-        let lower: Vec<String> = listed.iter().map(|p| p.replace('\\', "/").to_lowercase()).collect();
+        let lower: Vec<String> = listed
+            .iter()
+            .map(|p| p.replace('\\', "/").to_lowercase())
+            .collect();
         assert!(lower.iter().any(|p| p.ends_with("/a.gif")));
         assert!(lower.iter().any(|p| p.ends_with("/c.png")));
     }
 
     #[test]
     fn list_image_files_abs_missing_dir_is_empty() {
-        let listed = list_image_files_abs(String::from("/this/path/does/not/exist-sn-test")).unwrap();
+        let listed =
+            list_image_files_abs(String::from("/this/path/does/not/exist-sn-test")).unwrap();
         assert!(listed.is_empty());
     }
 
@@ -729,8 +738,11 @@ mod tests {
         .unwrap();
         assert_eq!(fs::read(&written).unwrap(), b"one");
         fs::write(&src, b"two").unwrap();
-        copy_file_to_abs(src.to_string_lossy().into_owned(), dst.to_string_lossy().into_owned())
-            .unwrap();
+        copy_file_to_abs(
+            src.to_string_lossy().into_owned(),
+            dst.to_string_lossy().into_owned(),
+        )
+        .unwrap();
         assert_eq!(fs::read(&dst).unwrap(), b"two");
         let _ = fs::remove_dir_all(&dir);
     }

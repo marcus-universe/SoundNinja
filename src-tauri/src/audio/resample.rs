@@ -63,7 +63,9 @@ impl Engine {
             Self::Fft(r) => r.process_into_buffer(input, output, None),
             Self::Sinc(r) => r.process_into_buffer(input, output, None),
         };
-        result.map(|(_, produced)| produced).map_err(|e| e.to_string())
+        result
+            .map(|(_, produced)| produced)
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -109,8 +111,14 @@ impl StreamResampler {
                 window: WindowFunction::BlackmanHarris2,
             };
             Engine::Sinc(
-                SincFixedIn::<f32>::new(to as f64 / from as f64, 2.0, params, CHUNK_FRAMES, channels)
-                    .map_err(|e| e.to_string())?,
+                SincFixedIn::<f32>::new(
+                    to as f64 / from as f64,
+                    2.0,
+                    params,
+                    CHUNK_FRAMES,
+                    channels,
+                )
+                .map_err(|e| e.to_string())?,
             )
         };
         let chunk_in = engine.input_frames();
@@ -262,7 +270,11 @@ impl FormatConverter {
         let src_ch = src_channels.max(1) as usize;
         let dst_ch = dst_channels.max(1) as usize;
         let resampler = if src_rate != dst_rate {
-            Some(StreamResampler::new(src_rate, dst_rate, src_ch.min(dst_ch))?)
+            Some(StreamResampler::new(
+                src_rate,
+                dst_rate,
+                src_ch.min(dst_ch),
+            )?)
         } else {
             None
         };
@@ -316,7 +328,12 @@ impl FormatConverter {
         };
         self.resampled.clear();
         resampler.finish(&mut self.resampled)?;
-        up_mix(&self.resampled, self.src_ch.min(self.dst_ch), self.dst_ch, out);
+        up_mix(
+            &self.resampled,
+            self.src_ch.min(self.dst_ch),
+            self.dst_ch,
+            out,
+        );
         Ok(())
     }
 }
@@ -421,7 +438,11 @@ mod tests {
         for (from, to) in cases {
             for n in [1usize, 31, 1_024, 1_029, 5_000, 44_100] {
                 let out = resample_mono(&vec![0.1f32; n], from, to).unwrap();
-                assert_eq!(out.len(), expected_len(n, from, to), "{n} frames {from}->{to}");
+                assert_eq!(
+                    out.len(),
+                    expected_len(n, from, to),
+                    "{n} frames {from}->{to}"
+                );
             }
         }
     }
@@ -513,7 +534,9 @@ mod tests {
     #[test]
     fn format_converter_resamples_stereo_to_the_exact_frame_count() {
         let frames = 4_410;
-        let input: Vec<f32> = (0..frames).flat_map(|i| [i as f32 / frames as f32, 0.25]).collect();
+        let input: Vec<f32> = (0..frames)
+            .flat_map(|i| [i as f32 / frames as f32, 0.25])
+            .collect();
         let mut conv = FormatConverter::new(44_100, 2, 48_000, 2).unwrap();
         let mut out = Vec::new();
         for part in input.chunks(2 * 500) {

@@ -6,10 +6,8 @@
 //! only becomes a `remote_command` event for the frontend, which owns the
 //! board and decides what plays.
 
+use super::{bump_clients, emit_command, snapshot_state, state_json, RemoteCtl, RemoteSound};
 use crate::lan::SessionEnd;
-use super::{
-    bump_clients, emit_command, snapshot_state, state_json, RemoteCtl, RemoteSound,
-};
 use axum::{
     body::Body,
     extract::{
@@ -57,7 +55,10 @@ fn token_ok(headers: &HeaderMap, query: &AuthQuery, expected: &str) -> bool {
     let bearer = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .and_then(|raw| raw.strip_prefix("Bearer ").or_else(|| raw.strip_prefix("bearer ")));
+        .and_then(|raw| {
+            raw.strip_prefix("Bearer ")
+                .or_else(|| raw.strip_prefix("bearer "))
+        });
     [bearer, query.token.as_deref()]
         .into_iter()
         .flatten()
@@ -192,7 +193,11 @@ async fn ws_upgrade(
     Query(query): Query<AuthQuery>,
 ) -> Result<impl IntoResponse, StatusCode> {
     // Before the token is looked at, see `Sessions`.
-    let session = state.ctl.sessions.join().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let session = state
+        .ctl
+        .sessions
+        .join()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     require_auth(&headers, &query, &state.ctl)?;
     Ok(ws.on_upgrade(move |socket| handle_socket(socket, state, session)))
 }
@@ -367,6 +372,9 @@ mod tests {
             }
         })
         .await;
-        assert!(closed.is_ok(), "the connection stayed open after the server stopped");
+        assert!(
+            closed.is_ok(),
+            "the connection stayed open after the server stopped"
+        );
     }
 }

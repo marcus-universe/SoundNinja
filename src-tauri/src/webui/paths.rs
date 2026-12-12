@@ -28,7 +28,10 @@ impl Root {
     /// `None` for anything but a full path: a relative one would be judged
     /// against wherever the app happens to run.
     pub(crate) fn new(path: &str) -> Option<Self> {
-        Some(Self { text: comparable(path)?, path: PathBuf::from(path) })
+        Some(Self {
+            text: comparable(path)?,
+            path: PathBuf::from(path),
+        })
     }
 
     /// Whether two roots are the same folder, as far as the text tells.
@@ -105,7 +108,11 @@ fn comparable(path: &str) -> Option<String> {
             }
         }
     }
-    Some(if cfg!(windows) { out.to_lowercase() } else { out })
+    Some(if cfg!(windows) {
+        out.to_lowercase()
+    } else {
+        out
+    })
 }
 
 /// Whether a part of a path is one of the names Windows keeps for devices
@@ -116,24 +123,34 @@ fn names_device(part: &str) -> bool {
     if !cfg!(windows) {
         return false;
     }
-    let stem = part.split(['.', ':']).next().unwrap_or("").trim_end_matches(' ');
+    let stem = part
+        .split(['.', ':'])
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(' ');
     let stem = stem.to_ascii_uppercase();
     // One digit follows, and Windows takes the superscript ones as well.
     let numbered = |prefix: &str| {
         stem.strip_prefix(prefix).is_some_and(|rest| {
             let mut chars = rest.chars();
-            matches!((chars.next(), chars.next()), (Some('0'..='9' | '¹' | '²' | '³'), None))
+            matches!(
+                (chars.next(), chars.next()),
+                (Some('0'..='9' | '¹' | '²' | '³'), None)
+            )
         })
     };
-    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
-        || numbered("COM")
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || numbered("COM")
         || numbered("LPT")
 }
 
 /// Splits a full path into what it starts from and the parts below that.
 #[cfg(not(windows))]
 fn split_head(path: &str) -> Option<(String, String)> {
-    path.starts_with(SEP).then(|| (String::new(), path.to_owned()))
+    path.starts_with(SEP)
+        .then(|| (String::new(), path.to_owned()))
 }
 
 /// Splits a full path into what it starts from and the parts below that:
@@ -147,7 +164,10 @@ fn split_head(path: &str) -> Option<(String, String)> {
     let path = path.replace('/', "\\");
     let path = match path.strip_prefix(r"\\?\UNC\") {
         Some(share) => format!(r"\\{share}"),
-        None => path.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(path),
+        None => path
+            .strip_prefix(r"\\?\")
+            .map(str::to_owned)
+            .unwrap_or(path),
     };
     if path.starts_with(r"\\.\") || path.starts_with(r"\\?\") {
         return None;
@@ -171,7 +191,10 @@ mod tests {
     use super::*;
 
     fn roots(paths: &[&str]) -> Vec<Root> {
-        paths.iter().map(|path| Root::new(path).expect("a full path")).collect()
+        paths
+            .iter()
+            .map(|path| Root::new(path).expect("a full path"))
+            .collect()
     }
 
     #[cfg(windows)]
@@ -280,12 +303,24 @@ mod tests {
         let allowed = roots(&[&themes.to_string_lossy()]);
 
         let located = locate(&file.to_string_lossy(), &allowed);
-        assert_eq!(located, Located::Inside(std::fs::canonicalize(&file).unwrap()));
-        assert_eq!(locate(&themes.join("none.json").to_string_lossy(), &allowed), Located::Missing);
+        assert_eq!(
+            located,
+            Located::Inside(std::fs::canonicalize(&file).unwrap())
+        );
+        assert_eq!(
+            locate(&themes.join("none.json").to_string_lossy(), &allowed),
+            Located::Missing
+        );
         let secret = dir.path().join("secret.txt");
-        assert_eq!(locate(&secret.to_string_lossy(), &allowed), Located::Outside);
+        assert_eq!(
+            locate(&secret.to_string_lossy(), &allowed),
+            Located::Outside
+        );
         let climbing = themes.join("..").join("secret.txt");
-        assert_eq!(locate(&climbing.to_string_lossy(), &allowed), Located::Outside);
+        assert_eq!(
+            locate(&climbing.to_string_lossy(), &allowed),
+            Located::Outside
+        );
         assert_eq!(locate(&file.to_string_lossy(), &[]), Located::Outside);
     }
 
@@ -326,8 +361,14 @@ mod tests {
         }
         let allowed = roots(&[&themes.to_string_lossy()]);
         let through = link.join("secret.txt");
-        assert!(named_inside(&through.to_string_lossy(), &allowed), "by its text it is inside");
-        assert_eq!(locate(&through.to_string_lossy(), &allowed), Located::Outside);
+        assert!(
+            named_inside(&through.to_string_lossy(), &allowed),
+            "by its text it is inside"
+        );
+        assert_eq!(
+            locate(&through.to_string_lossy(), &allowed),
+            Located::Outside
+        );
         // Windows needs the junction gone before the folders can be removed.
         let _ = std::fs::remove_dir(&link);
     }
@@ -340,8 +381,12 @@ mod tests {
         let themes = dir.path().join("themes");
         std::fs::create_dir_all(&themes).unwrap();
         std::fs::write(dir.path().join("secret.txt"), b"secret").unwrap();
-        std::os::unix::fs::symlink(dir.path().join("secret.txt"), themes.join("link.json")).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("secret.txt"), themes.join("link.json"))
+            .unwrap();
         let allowed = roots(&[&themes.to_string_lossy()]);
-        assert_eq!(locate(&themes.join("link.json").to_string_lossy(), &allowed), Located::Outside);
+        assert_eq!(
+            locate(&themes.join("link.json").to_string_lossy(), &allowed),
+            Located::Outside
+        );
     }
 }
