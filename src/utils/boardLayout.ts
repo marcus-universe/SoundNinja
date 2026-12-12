@@ -203,3 +203,27 @@ export function groupMembership(config: ProjectConfig, tab: string): Map<string,
   }
   return out
 }
+
+/**
+ * The layout with the sound at `path` moved next to the one at `target`:
+ * after it when `after`, otherwise before it, in whatever section `target`
+ * is in (the strip above the groups, or a group). Null when either sound is
+ * not in the layout or they are the same. The layout given is not changed.
+ *
+ * This is how a sound is moved with the keyboard or a controller, one
+ * neighbour at a time.
+ */
+export function moveInLayout(layout: BoardLayout, path: string, target: string, after: boolean): BoardLayout | null {
+  if (path === target) return null
+  const next: BoardLayout = {
+    orphans: [...layout.orphans],
+    groups: layout.groups.map((g) => ({ id: g.id, paths: [...g.paths] })),
+  }
+  const sections = [next.orphans, ...next.groups.map((g) => g.paths)]
+  const from = sections.find((s) => s.includes(path))
+  const to = sections.find((s) => s.includes(target))
+  if (!from || !to) return null
+  from.splice(from.indexOf(path), 1)
+  to.splice(to.indexOf(target) + (after ? 1 : 0), 0, path)
+  return next
+}

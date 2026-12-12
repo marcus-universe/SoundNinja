@@ -47,6 +47,7 @@
       :class="{ 'menubar--off': modalOpen() }"
       :inert="modalOpen()"
       role="menubar"
+      data-nav-region="menubar"
       :aria-label="$t('titlebar.menuBar')"
       @focusin="onBarFocusIn"
     >

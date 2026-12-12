@@ -171,14 +171,22 @@
     cursor: pointer;
     transition: background 0.12s, color 0.12s;
 
+    // A finger needs a bigger target than the icon.
+    @media (pointer: coarse) {
+      width: 4.4rem;
+      height: 4.4rem;
+    }
+
     &:disabled {
       opacity: 0.35;
       cursor: default;
     }
 
-    &:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.1);
-      color: var(--primary_color);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--primary_color);
+      }
     }
 
     &--active {

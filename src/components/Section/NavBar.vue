@@ -1,5 +1,5 @@
 <template>
-  <div class="navbar flex_c_v">
+  <div class="navbar flex_c_v" data-nav-region="navbar">
     <div class="iconContainer flex_c_v flex_space_evenly gap1">
       <QuickInfo
         class="nav-tip nav-tip--search"
@@ -7,11 +7,18 @@
         :side="tipSide"
         :disabled="!tooltipsOn"
       >
-        <Icons
-          :icon="'search'"
-          :customClass="['icon', { active: appStore.Searchbar.SearchbarActive }]"
-          @triggered="IconClicked"
-        />
+        <button
+          type="button"
+          class="nav-btn"
+          :aria-label="$t('navbar.search')"
+          :aria-expanded="appStore.Searchbar.SearchbarActive"
+          @click="IconClicked('search')"
+        >
+          <Icons
+            icon="search"
+            :customClass="['icon', { active: appStore.Searchbar.SearchbarActive }]"
+          />
+        </button>
       </QuickInfo>
 
       <transition name="slideIn">
@@ -67,11 +74,17 @@
           :side="tipSide"
           :disabled="!tooltipsOn"
         >
-          <Icons
-            :icon="navelm"
-            :customClass="navIconClass(navelm)"
-            @triggered="IconClicked"
-          />
+          <button
+            type="button"
+            class="nav-btn"
+            :class="{ 'filter-toggle': navelm === 'filter' }"
+            :aria-label="tipLabel(navelm)"
+            :aria-expanded="navExpanded(navelm)"
+            :aria-haspopup="navelm === 'filter' ? undefined : 'dialog'"
+            @click="IconClicked(navelm)"
+          >
+            <Icons :icon="navelm" :customClass="navIconClass(navelm)" />
+          </button>
         </QuickInfo>
       </template>
 
@@ -84,11 +97,18 @@
         :side="tipSide"
         :disabled="!tooltipsOn"
       >
-        <Icons
-          :icon="appStore.multiSelectActive ? 'multiselect-active' : 'multiselect-inactive'"
-          :customClass="['icon', { active: appStore.multiSelectActive }]"
-          @triggered="IconClicked"
-        />
+        <button
+          type="button"
+          class="nav-btn"
+          :aria-label="$t('navbar.multiSelect')"
+          :aria-pressed="appStore.multiSelectActive"
+          @click="IconClicked('check')"
+        >
+          <Icons
+            :icon="appStore.multiSelectActive ? 'multiselect-active' : 'multiselect-inactive'"
+            :customClass="['icon', { active: appStore.multiSelectActive }]"
+          />
+        </button>
       </QuickInfo>
     </div>
 
@@ -117,8 +137,13 @@ const navItems = computed(() => {
 const tipSide = computed(() => (appSettings.navbarSide === 'right' ? 'left' : 'right'))
 
 function navIconClass(icon) {
-  if (icon === 'filter') return ['icon', 'filter-toggle', { active: appStore.filterPanelOpen }]
-  return undefined
+  if (icon === 'filter') return ['icon', { active: appStore.filterPanelOpen }]
+  return 'icon'
+}
+
+/** `aria-expanded` for the filter, the one icon that opens a panel beside the board. */
+function navExpanded(icon) {
+  return icon === 'filter' ? appStore.filterPanelOpen : undefined
 }
 
 function tipLabel(icon) {

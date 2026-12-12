@@ -174,6 +174,8 @@ const { applyProjectTheme, listenToThemeCreator } = useAppTheme()
 const { createFreshProject, openStartupProject } = useProjectBoot()
 const { listenToRecordEditor } = useRecordEditorBridge()
 const remoteControl = useRemoteControl()
+// Arrow keys, F6 and a game controller move the focus (see useFocusNav).
+useFocusNav()
 const hotkeys = useAppHotkeys({
   save: () => { void handleMenuSave() },
   saveAs: () => { void handleMenuSaveAs() },

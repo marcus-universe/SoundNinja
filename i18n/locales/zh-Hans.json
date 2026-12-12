@@ -400,7 +400,6 @@
     "saving": "保存中…",
     "loading": "加载中…",
     "failedOpenProject": "打开项目失败",
-
     "failedOpenFolder": "打开文件夹失败",
     "failedSaveProject": "保存项目失败。",
     "failedCreateProject": "创建项目失败",
@@ -510,6 +509,7 @@
     "resetAllColors": "重置所有颜色",
     "copyId": "复制 ID",
     "assignHotkey": "分配快捷键",
+    "move": "移动",
     "tags": "标签",
     "manageTags": "在筛选面板中创建标签",
     "showInFolder": "在文件夹中显示",
@@ -708,7 +708,10 @@
     "exporting": "正在打包声音…",
     "importing": "正在解压音效板…",
     "exportFailed": "导出音效板失败",
-    "importFailed": "导入音效板失败"
+    "importFailed": "导入音效板失败",
+    "moveStart": "正在移动{name}。用方向键或十字键移动，按 Enter 或 A 放下，按 Esc 或 B 取消。",
+    "moveDone": "已移动{name}。",
+    "moveCancelled": "{name}已回到原位。"
   },
   "remoteUi": {
     "connecting": "正在连接…",

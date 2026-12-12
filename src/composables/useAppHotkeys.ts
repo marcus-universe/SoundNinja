@@ -12,7 +12,7 @@ import { watch } from 'vue'
 import { useAppSettingsStore } from '~/stores/appSettings'
 import { useProjectStore } from '~/stores/project'
 import { requestPlay, requestSearch, requestStopAll } from '~/utils/boardCommands'
-import { eventToCombo, type AppHotkeyAction } from '~/utils/hotkeys'
+import { eventToCombo, hotkeyCaptureActive, type AppHotkeyAction } from '~/utils/hotkeys'
 import { pressesFocusedControl } from '~/utils/keyTarget'
 import { inMenu } from '~/utils/menuNav'
 import type { Listen } from '~/utils/tauriEvents'
@@ -89,6 +89,8 @@ export function useAppHotkeys(actions: HotkeyActions) {
   function onKeydown(e: KeyboardEvent): void {
     // An open menu owns the keyboard: its letters jump to entries.
     if (inMenu(e.target)) return
+    // Settings is recording a combination: the key is for that.
+    if (hotkeyCaptureActive()) return
     const combo = eventToCombo(e)
     if (!combo) return
     const bound = appSettings.hotkeys

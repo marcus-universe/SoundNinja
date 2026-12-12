@@ -75,6 +75,7 @@
 import {
   APP_HOTKEY_ACTIONS,
   eventToCombo,
+  setHotkeyCapture,
   newHotkeyRowId,
   type AppHotkeyAction,
   type SoundHotkey,
@@ -87,6 +88,8 @@ const projectStore = useProjectStore()
 
 const actions = APP_HOTKEY_ACTIONS
 const capturing = ref<string | null>(null)
+// No shortcut runs while a combination is being recorded.
+watch(capturing, (target) => setHotkeyCapture(!!target))
 const conflictHint = ref('')
 
 const soundTriggersGlobal = computed(() => appSettings.soundTriggersGlobal)
@@ -219,5 +222,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onCaptureKey, true)
+  setHotkeyCapture(false)
 })
 </script>

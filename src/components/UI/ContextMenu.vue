@@ -158,6 +158,14 @@
             <span class="context-menu__label">{{ $t('contextMenu.assignHotkey') }}</span>
           </button>
         </li>
+        <li v-if="isSound && canMoveSound" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="moveSound">
+            <span class="context-menu__icon">
+              <Icons icon="drag" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.move') }}</span>
+          </button>
+        </li>
         <li v-if="isSound" class="context-menu__sep" role="separator" />
         <li v-if="isSound && !isRemote" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="showInFolder">
@@ -439,6 +447,7 @@ import { overlayHost } from '~/utils/overlayHost'
 import { invoke } from '@tauri-apps/api/core'
 import { isRemote } from '~/utils/runtime'
 import { requestStop } from '~/utils/boardCommands'
+import { normalizeSortMode } from '~/utils/db'
 import { keyboardUsedLast } from '~/utils/keyTarget'
 import { onMenuKeydown, onMenuPointerMove, stopsOf } from '~/utils/menuNav'
 
@@ -1104,6 +1113,19 @@ async function replaceAudio() {
   } catch {
     appStore.setErrorActive($t('contextMenu.replaceAudioFailed'))
   }
+}
+
+/** Sounds can be moved by hand only in the board's own order. */
+const canMoveSound = computed(() => {
+  const settings = projectStore.configFile?.settings
+  return settings?.allowReorder !== false && normalizeSortMode(settings?.sortMode) === 'user'
+})
+
+/** Picks the sound up to be moved with the arrow keys (see SoundContainer). */
+function moveSound() {
+  const sound = currentSound()
+  close()
+  if (sound?.path) appStore.startSoundMove(sound.path)
 }
 
 function assignHotkey() {

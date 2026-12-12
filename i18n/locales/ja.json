@@ -400,7 +400,6 @@
     "saving": "保存中…",
     "loading": "読み込み中…",
     "failedOpenProject": "プロジェクトを開けませんでした",
-
     "failedOpenFolder": "フォルダーを開けませんでした",
     "failedSaveProject": "プロジェクトを保存できませんでした。",
     "failedCreateProject": "プロジェクトを作成できませんでした",
@@ -510,6 +509,7 @@
     "resetAllColors": "すべての色をリセット",
     "copyId": "ID をコピー",
     "assignHotkey": "ホットキーを割り当て",
+    "move": "移動",
     "tags": "タグ",
     "manageTags": "フィルターパネルでタグを作成",
     "showInFolder": "フォルダーで表示",
@@ -708,7 +708,10 @@
     "exporting": "サウンドをまとめています…",
     "importing": "サウンドボードを展開しています…",
     "exportFailed": "サウンドボードを書き出せませんでした",
-    "importFailed": "サウンドボードを読み込めませんでした"
+    "importFailed": "サウンドボードを読み込めませんでした",
+    "moveStart": "{name}を移動中です。矢印キーか十字キーで動かし、EnterかAで確定、EscapeかBで取り消します。",
+    "moveDone": "{name}を移動しました。",
+    "moveCancelled": "{name}を元の位置に戻しました。"
   },
   "remoteUi": {
     "connecting": "接続中…",

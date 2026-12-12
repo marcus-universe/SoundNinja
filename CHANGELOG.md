@@ -15,6 +15,8 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - A warning when a backup could not be written, or when an audio file is too large to be stored inside the project.
 - Recording from devices that deliver 8-bit, 24-bit or 64-bit samples.
 - A recording device that goes away ends the take and keeps what was recorded.
+- The whole window can be used with the arrow keys and with a game controller (also a Steam Deck or Steam Frame). The arrow keys move between sounds, tabs, the navbar, the player and the menu bar; F6 jumps from one area to the next. On a controller: D-pad or left stick to move, A to play or press, B to go back, X for the context menu, Y to stop all sounds, LB and RB to switch tabs, LT, RT and the right stick to scroll, View for multi-select, Menu for the settings. The controller is only read while the window has the focus, so it does nothing here while a game is in front.
+- Sounds can be moved without a mouse: "Move" in the context menu, then the arrow keys or the D-pad, Enter or A to put the sound down, Escape or B to put it back.
 
 ### Changed
 
@@ -30,11 +32,17 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - Tooltips also show when a button is reached with the keyboard and after a long press on a touch screen; Escape hides them. The "i" next to a setting is a button now: hover, focus, click or tap shows the hint, which no longer gets cut off at the edge of the settings.
 - The app has its own colour picker for tags, groups, tab and button colours and the Theme Creator, in place of the system's colour dialog, which did not show up under gamescope (Steam Deck, Steam Frame). Pick the colour on a field with the mouse, a finger or the arrow keys (Shift for bigger steps), set the hue on the slider, or type a hex code.
 - Every control shows the same focus ring when it is reached with the keyboard, also the ones that showed none before (sliders, checkboxes, icon buttons). A theme can change it with `--focus-ring-color`, `--focus-ring-width` and `--focus-ring-offset`.
+- The board and the tab strip are one Tab stop each; the arrow keys move inside them. Each tab remembers which sound had the focus.
+- A long press opens the context menu on a touch screen or with a pen on every platform, not only in the web UI. Buttons no longer stay lit after a tap, and the navbar, tab and player buttons are larger on a touch screen.
+- A two-finger swipe on a trackpad scrolls the tab strip smoothly; a mouse wheel still steps through it.
+- Sound buttons show the focus ring in the text colour, so that it stands out from their border.
 - Sounds start faster, durations are exact, and waveforms cost less to draw. Scrolling the board with a mouse wheel or controller stick is smoother.
 - All dependencies were updated.
 
 ### Fixed
 
+- While a shortcut was being recorded in the settings, the app's own shortcuts still fired: Ctrl+S saved, and the search shortcut could not be recorded.
+- The navbar, tab and project list buttons could not be reached with the keyboard, and the icon buttons had no name for screen readers when tooltips were switched off.
 - "Opening project" could stay on screen after the project had opened, with the board behind it blocked.
 - An autosave that fired while another project was being opened could write the new board into the old project's file.
 - A project file that could not be read for a harmless reason (locked, a read error) was replaced by its older backup.

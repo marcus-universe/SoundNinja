@@ -11,6 +11,8 @@
             class="SoundContainer__scroll"
             :class="{ 'SoundContainer__scroll--selecting': !!marqueeRect }"
             ref="scrollRef"
+            data-nav-region="board"
+            data-nav-wrap
             @contextmenu.prevent="openBoardMenu"
             @pointerdown="onBoardPointerDown"
         >
@@ -53,6 +55,8 @@
                     :gifPosY="sound.gifPosY ?? 50"
                     :hasGif="!!sound.gifId"
                     :data-sound-path="sound.path"
+                    :moving="appStore.movingSoundPath === sound.path"
+                    @move-key="(e) => onMoveKey(sound, e)"
                     @play="(e) => onSoundClick(sound, e)"
                     @contextmenu="(e) => { e.stopPropagation(); openSoundMenu(e, sound) }"
                 />
@@ -93,6 +97,8 @@
                             :gifPosY="sound.gifPosY ?? 50"
                             :hasGif="!!sound.gifId"
                             :data-sound-path="sound.path"
+                            :moving="appStore.movingSoundPath === sound.path"
+                            @move-key="(e) => onMoveKey(sound, e)"
                             @play="(e) => onSoundClick(sound, e)"
                             @contextmenu="(e) => { e.stopPropagation(); openSoundMenu(e, sound) }"
                         />
@@ -103,6 +109,10 @@
         </div>
         </Transition>
         </div>
+
+        <!-- Says what moving a sound with the keyboard does, and how it ended. -->
+        <span class="visually-hidden" role="status">{{ moveAnnouncement }}</span>
+        <p v-if="appStore.movingSoundPath" class="move-hint" aria-hidden="true">{{ moveHint }}</p>
 
         <div
             v-if="marqueeRect"
@@ -168,6 +178,8 @@ import { BOARD_STATE_KEY } from '~/utils/boardState'
 import { BOARD_EVENTS } from '~/utils/boardCommands'
 import { DRAG_TOLERANCE_PX, createPressTracker } from '~/utils/dragClick'
 import { reconcileProgress, startProgress as newProgress } from '~/utils/soundProgress'
+import { moveInLayout } from '~/utils/boardLayout'
+import { nextInDirection, wrapIndex } from '~/utils/focusNav'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -178,6 +190,8 @@ const boardRef = ref(null)
 const orphansRef = ref(null)
 const groupsOuterRef = ref(null)
 const scrollRef = ref(null)
+// The board is one Tab stop; the arrow keys and the D-pad move inside it.
+useRovingFocus(scrollRef, '.Soundbtn')
 const shieldRef = ref(null)
 const bulkBarRef = ref(null)
 const bulkColorOpen = ref(false)
@@ -407,11 +421,109 @@ function reorderDisabled() {
     || !groupedLayout.value
 }
 
+// ── Moving a sound without a pointer ────────────────────────────────────────
+// "Move" in a sound's context menu picks it up; the arrow keys (or the D-pad,
+// which useFocusNav hands over as arrow keys) move it one neighbour at a
+// time, Enter puts it down and Escape takes every step back.
+const MOVE_KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+let moveSteps = 0
+const moveAnnouncement = ref('')
+const moveHint = computed(() => {
+  const sound = fileByPath.value.get(appStore.movingSoundPath)
+  return sound ? t('soundboard.moveStart', { name: sound.name }) : ''
+})
+
+function soundEl(path) {
+  return [...(scrollRef.value?.querySelectorAll('.Soundbtn') ?? [])]
+    .find((el) => el.getAttribute('data-sound-path') === path) ?? null
+}
+
+function focusSound(path) {
+  const el = soundEl(path)
+  if (!el) return
+  el.focus({ preventScroll: true })
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+const boxOf = (el) => {
+  const r = el.getBoundingClientRect()
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function finishMove(cancel) {
+  const path = appStore.movingSoundPath
+  if (!path) return
+  const name = fileByPath.value.get(path)?.name ?? ''
+  if (cancel) for (let i = 0; i < moveSteps; i++) projectStore.undo()
+  moveSteps = 0
+  appStore.endSoundMove()
+  moveAnnouncement.value = t(cancel ? 'soundboard.moveCancelled' : 'soundboard.moveDone', { name })
+  nextTick(() => focusSound(path))
+}
+
+async function onMoveKey(sound, e) {
+  const dir = MOVE_KEYS[e.key]
+  if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    finishMove(e.key === 'Escape')
+    return
+  }
+  if (e.key === 'Tab') {
+    finishMove(false)
+    return
+  }
+  if (!dir) return
+  e.preventDefault()
+  e.stopPropagation()
+  const all = [...(scrollRef.value?.querySelectorAll('.Soundbtn') ?? [])]
+  const self = all.find((el) => el.getAttribute('data-sound-path') === sound.path)
+  if (!self) return
+  const others = all.filter((el) => el !== self)
+  const at = nextInDirection(boxOf(self), others.map(boxOf), dir)
+  let target = at >= 0 ? others[at] : null
+  // Past the end of a row the sound goes on to the next one, as the focus does.
+  if (!target && (dir === 'left' || dir === 'right')) {
+    const next = wrapIndex(all.length, all.indexOf(self), dir)
+    target = next >= 0 ? all[next] : null
+  }
+  if (!target) return
+  // Taking the neighbour's place: after it going right or down, before it
+  // going left or up. Either way the sound lands where the neighbour was.
+  const layout = moveInLayout(layoutFromDom(), sound.path, target.getAttribute('data-sound-path'), dir === 'right' || dir === 'down')
+  if (!layout) return
+  projectStore.applyBoardLayout(currentTab.value, layout)
+  moveSteps++
+  await nextTick()
+  focusSound(sound.path)
+}
+
+/** The focus went somewhere else (a click, Tab): the sound stays where it is now. */
+function onMoveFocusIn(e) {
+  const path = appStore.movingSoundPath
+  if (!path) return
+  const el = e.target instanceof Element ? e.target.closest('.Soundbtn') : null
+  if (el?.getAttribute('data-sound-path') !== path) finishMove(false)
+}
+
+watch(() => appStore.movingSoundPath, async (path) => {
+  moveSteps = 0
+  if (!path) return
+  if (reorderDisabled() || !fileByPath.value.has(path)) {
+    appStore.endSoundMove()
+    return
+  }
+  moveAnnouncement.value = moveHint.value
+  await nextTick()
+  focusSound(path)
+})
+// A tab switch while a sound is picked up puts it down.
+watch(currentTab, () => finishMove(false))
+
 // Dead zone before a press becomes a drag; an unsteady pointer (VR controller)
-// would otherwise start one on nearly every click.
-const touchDrag = isRemote
-  ? { delay: 120, delayOnTouchOnly: true, fallbackTolerance: DRAG_TOLERANCE_PX }
-  : { fallbackTolerance: DRAG_TOLERANCE_PX }
+// would otherwise start one on nearly every click. A finger has to rest a
+// moment first, so that swiping the board scrolls it instead of moving sounds.
+const touchDrag = { delay: 120, delayOnTouchOnly: true, fallbackTolerance: DRAG_TOLERANCE_PX }
 
 /** Follows each press on the board so a drag that went nowhere can count as a click. */
 const press = createPressTracker()
@@ -1058,6 +1170,7 @@ function onShieldPointer() {
 }
 
 onMounted(async () => {
+  document.addEventListener('focusin', onMoveFocusIn)
   scrollRef.value?.addEventListener('scroll', onBoardScroll, { passive: true })
   if (scrollRef.value) detachPress = press.attach(scrollRef.value)
   setupGifObserver()
@@ -1086,6 +1199,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  document.removeEventListener('focusin', onMoveFocusIn)
   stopAllProgress()
   document.removeEventListener('visibilitychange', syncWindowFocus)
   document.removeEventListener('pointerup', onOutsidePointerUp)

@@ -400,7 +400,6 @@
     "saving": "Enregistrement du projet…",
     "loading": "Chargement…",
     "failedOpenProject": "Échec de l’ouverture du projet",
-
     "failedOpenFolder": "Échec de l’ouverture du dossier",
     "failedSaveProject": "Échec de l’enregistrement du projet.",
     "failedCreateProject": "Échec de la création du projet",
@@ -510,6 +509,7 @@
     "resetAllColors": "Réinitialiser toutes les couleurs",
     "copyId": "Copier l’ID",
     "assignHotkey": "Assigner un raccourci",
+    "move": "Déplacer",
     "tags": "Tags",
     "manageTags": "Créer des tags dans le panneau de filtres",
     "showInFolder": "Afficher dans le dossier",
@@ -708,7 +708,10 @@
     "exporting": "Empaquetage des sons…",
     "importing": "Extraction du soundboard…",
     "exportFailed": "Échec de l’export du soundboard",
-    "importFailed": "Échec de l’import du soundboard"
+    "importFailed": "Échec de l’import du soundboard",
+    "moveStart": "Déplacement de {name}. Les flèches ou la croix directionnelle le déplacent ; Entrée ou A le pose, Échap ou B annule.",
+    "moveDone": "{name} déplacé.",
+    "moveCancelled": "{name} est revenu à sa place."
   },
   "remoteUi": {
     "connecting": "Connexion…",

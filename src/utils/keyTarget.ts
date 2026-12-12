@@ -19,9 +19,13 @@ if (typeof window !== 'undefined') {
   window.addEventListener('focusin', () => { focusedByKeyboard = keyboardLast }, true)
 }
 
-/** True when the last thing the user did was press a key, not point at something. */
+/**
+ * True when the last thing the user did was press a key or a controller
+ * button, not point at something. A controller marks itself on the root
+ * element (`data-input="pad"`, see `useFocusNav`) until the next pointer press.
+ */
 export function keyboardUsedLast(): boolean {
-  return keyboardLast
+  return keyboardLast || document.documentElement.dataset.input === 'pad'
 }
 
 /**

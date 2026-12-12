@@ -4,16 +4,20 @@
         :class="{ searchMove: appStore.Searchbar.SearchbarActive }"
         :style="activeTabUnderline ? { '--tab-list-underline': activeTabUnderline } : {}"
         ref="tabContainerRef"
-        @wheel.prevent="onTabWheel"
+        data-nav-region="tabs"
+        @wheel="onTabWheel"
     >
-        <div
+        <button
+            type="button"
             class="tab grid_c"
-            ref="tab"
             :class="{ active: 'All' === appStore.currentTab }"
+            :aria-current="'All' === appStore.currentTab ? 'true' : undefined"
+            tabindex="-1"
+            data-nav-item
             @click="CheckTabContent('All')"
         >
             {{ $t('tabs.all') }}
-        </div>
+        </button>
 
         <div class="tab-list" ref="tabListRef">
             <TabItem
@@ -28,7 +32,9 @@
         </div>
 
         <QuickInfo class="addTab-tip" :text="$t('tabs.addTab')" below>
-          <Icons :customClass="'addTab icon'" :icon="'add'" @triggered="AddTab" />
+          <button type="button" class="addTab-btn" :aria-label="$t('tabs.addTab')" aria-haspopup="dialog" @click="AddTab">
+            <Icons customClass="addTab icon" icon="add" />
+          </button>
         </QuickInfo>
 
         <Transition name="fade">
@@ -40,8 +46,8 @@
 <script setup>
 import Sortable from 'sortablejs'
 import { parseOverride } from '~/utils/colorOverride'
-import { isRemote } from '~/utils/runtime'
 import { DRAG_TOLERANCE_PX, createPressTracker } from '~/utils/dragClick'
+import { wheelToTabScroll } from '~/utils/wheel'
 
 const appStore = useAppStore()
 const projectStore = useProjectStore()
@@ -52,6 +58,8 @@ let sortable = null
 /** Follows each press on the tab strip so a drag that went nowhere can count as a click. */
 const press = createPressTracker()
 let detachPress = null
+// The tab strip is one Tab stop; the arrow keys move along it.
+useRovingFocus(tabContainerRef, '.tab')
 
 const allowReorder = computed(() => projectStore.configFile?.settings?.allowReorder !== false)
 
@@ -63,10 +71,13 @@ const activeTabUnderline = computed(() => {
   return o.border || o.bg || ''
 })
 
+/** A mouse wheel scrolls the strip sideways; a trackpad scrolls it natively. */
 function onTabWheel(e) {
-  if (tabListRef.value) {
-    tabListRef.value.scrollBy({ left: e.deltaY + e.deltaX, behavior: 'smooth' })
-  }
+  const list = tabListRef.value
+  const step = list ? wheelToTabScroll(e) : null
+  if (!step) return
+  e.preventDefault()
+  list.scrollBy({ left: step.left, behavior: step.smooth ? 'smooth' : 'auto' })
 }
 
 onMounted(() => {
@@ -78,7 +89,9 @@ onMounted(() => {
     // Dead zone before a press becomes a drag: without it any pointer
     // movement, even one pixel from an unsteady controller, started one.
     fallbackTolerance: DRAG_TOLERANCE_PX,
-    ...(isRemote ? { delay: 120, delayOnTouchOnly: true } : {}),
+    // A finger rests a moment before it drags, so a swipe scrolls the strip.
+    delay: 120,
+    delayOnTouchOnly: true,
     disabled: !allowReorder.value,
     draggable: '.tab',
     ghostClass: 'drag-over',

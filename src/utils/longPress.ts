@@ -1,14 +1,18 @@
 import { isRemote } from '~/utils/runtime'
 
-/** Long-press opens the context menu on a phone. Tap still plays. */
-export function useRemoteLongPress() {
+/**
+ * A long press opens the context menu where there is no right button: on a
+ * touch screen or with a pen, on the desktop as on the phone UI. A tap still
+ * plays. The mouse has its right button and is left alone.
+ */
+export function useLongPress() {
   let timer = 0
   let sx = 0
   let sy = 0
   let suppress = false
 
   function start(e: PointerEvent, fire: (x: number, y: number) => void) {
-    if (!isRemote) return
+    if (!isRemote && e.pointerType === 'mouse') return
     if (e.button != null && e.button !== 0) return
     suppress = false
     sx = e.clientX

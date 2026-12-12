@@ -1,7 +1,11 @@
 <template>
-    <div
+    <button
+        type="button"
         class="tab grid_c"
         :class="{ active: isActive }"
+        :aria-current="isActive ? 'true' : undefined"
+        tabindex="-1"
+        data-nav-item
         :style="tabStyle"
         :data-tab-name="tabName"
         @click="onClick"
@@ -12,13 +16,13 @@
         @contextmenu.prevent="(e) => $emit('contextmenu', e)"
     >
         {{ tabName }}
-    </div>
+    </button>
 </template>
 
 <script setup>
 import { parseOverride } from '~/utils/colorOverride'
 import { withAlpha } from '~/utils/themeTokens'
-import { useRemoteLongPress } from '~/utils/longPress'
+import { useLongPress } from '~/utils/longPress'
 
 const props = defineProps({
   tabName: { type: String, required: true },
@@ -26,7 +30,7 @@ const props = defineProps({
   tabColor: { type: String, default: '' },
 })
 const emit = defineEmits(['select', 'contextmenu'])
-const lp = useRemoteLongPress()
+const lp = useLongPress()
 
 function onPointerDown(e) {
   lp.start(e, (x, y) => {

@@ -1,11 +1,19 @@
 <template>
     <div
         class="Soundbtn flex_c_v flex_wrap"
-        :class="{ active: sound.active, loading, selected, 'has-gif': hasGif, 'gif-title-chip': showGifTitleChip, missing }"
+        :class="{ active: sound.active, loading, selected, 'has-gif': hasGif, 'gif-title-chip': showGifTitleChip, missing, 'is-moving': moving }"
         :style="btnStyle"
         :data-sound-index="sound.index"
         :data-sound-path="sound.path"
+        role="button"
+        tabindex="-1"
+        data-nav-item
+        :aria-pressed="multiSelect ? selected : undefined"
+        :data-owns-keys="moving || undefined"
         @click="onClick"
+        @keydown="onKey"
+        @focus="hovered = true"
+        @blur="hovered = false"
         @pointerdown="onPointerDown"
         @pointermove="lp.move"
         @pointerup="lp.end"
@@ -49,7 +57,7 @@ import { copyText } from '~/utils/clipboard'
 import { BOARD_STATE_KEY } from '~/utils/boardState'
 import { BOARD_GIF_KEY, peekGifUrls } from '~/utils/gifCache'
 import { isRemote } from '~/utils/runtime'
-import { useRemoteLongPress } from '~/utils/longPress'
+import { useLongPress } from '~/utils/longPress'
 import { progressPositionMs } from '~/utils/soundProgress'
 
 const projectStore = useProjectStore()
@@ -66,9 +74,11 @@ const props = defineProps({
   gifPosX: { type: Number, default: 50 },
   gifPosY: { type: Number, default: 50 },
   hasGif: { type: Boolean, default: false },
+  /** Picked up to be moved with the keys: every key goes to `move-key`. */
+  moving: { type: Boolean, default: false },
 })
-const emit = defineEmits(['play', 'contextmenu'])
-const lp = useRemoteLongPress()
+const emit = defineEmits(['play', 'contextmenu', 'move-key'])
+const lp = useLongPress()
 
 function onPointerDown(e) {
   lp.start(e, (x, y) => {
@@ -84,7 +94,24 @@ function onClick(e) {
   emit('play', e)
 }
 
-// Hover lives here on purpose. Held in the parent it invalidated a computed
+/**
+ * Enter and Space press the button, as they would a real one. Held keys do
+ * not fire again: a sound would restart many times a second. A key that a
+ * shortcut took already (Space as "stop all" after a click) is left alone.
+ */
+function onKey(e) {
+  if (props.moving) {
+    emit('move-key', e)
+    return
+  }
+  if (e.key !== 'Enter' && e.key !== ' ') return
+  if (e.defaultPrevented) return
+  e.preventDefault()
+  if (e.repeat) return
+  e.currentTarget.click()
+}
+
+// Hover (and keyboard focus, which counts as hover) lives here on purpose. Held in the parent it invalidated a computed
 // spanning every sound, so moving the mouse re-rendered the whole board.
 const hovered = ref(false)
 

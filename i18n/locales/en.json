@@ -400,7 +400,6 @@
     "saving": "Saving…",
     "loading": "Loading…",
     "failedOpenProject": "Failed to open project",
-
     "failedOpenFolder": "Failed to open folder",
     "failedSaveProject": "Failed to save project.",
     "failedCreateProject": "Failed to create project",
@@ -510,6 +509,7 @@
     "resetAllColors": "Reset all colors",
     "copyId": "Copy ID",
     "assignHotkey": "Assign hotkey",
+    "move": "Move",
     "tags": "Tags",
     "manageTags": "Create tags in the filter panel",
     "showInFolder": "Show in folder",
@@ -708,7 +708,10 @@
     "exporting": "Packing sounds…",
     "importing": "Unpacking soundboard…",
     "exportFailed": "Failed to export soundboard",
-    "importFailed": "Failed to import soundboard"
+    "importFailed": "Failed to import soundboard",
+    "moveStart": "Moving {name}. The arrow keys or the D-pad move it; Enter or A puts it down, Escape or B cancels.",
+    "moveDone": "Moved {name}.",
+    "moveCancelled": "{name} is back where it was."
   },
   "remoteUi": {
     "connecting": "Connecting…",

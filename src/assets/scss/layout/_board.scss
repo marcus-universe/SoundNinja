@@ -40,6 +40,9 @@
 
     .tab {
       flex-shrink: 0;
+      appearance: none;
+      line-height: inherit;
+      font-weight: inherit;
       font-family: var(--font-tab, #{$fontBold});
       font-size: var(--font-size-tab, var(--font-size-sm));
       color: var(--tab-text, var(--sound-text));
@@ -54,11 +57,19 @@
       border-radius: 0.8rem 0.8rem 0 0;
       transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease, opacity 0.3s ease;
 
-      &:hover {
-        cursor: pointer;
-        background-color: var(--tab-bg-hover, color-mix(in srgb, var(--primary_color) 40%, transparent));
-        color: var(--tab-text-hover, var(--tab-text, var(--sound-text)));
-        border-color: var(--tab-border-hover, var(--tab-border, transparent));
+      cursor: pointer;
+
+      @media (hover: hover) {
+        &:hover {
+          background-color: var(--tab-bg-hover, color-mix(in srgb, var(--primary_color) 40%, transparent));
+          color: var(--tab-text-hover, var(--tab-text, var(--sound-text)));
+          border-color: var(--tab-border-hover, var(--tab-border, transparent));
+        }
+      }
+
+      // The strip clips what reaches beyond it: the ring goes inside.
+      &:focus-visible {
+        outline-offset: calc(var(--focus-ring-width) * -1);
       }
 
       &.active {
@@ -83,6 +94,35 @@
       z-index: 3;
     }
 
+    .addTab-btn {
+      display: grid;
+      place-items: center;
+      padding: 0;
+
+      @media (pointer: coarse) {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+      }
+
+      border: 0;
+      border-radius: 0.56rem;
+      background: none;
+      cursor: pointer;
+
+      @media (hover: hover) {
+        &:hover .addTab {
+          fill: var(--color-bg, #{$color-bg});
+          background: var(--primary_color);
+          transform: scale(1.1);
+        }
+      }
+
+      &:focus-visible .addTab {
+        fill: var(--color-bg, #{$color-bg});
+        background: var(--primary_color);
+      }
+    }
+
     .addTab {
       flex-shrink: 0;
       display: block;
@@ -91,13 +131,6 @@
       height: var(--icon_size);
       border-radius: 0.56rem;
       transition: fill 0.2s ease, transform 0.2s ease, background 0.2s ease;
-
-      &:hover {
-        cursor: pointer;
-        fill: var(--color-bg, #{$color-bg});
-        background: var(--primary_color);
-        transform: scale(1.1);
-      }
     }
   }
 
@@ -145,6 +178,8 @@
       scroll-behavior: smooth;
       // Room for floating player chip above the bottom edge.
       padding-bottom: 5rem;
+      // The box clips: the focus ring of the first row must fit.
+      padding-top: var(--focus-ring-room);
 
     }
 
@@ -439,18 +474,23 @@
             background-color: transparent;
           }
 
-          &:hover::after {
-            background-color: var(--btn-bg-hover, #{$color-btn-hover});
-            opacity: var(--gif-overlay-hover, 0.38);
+          @media (hover: hover) {
+            &:hover::after {
+              background-color: var(--btn-bg-hover, #{$color-btn-hover});
+              opacity: var(--gif-overlay-hover, 0.38);
+            }
           }
         }
 
-        &:hover {
-          cursor: pointer;
-          background-color: var(--btn-bg-hover, #{$color-btn-hover});
-          color: var(--btn-text-hover, var(--btn-border, var(--primary_color)));
-          border-color: var(--btn-border-hover, var(--btn-border, var(--primary_color)));
-          outline: none;
+        // Only with a real hover: on a touch screen the last tapped button
+        // would otherwise stay lit.
+        @media (hover: hover) {
+          &:hover {
+            cursor: pointer;
+            background-color: var(--btn-bg-hover, #{$color-btn-hover});
+            color: var(--btn-text-hover, var(--btn-border, var(--primary_color)));
+            border-color: var(--btn-border-hover, var(--btn-border, var(--primary_color)));
+          }
         }
 
         &.active {
@@ -922,4 +962,33 @@ body > .Soundbtn.sound-drag-stack__card {
     opacity: 0;
     transform: translateY(-12px) scale(0.97);
   }
+}
+
+// ── Moving a sound with the keys ──────────────────────────────────────────────
+// The sound that is picked up: a dashed ring, also over the focus ring, so
+// that it reads as "held", not only "focused".
+.Soundbtn.is-moving {
+  outline: 0.32rem dashed var(--primary_color) !important;
+  outline-offset: 0.3rem;
+  filter: brightness(1.15);
+}
+
+// What the keys do while a sound is picked up.
+.move-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--player-offset, 8rem) + 1.2rem);
+  transform: translateX(-50%);
+  z-index: $z-bulk-bar;
+  max-width: min(60rem, calc(100vw - var(--navbar-offset) - 4rem));
+  margin: 0;
+  padding: 0.8rem 1.6rem;
+  border: 0.16rem solid var(--primary_color);
+  border-radius: 0.8rem;
+  background: var(--color-bg-2, #{$color-bg});
+  color: var(--color-text, #{$white});
+  font-family: $fontRegular;
+  font-size: var(--font-size-sm);
+  text-align: center;
+  pointer-events: none;
 }

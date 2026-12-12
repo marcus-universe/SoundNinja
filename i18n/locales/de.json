@@ -400,7 +400,6 @@
     "saving": "Wird gespeichert…",
     "loading": "Wird geladen…",
     "failedOpenProject": "Projekt konnte nicht geöffnet werden",
-
     "failedOpenFolder": "Ordner konnte nicht geöffnet werden",
     "failedSaveProject": "Projekt konnte nicht gespeichert werden.",
     "failedCreateProject": "Projekt konnte nicht erstellt werden",
@@ -510,6 +509,7 @@
     "resetAllColors": "Alle Farben zurücksetzen",
     "copyId": "ID kopieren",
     "assignHotkey": "Hotkey zuweisen",
+    "move": "Verschieben",
     "tags": "Tags",
     "manageTags": "Tags im Filterbereich anlegen",
     "showInFolder": "Im Ordner anzeigen",
@@ -708,7 +708,10 @@
     "exporting": "Sounds werden gepackt…",
     "importing": "Soundboard wird entpackt…",
     "exportFailed": "Soundboard-Export fehlgeschlagen",
-    "importFailed": "Soundboard-Import fehlgeschlagen"
+    "importFailed": "Soundboard-Import fehlgeschlagen",
+    "moveStart": "{name} wird verschoben. Pfeiltasten oder Steuerkreuz bewegen, Enter oder A legt ab, Escape oder B bricht ab.",
+    "moveDone": "{name} verschoben.",
+    "moveCancelled": "{name} ist wieder an seinem Platz."
   },
   "remoteUi": {
     "connecting": "Verbindung wird hergestellt…",

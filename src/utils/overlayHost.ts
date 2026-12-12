@@ -66,3 +66,8 @@ export function overlayHost(): HTMLDialogElement | string {
 export function modalOpen(): boolean {
   return top.value !== null
 }
+
+/** The modal dialog in front, or null. Reactive like {@link overlayHost}. */
+export function topModal(): HTMLDialogElement | null {
+  return top.value
+}

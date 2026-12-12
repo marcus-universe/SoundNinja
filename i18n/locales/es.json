@@ -400,7 +400,6 @@
     "saving": "Guardando…",
     "loading": "Cargando…",
     "failedOpenProject": "No se ha podido abrir el proyecto",
-
     "failedOpenFolder": "No se ha podido abrir la carpeta",
     "failedSaveProject": "No se ha podido guardar el proyecto.",
     "failedCreateProject": "No se ha podido crear el proyecto",
@@ -510,6 +509,7 @@
     "resetAllColors": "Restablecer todos los colores",
     "copyId": "Copiar ID",
     "assignHotkey": "Asignar atajo",
+    "move": "Mover",
     "tags": "Etiquetas",
     "manageTags": "Crear etiquetas en el panel de filtros",
     "showInFolder": "Mostrar en carpeta",
@@ -708,7 +708,10 @@
     "exporting": "Empaquetando sonidos…",
     "importing": "Descomprimiendo soundboard…",
     "exportFailed": "Error al exportar el soundboard",
-    "importFailed": "Error al importar el soundboard"
+    "importFailed": "Error al importar el soundboard",
+    "moveStart": "Moviendo {name}. Las flechas o la cruceta lo mueven; Intro o A lo suelta, Escape o B cancela.",
+    "moveDone": "{name} movido.",
+    "moveCancelled": "{name} vuelve a su sitio."
   },
   "remoteUi": {
     "connecting": "Conectando…",

@@ -67,6 +67,8 @@ export const useAppStore = defineStore('app', {
     filterPanelOpen: false,
     selectedTagIds: [] as string[],
     currentTab: 'All',
+    /** The sound being moved with the arrow keys or a controller (see SoundContainer). */
+    movingSoundPath: null as string | null,
     activeOverlay: null as 'settings' | 'about' | null,
     pendingSettingsTab: null as string | null,
     /** Scroll target inside a settings tab (e.g. 'klipyApi'). */
@@ -248,6 +250,15 @@ export const useAppStore = defineStore('app', {
         this.selectedSoundPaths = []
         this.selectionAnchorPath = null
       }
+    },
+
+    /** Starts moving a sound with the arrow keys or the D-pad. */
+    startSoundMove(path: string) {
+      this.movingSoundPath = path
+    },
+
+    endSoundMove() {
+      this.movingSoundPath = null
     },
 
     toggleMultiSelectActive() {

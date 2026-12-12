@@ -20,14 +20,21 @@
               :key="proj.dbPath"
               class="project-list__item"
               :class="{ active: projectStore.currentProjectPath === proj.dbPath }"
-              @click="selectProject(proj)"
             >
-              <span class="project-list__name">{{ proj.name }}</span>
-              <span v-if="projectStore.currentProjectPath === proj.dbPath" class="project-list__check">✓</span>
+              <button
+                type="button"
+                class="project-list__open"
+                :aria-current="projectStore.currentProjectPath === proj.dbPath ? 'true' : undefined"
+                @click="selectProject(proj)"
+              >
+                <span class="project-list__name">{{ proj.name }}</span>
+                <span v-if="projectStore.currentProjectPath === proj.dbPath" class="project-list__check" aria-hidden="true">✓</span>
+              </button>
               <button
                 type="button"
                 class="project-list__remove"
                 :title="$t('project.removeRecent')"
+                :aria-label="$t('project.removeRecent')"
                 @click.stop="removeFromRecent(proj)"
               >
                 <Icons icon="delete" custom-class="dialog-close project-list__remove-icon" />

@@ -132,6 +132,21 @@ The context menu (`src/components/UI/ContextMenu.vue`) and the menu bar in `Titl
 - `QuickInfo.vue` is the tooltip of an icon button, `SettingsTipLabel.vue` the label of a setting with an "i" that explains it. Both use `src/composables/useTip.ts`: hover, keyboard focus, long press (and a click for the "i"), Escape hides. The tip is teleported and placed by script. `linkTip` makes the tip the name of a button that has none, or its description.
 - `ColorField.vue` is the one colour field: a swatch that opens the app's own picker (saturation and brightness field, `HueSlider`, hex input). Do not use `<input type="color">`: its system dialog does not open under gamescope and cannot be driven with a controller. It emits `update:modelValue` while the colour changes and `change` when it is set; the colour maths is in `src/utils/hsv.ts`. A panel that closes on an outside press should ignore `.color-field__panel`, which is teleported.
 
+## Keyboard and controller
+
+The arrow keys and a game controller move the focus through the window; both feed the same intents in `src/composables/useFocusNav.ts`, so a controller does what the keyboard does. Where the focus goes is plain geometry in `src/utils/focusNav.ts` (nearest row, then nearest column, with the column kept through rows of different widths), tested in Node.
+
+- The window is cut into regions marked `data-nav-region`: `menubar`, `navbar`, `tabs`, `board`, `player`. An arrow key looks inside the focused control's region first, then in the whole window or the dialog in front. F6 and Shift+F6 jump between regions. A region marked `data-nav-wrap` (the board) continues on the next row past the end of one.
+- The board and the tab strip are one Tab stop each: `useRovingFocus(root, selector)` keeps exactly one item at `tabindex="0"`, the others at `-1` with `data-nav-item`. A new list of items that should be a single Tab stop uses it the same way.
+- A control that needs the arrow keys itself (text fields, `<select>`, sliders, radio groups, listboxes, menus) keeps them. An element that takes over the keys for a while marks itself `data-owns-keys`, as a sound does while it is being moved.
+- Each tab remembers its focused sound and gets it back when the tab comes back.
+- Controller: read only while one is connected and the window has the focus, since the app often runs next to a game. Standard mapping: D-pad and left stick move, A activates, B goes back (sends Escape, else closes the dialog in front), X opens the context menu, Y stops all sounds, LB and RB switch tabs, LT and RT page, the right stick scrolls, View toggles multi-select, Menu opens and closes the settings. Held directions repeat. Steam Input can send the D-pad as arrow keys as well; `createTwinFilter` drops the second copy.
+- Focus moved by a controller is moved by script, which the browser does not count as keyboard use: `useFocusNav` sets `html[data-input="pad"]` so that `base/_focus.scss` shows the ring; a pointer press clears it.
+- Sounds can be moved without a pointer: "Move" in the context menu, then the arrow keys or D-pad; Enter or A puts the sound down, Escape or B puts it back (`movingSoundPath` in the app store, `onMoveKey` in `SoundContainer.vue`).
+- While a hotkey is being recorded (`setHotkeyCapture` in `src/utils/hotkeys.ts`), the app's shortcuts stand down.
+
+Touch: a long press (`useLongPress` in `src/utils/longPress.ts`) opens the context menu for touch and pen on every platform. Hover styles sit inside `@media (hover: hover)`, so a tapped button does not stay lit; targets grow to 44 px under `pointer: coarse`.
+
 ## Tests
 
 - **Frontend:** [Vitest](https://vitest.dev/), specs next to the code (`src/**/*.spec.ts`). They run in Node without a browser, which is why logic lives in `src/utils/` and components stay thin.

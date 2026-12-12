@@ -1202,20 +1202,37 @@
   &__item {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 1.2rem 2.4rem;
-    cursor: pointer;
+    padding: 0 2.4rem 0 0;
     transition: background 0.15s;
     font-family: $fontRegular;
     font-size: var(--font-size-sm);
     color: color-mix(in srgb, var(--color-text, #{$white}) 85%, transparent);
 
-    &:hover {
-      background: color-mix(in srgb, var(--color-text, #{$white}) 6%, transparent);
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(in srgb, var(--color-text, #{$white}) 6%, transparent);
+      }
     }
 
     &.active {
       color: var(--primary_color);
+    }
+  }
+
+  // The row's own button: the whole row but the remove button opens it.
+  &__open {
+    all: unset;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    padding: 1.2rem 0 1.2rem 2.4rem;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline-offset: calc(var(--focus-ring-width) * -1);
     }
   }
 

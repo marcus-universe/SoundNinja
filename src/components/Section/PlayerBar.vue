@@ -1,6 +1,7 @@
 <template>
   <div
     class="player-float"
+    data-nav-region="player"
     :class="{ 'player-float--large': playerLarge, 'player-float--wave': showWave }"
   >
     <div class="player-float__row">

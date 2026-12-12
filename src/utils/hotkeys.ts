@@ -39,6 +39,22 @@ export interface SoundHotkey {
   combo: string
 }
 
+let capturing = false
+
+/**
+ * Says that Settings is waiting for a key combination to bind. While it is,
+ * no shortcut runs: Ctrl+S is recorded instead of saving the project, and
+ * the search shortcut can be recorded at all.
+ */
+export function setHotkeyCapture(on: boolean): void {
+  capturing = on
+}
+
+/** Whether Settings is recording a key combination (see {@link setHotkeyCapture}). */
+export function hotkeyCaptureActive(): boolean {
+  return capturing
+}
+
 const MOD_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'OS'])
 
 function normalizeKey(e: KeyboardEvent): string | null {
