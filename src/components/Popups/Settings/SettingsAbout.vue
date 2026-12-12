@@ -10,7 +10,7 @@
         alt="Sound Ninja"
         class="about-logo__img"
         decoding="async"
-      />
+      >
     </div>
 
     <div class="about-version">

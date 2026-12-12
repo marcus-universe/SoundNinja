@@ -49,8 +49,8 @@
           <div class="new-project-row">
             <button type="button" class="settings-btn" @click="openExisting">{{ $t('project.openExisting') }}</button>
             <button
-              type="button"
               v-if="projectStore.missingPaths?.length"
+              type="button"
               class="settings-btn"
               @click="appStore.setRelinkActive(true)"
             >{{ $t('relink.title') }}</button>
@@ -62,7 +62,7 @@
               class="new-project-input settings-input"
               :placeholder="$t('project.newPlaceholder')"
               @keyup.enter="createProject"
-            />
+            >
             <button
               type="button"
               class="settings-btn settings-btn--primary"

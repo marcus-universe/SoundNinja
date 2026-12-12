@@ -69,7 +69,7 @@
           spellcheck="false"
           @keydown="onListKey"
           @pointerdown.stop
-        />
+        >
       </div>
       <div :id="listId" ref="listEl" class="ui-select__list" role="listbox" :aria-label="ariaLabel || undefined">
         <template v-for="row in shownRows" :key="row.key">
@@ -165,14 +165,14 @@ ensureOs()
 // Inside a SettingRow the row's text names the list, unless it has a name
 // of its own. The button version adds itself, so that the chosen value is
 // read out after the name.
-const row = useSettingRowLabel()
+const rowLabel = useSettingRowLabel()
 const fallbackId = useId()
 const ownId = computed(() => props.inputId ?? fallbackId)
 function rowLabelledBy(withValue: boolean): string | undefined {
-  if (!row || props.ariaLabel) return undefined
-  return withValue ? `${row.labelId} ${ownId.value}` : row.labelId
+  if (!rowLabel || props.ariaLabel) return undefined
+  return withValue ? `${rowLabel.labelId} ${ownId.value}` : rowLabel.labelId
 }
-const rowDescribedBy = computed(() => row?.describedBy.value)
+const rowDescribedBy = computed(() => rowLabel?.describedBy.value)
 
 const custom = computed(() => props.searchable || osName.value === 'linux')
 

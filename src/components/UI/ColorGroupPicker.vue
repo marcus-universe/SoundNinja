@@ -1,11 +1,11 @@
 <template>
   <div
+    ref="rootEl"
     class="color-group-picker"
     :class="{
       'color-group-picker--inline': inline,
       'color-group-picker--row': layout === 'row',
     }"
-    ref="rootEl"
   >
     <button
       v-if="!inline"
@@ -250,6 +250,7 @@ const props = withDefaults(defineProps<{
   baseColors?: ColorOverride
 }>(), {
   modelValue: () => ({}),
+  title: undefined,
   showLabel: true,
   inline: false,
   layout: 'stack',

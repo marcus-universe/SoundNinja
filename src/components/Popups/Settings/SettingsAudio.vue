@@ -14,7 +14,7 @@
           :aria-label="$t('settings.audio.audioDriver')"
           @update:model-value="pickHost"
         />
-        <Icons v-if="!compact" icon="question" customClass="settings-question-icon" @triggered="asioInfoOpen = true" />
+        <Icons v-if="!compact" icon="question" custom-class="settings-question-icon" @triggered="asioInfoOpen = true" />
       </div>
     </div>
 
@@ -32,7 +32,7 @@
           :aria-label="$t('settings.audio.outputDevice')"
           @update:model-value="pickOutput"
         />
-        <button type="button" class="settings-btn settings-btn--icon" @click="loadOutputDevices" :title="$t('settings.audio.refresh')">&#x21BB;</button>
+        <button type="button" class="settings-btn settings-btn--icon" :title="$t('settings.audio.refresh')" @click="loadOutputDevices">&#x21BB;</button>
       </div>
     </div>
 
@@ -46,7 +46,7 @@
           :aria-label="$t('settings.audio.inputDevice')"
           @update:model-value="pickInputDevice"
         />
-        <button type="button" class="settings-btn settings-btn--icon" @click="loadInputDevices" :title="$t('settings.audio.refresh')">&#x21BB;</button>
+        <button type="button" class="settings-btn settings-btn--icon" :title="$t('settings.audio.refresh')" @click="loadInputDevices">&#x21BB;</button>
       </div>
     </div>
 
@@ -57,14 +57,14 @@
           <SettingsTipLabel :tip="compact ? '' : $t('settings.audio.outputVolumeHint')">{{ $t('settings.audio.outputVolume') }}</SettingsTipLabel>
           <div class="settings-unit-input">
             <input
+              v-model.number="outputVolumePct"
               type="number"
               class="settings-input"
               min="0"
               max="100"
               step="1"
-              v-model.number="outputVolumePct"
               @change="onVolumeCommit"
-            />
+            >
             <div class="settings-spin" aria-hidden="true">
               <button type="button" class="settings-spin__btn" tabindex="-1" @click="nudgeOutputVolume(1)">▴</button>
               <button type="button" class="settings-spin__btn" tabindex="-1" @click="nudgeOutputVolume(-1)">▾</button>
@@ -73,17 +73,17 @@
           </div>
         </div>
         <input
+          v-model.number="outputVolumePct"
           type="range"
           class="settings-slider"
           min="0"
           max="100"
           step="1"
-          v-model.number="outputVolumePct"
           :title="$t('settings.audio.sliderResetHint')"
           @input="onVolumeInput"
           @change="onVolumeCommit"
           @dblclick.prevent="resetOutputVolume"
-        />
+        >
       </div>
 
       <!-- Input / Capture Volume -->
@@ -92,14 +92,14 @@
           <SettingsTipLabel :tip="compact ? '' : $t('settings.audio.inputVolumeHint')">{{ $t('settings.audio.inputVolume') }}</SettingsTipLabel>
           <div class="settings-unit-input">
             <input
+              v-model.number="inputVolumePct"
               type="number"
               class="settings-input"
               min="0"
               max="200"
               step="1"
-              v-model.number="inputVolumePct"
               @change="onInputVolumeCommit"
-            />
+            >
             <div class="settings-spin" aria-hidden="true">
               <button type="button" class="settings-spin__btn" tabindex="-1" @click="nudgeInputVolume(1)">▴</button>
               <button type="button" class="settings-spin__btn" tabindex="-1" @click="nudgeInputVolume(-1)">▾</button>
@@ -108,17 +108,17 @@
           </div>
         </div>
         <input
+          v-model.number="inputVolumePct"
           type="range"
           class="settings-slider"
           min="0"
           max="200"
           step="1"
-          v-model.number="inputVolumePct"
           :title="$t('settings.audio.sliderResetHint')"
           @input="onInputVolumeInput"
           @change="onInputVolumeCommit"
           @dblclick.prevent="resetInputVolume"
-        />
+        >
       </div>
     </div>
 
@@ -139,21 +139,21 @@
               <td>{{ ch }}</td>
               <td>
                 <input
+                  v-model="asioLeft"
                   type="radio"
                   name="asio-out-left"
                   :value="idx"
-                  v-model="asioLeft"
                   @change="saveAsioChannels"
-                />
+                >
               </td>
               <td>
                 <input
+                  v-model="asioRight"
                   type="radio"
                   name="asio-out-right"
                   :value="idx"
-                  v-model="asioRight"
                   @change="saveAsioChannels"
-                />
+                >
               </td>
             </tr>
           </tbody>
@@ -176,21 +176,21 @@
               <td>{{ ch }}</td>
               <td>
                 <input
+                  v-model="asioInLeft"
                   type="radio"
                   name="asio-in-left"
                   :value="idx"
-                  v-model="asioInLeft"
                   @change="saveAsioChannels"
-                />
+                >
               </td>
               <td>
                 <input
+                  v-model="asioInRight"
                   type="radio"
                   name="asio-in-right"
                   :value="idx"
-                  v-model="asioInRight"
                   @change="saveAsioChannels"
-                />
+                >
               </td>
             </tr>
           </tbody>

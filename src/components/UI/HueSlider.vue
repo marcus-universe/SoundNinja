@@ -11,7 +11,7 @@
     @pointerdown="$emit('dragStart')"
     @input="onInput"
     @change="$emit('dragEnd')"
-  />
+  >
 </template>
 
 <script setup lang="ts">

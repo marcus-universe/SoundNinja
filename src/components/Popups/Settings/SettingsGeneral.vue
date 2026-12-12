@@ -62,7 +62,7 @@
             :aria-labelledby="labelId"
             :aria-describedby="describedBy"
             @change="onRecentLimit"
-          />
+          >
         </SettingRow>
       </SettingsSection>
 
@@ -97,7 +97,7 @@
               :aria-labelledby="labelId"
               :aria-describedby="describedBy"
               @change="onKlipyApiKey"
-            />
+            >
             <button
               type="button"
               class="settings-btn settings-btn--icon"

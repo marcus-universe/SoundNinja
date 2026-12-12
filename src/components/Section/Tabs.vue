@@ -1,9 +1,9 @@
 <template>
     <div
+        ref="tabContainerRef"
         class="TabContainer flex_c_h flex_start"
         :class="{ searchMove: appStore.Searchbar.SearchbarActive }"
         :style="activeTabUnderline ? { '--tab-list-underline': activeTabUnderline } : {}"
-        ref="tabContainerRef"
         data-nav-region="tabs"
         @wheel="onTabWheel"
     >
@@ -19,13 +19,13 @@
             {{ $t('tabs.all') }}
         </button>
 
-        <div class="tab-list" ref="tabListRef">
+        <div ref="tabListRef" class="tab-list">
             <TabItem
                 v-for="tab in projectStore.configFile.tabList"
                 :key="tab.name"
-                :tabName="tab.name"
-                :isActive="tab.name === appStore.currentTab"
-                :tabColor="tab.color || ''"
+                :tab-name="tab.name"
+                :is-active="tab.name === appStore.currentTab"
+                :tab-color="tab.color || ''"
                 @select="CheckTabContent(tab.name)"
                 @contextmenu="(e) => openTabMenu(e, tab.name)"
             />
@@ -33,7 +33,7 @@
 
         <QuickInfo class="addTab-tip" :text="$t('tabs.addTab')" below>
           <button type="button" class="addTab-btn" :aria-label="$t('tabs.addTab')" aria-haspopup="dialog" @click="AddTab">
-            <Icons customClass="addTab icon" icon="add" />
+            <Icons custom-class="addTab icon" icon="add" />
           </button>
         </QuickInfo>
 

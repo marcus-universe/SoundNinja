@@ -9,9 +9,9 @@
         :style="bulkBarHeight ? { '--bulk-bar-height': bulkBarHeight + 'px' } : {}"
     >
         <div
+            ref="scrollRef"
             class="SoundContainer__scroll"
             :class="{ 'SoundContainer__scroll--selecting': !!marqueeRect }"
-            ref="scrollRef"
             data-nav-region="board"
             data-nav-wrap
             @contextmenu.prevent="openBoardMenu"
@@ -32,29 +32,29 @@
         >
         <div :key="'tab:' + currentTab" class="SoundTab-wrap">
         <div
-            class="SoundTab flex_c_v flex_start"
             ref="boardRef"
+            class="SoundTab flex_c_v flex_start"
             :style="uniformHeight ? { '--btn-min-height': uniformHeight + 'px' } : {}"
         >
             <!-- Orphan strip: sounds before first group -->
             <div
+                ref="orphansRef"
                 class="sound-orphans sound-section-body flex_c_h flex_start button-gaps flex_wrap"
                 :class="[orphanAlignClass, { 'sound-orphans--empty': orphanSounds.length === 0 }]"
                 data-section-id="orphans"
-                ref="orphansRef"
             >
                 <SoundButton
                     v-for="sound in orphanSounds"
                     :key="'s:' + sound.path"
                     :class="{ 'sound-drag-away': dragAwayPaths.has(sound.path) }"
                     :sound="sound"
-                    :btnStyle="getBtnStyle(sound)"
+                    :btn-style="getBtnStyle(sound)"
                     :multi-select="appStore.multiSelectActive"
-                    :gifAnimate="gifAnimateAlways"
-                    :gifAnimateOnHover="gifAnimateOnHover"
-                    :gifPosX="sound.gifPosX ?? 50"
-                    :gifPosY="sound.gifPosY ?? 50"
-                    :hasGif="!!sound.gifId"
+                    :gif-animate="gifAnimateAlways"
+                    :gif-animate-on-hover="gifAnimateOnHover"
+                    :gif-pos-x="sound.gifPosX ?? 50"
+                    :gif-pos-y="sound.gifPosY ?? 50"
+                    :has-gif="!!sound.gifId"
                     :data-sound-path="sound.path"
                     :moving="appStore.movingSoundPath === sound.path"
                     @move-key="(e) => onMoveKey(sound, e)"
@@ -66,8 +66,8 @@
             <!-- Group cards -->
             <div
               v-if="groupedLayout"
-              class="sound-groups-outer flex_c_v flex_start button-gaps"
               ref="groupsOuterRef"
+              class="sound-groups-outer flex_c_v flex_start button-gaps"
             >
                 <div
                     v-for="sec in groupSections"
@@ -90,13 +90,13 @@
                             :key="'s:' + sound.path"
                             :class="{ 'sound-drag-away': dragAwayPaths.has(sound.path) }"
                             :sound="sound"
-                            :btnStyle="getBtnStyle(sound)"
+                            :btn-style="getBtnStyle(sound)"
                             :multi-select="appStore.multiSelectActive"
-                            :gifAnimate="gifAnimateAlways"
-                            :gifAnimateOnHover="gifAnimateOnHover"
-                            :gifPosX="sound.gifPosX ?? 50"
-                            :gifPosY="sound.gifPosY ?? 50"
-                            :hasGif="!!sound.gifId"
+                            :gif-animate="gifAnimateAlways"
+                            :gif-animate-on-hover="gifAnimateOnHover"
+                            :gif-pos-x="sound.gifPosX ?? 50"
+                            :gif-pos-y="sound.gifPosY ?? 50"
+                            :has-gif="!!sound.gifId"
                             :data-sound-path="sound.path"
                             :moving="appStore.movingSoundPath === sound.path"
                             @move-key="(e) => onMoveKey(sound, e)"
@@ -166,7 +166,7 @@
                     </button>
                     <button type="button" class="bulk-bar__btn bulk-bar__btn--primary" @click="appStore.setMultiSelectActive(false)">{{ $t('bulk.done') }}</button>
                 </div>
-                <div class="bulk-bar__palette" data-bulk-palette></div>
+                <div class="bulk-bar__palette" data-bulk-palette />
             </div>
         </Transition>
 

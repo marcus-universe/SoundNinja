@@ -22,7 +22,7 @@
               :aria-labelledby="labelId"
               :aria-describedby="describedBy"
               @change="onCacheConfig"
-            />
+            >
             <span class="settings-unit-label" aria-hidden="true">MiB</span>
           </div>
         </SettingRow>
@@ -45,7 +45,7 @@
               :aria-labelledby="labelId"
               :aria-describedby="describedBy"
               @change="onCacheConfig"
-            />
+            >
             <span class="settings-unit-label" aria-hidden="true">MiB</span>
           </div>
         </SettingRow>

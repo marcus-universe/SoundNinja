@@ -13,16 +13,16 @@
       />
       <div class="theme-creator-toolbar__actions">
         <button type="button" class="tc-toolbar-btn" :title="$t('settings.themeCreator.importCssHint')" @click="importThemeFromFile">
-          <Icons icon="upload" customClass="tc-toolbar-icon" />
+          <Icons icon="upload" custom-class="tc-toolbar-icon" />
         </button>
         <button type="button" class="tc-toolbar-btn" :title="$t('settings.themeCreator.exportCssHint')" @click="exportTheme">
-          <Icons icon="folder" customClass="tc-toolbar-icon" />
+          <Icons icon="folder" custom-class="tc-toolbar-icon" />
         </button>
         <button type="button" class="tc-toolbar-btn" :title="$t('settings.themeCreator.addToThemesHint')" @click="saveThemeToFolder">
-          <Icons icon="check" customClass="tc-toolbar-icon" />
+          <Icons icon="check" custom-class="tc-toolbar-icon" />
         </button>
         <button type="button" class="tc-toolbar-btn" :title="$t('settings.themeCreator.resetHint')" @click="resetToDefaults">
-          <Icons icon="reset" customClass="tc-toolbar-icon" />
+          <Icons icon="reset" custom-class="tc-toolbar-icon" />
         </button>
       </div>
     </div>
@@ -46,7 +46,7 @@
         <template v-if="activeTab === 'general'">
           <div class="settings-group settings-group--stacked">
             <SettingsTipLabel fluid :tip="$t('settings.themeCreator.themeNameHint')">{{ $t('settings.themeCreator.themeName') }}</SettingsTipLabel>
-            <input type="text" class="settings-input" v-model="themeCreator.name" :placeholder="$t('settings.themeCreator.themeNamePlaceholder')" />
+            <input v-model="themeCreator.name" type="text" class="settings-input" :placeholder="$t('settings.themeCreator.themeNamePlaceholder')" >
           </div>
 
           <div class="settings-group settings-group--stacked">
@@ -72,7 +72,7 @@
             <SettingsTipLabel fluid :tip="$t(row.labelKey + 'Hint')">{{ $t(row.labelKey) }}</SettingsTipLabel>
             <div class="settings-color-row">
               <ColorField field-class="settings-color" :model-value="colorPickerValue(row.key)" :label="$t(row.labelKey)" @update:model-value="onColorWheel(row.key, $event)" />
-              <input type="text" class="settings-color-text" v-model="themeCreator[row.key]" @change="fixColorInput(row.key)" maxlength="9" spellcheck="false" />
+              <input v-model="themeCreator[row.key]" type="text" class="settings-color-text" maxlength="9" spellcheck="false" @change="fixColorInput(row.key)" >
             </div>
           </div>
 
@@ -111,7 +111,7 @@
             <SettingsTipLabel fluid :tip="$t(row.labelKey + 'Hint')">{{ $t(row.labelKey) }}</SettingsTipLabel>
             <div class="settings-color-row">
               <ColorField field-class="settings-color" :model-value="colorPickerValue(row.key)" :label="$t(row.labelKey)" @update:model-value="onColorWheel(row.key, $event)" />
-              <input type="text" class="settings-color-text" v-model="themeCreator[row.key]" @change="fixColorInput(row.key)" maxlength="9" spellcheck="false" />
+              <input v-model="themeCreator[row.key]" type="text" class="settings-color-text" maxlength="9" spellcheck="false" @change="fixColorInput(row.key)" >
             </div>
           </div>
 
@@ -132,11 +132,11 @@
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.buttonFontSizeHint')">{{ $t('settings.themeCreator.buttonFontSize') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0.3" step="0.05" v-model.number="themeCreator.fontSizeBtn" @change="clampMin('fontSizeBtn', 0.3)" />
+                <input v-model.number="themeCreator.fontSizeBtn" type="number" class="settings-input" min="0.3" step="0.05" @change="clampMin('fontSizeBtn', 0.3)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0.5" max="3" step="0.05" v-model.number="themeCreator.fontSizeBtn" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('fontSizeBtn')" />
+            <input v-model.number="themeCreator.fontSizeBtn" type="range" class="settings-slider" min="0.5" max="3" step="0.05" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('fontSizeBtn')" >
           </div>
 
           <div class="settings-section-divider">{{ $t('settings.themeCreator.layout') }}</div>
@@ -145,61 +145,61 @@
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.buttonWidthHint')">{{ $t('settings.themeCreator.buttonWidth') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="3" step="0.5" v-model.number="themeCreator.btnWidth" @change="clampMin('btnWidth', 3)" />
+                <input v-model.number="themeCreator.btnWidth" type="number" class="settings-input" min="3" step="0.5" @change="clampMin('btnWidth', 3)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="5" max="30" step="0.5" v-model.number="themeCreator.btnWidth" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('btnWidth')" />
+            <input v-model.number="themeCreator.btnWidth" type="range" class="settings-slider" min="5" max="30" step="0.5" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('btnWidth')" >
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.borderRadiusHint')">{{ $t('settings.themeCreator.borderRadius') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" step="0.05" v-model.number="themeCreator.borderRadius" @change="clampMin('borderRadius', 0)" />
+                <input v-model.number="themeCreator.borderRadius" type="number" class="settings-input" min="0" step="0.05" @change="clampMin('borderRadius', 0)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0" max="4" step="0.05" v-model.number="themeCreator.borderRadius" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('borderRadius')" />
+            <input v-model.number="themeCreator.borderRadius" type="range" class="settings-slider" min="0" max="4" step="0.05" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('borderRadius')" >
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.borderWidthHint')">{{ $t('settings.themeCreator.borderWidth') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" step="0.02" v-model.number="themeCreator.borderWidth" @change="clampMin('borderWidth', 0)" />
+                <input v-model.number="themeCreator.borderWidth" type="number" class="settings-input" min="0" step="0.02" @change="clampMin('borderWidth', 0)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0" max="2" step="0.02" v-model.number="themeCreator.borderWidth" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('borderWidth')" />
+            <input v-model.number="themeCreator.borderWidth" type="range" class="settings-slider" min="0" max="2" step="0.02" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('borderWidth')" >
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.buttonGapHint')">{{ $t('settings.themeCreator.buttonGap') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" step="0.05" v-model.number="themeCreator.buttonGap" @change="clampMin('buttonGap', 0)" />
+                <input v-model.number="themeCreator.buttonGap" type="number" class="settings-input" min="0" step="0.05" @change="clampMin('buttonGap', 0)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0" max="6" step="0.05" v-model.number="themeCreator.buttonGap" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('buttonGap')" />
+            <input v-model.number="themeCreator.buttonGap" type="range" class="settings-slider" min="0" max="6" step="0.05" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('buttonGap')" >
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.buttonPaddingXHint')">{{ $t('settings.themeCreator.buttonPaddingX') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" step="0.05" v-model.number="themeCreator.btnPaddingX" @change="clampMin('btnPaddingX', 0)" />
+                <input v-model.number="themeCreator.btnPaddingX" type="number" class="settings-input" min="0" step="0.05" @change="clampMin('btnPaddingX', 0)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0.25" max="5" step="0.05" v-model.number="themeCreator.btnPaddingX" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('btnPaddingX')" />
+            <input v-model.number="themeCreator.btnPaddingX" type="range" class="settings-slider" min="0.25" max="5" step="0.05" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('btnPaddingX')" >
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.buttonPaddingYHint')">{{ $t('settings.themeCreator.buttonPaddingY') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" step="0.05" v-model.number="themeCreator.btnPaddingY" @change="clampMin('btnPaddingY', 0)" />
+                <input v-model.number="themeCreator.btnPaddingY" type="number" class="settings-input" min="0" step="0.05" @change="clampMin('btnPaddingY', 0)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0.1" max="4" step="0.05" v-model.number="themeCreator.btnPaddingY" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('btnPaddingY')" />
+            <input v-model.number="themeCreator.btnPaddingY" type="range" class="settings-slider" min="0.1" max="4" step="0.05" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('btnPaddingY')" >
           </div>
 
           <div class="settings-section-divider">{{ $t('settings.themeCreator.gifOverlaySection') }}</div>
@@ -208,42 +208,42 @@
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.gifOverlayHint')">{{ $t('settings.themeCreator.gifOverlay') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" max="100" step="1" v-model.number="themeCreator.gifOverlay" @change="clampRange('gifOverlay', 0, 100)" />
+                <input v-model.number="themeCreator.gifOverlay" type="number" class="settings-input" min="0" max="100" step="1" @change="clampRange('gifOverlay', 0, 100)" >
                 <span class="settings-unit-label">%</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0" max="100" step="1" v-model.number="themeCreator.gifOverlay" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('gifOverlay')" />
+            <input v-model.number="themeCreator.gifOverlay" type="range" class="settings-slider" min="0" max="100" step="1" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('gifOverlay')" >
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.gifOverlayHoverHint')">{{ $t('settings.themeCreator.gifOverlayHover') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" max="100" step="1" v-model.number="themeCreator.gifOverlayHover" @change="clampRange('gifOverlayHover', 0, 100)" />
+                <input v-model.number="themeCreator.gifOverlayHover" type="number" class="settings-input" min="0" max="100" step="1" @change="clampRange('gifOverlayHover', 0, 100)" >
                 <span class="settings-unit-label">%</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0" max="100" step="1" v-model.number="themeCreator.gifOverlayHover" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('gifOverlayHover')" />
+            <input v-model.number="themeCreator.gifOverlayHover" type="range" class="settings-slider" min="0" max="100" step="1" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('gifOverlayHover')" >
           </div>
 
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.titleChipPadXHint')">{{ $t('settings.themeCreator.titleChipPadX') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" step="0.02" v-model.number="themeCreator.titleChipPadX" @change="clampMin('titleChipPadX', 0)" />
+                <input v-model.number="themeCreator.titleChipPadX" type="number" class="settings-input" min="0" step="0.02" @change="clampMin('titleChipPadX', 0)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0" max="2" step="0.02" v-model.number="themeCreator.titleChipPadX" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('titleChipPadX')" />
+            <input v-model.number="themeCreator.titleChipPadX" type="range" class="settings-slider" min="0" max="2" step="0.02" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('titleChipPadX')" >
           </div>
           <div class="settings-group settings-group--stacked">
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.titleChipPadYHint')">{{ $t('settings.themeCreator.titleChipPadY') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" step="0.02" v-model.number="themeCreator.titleChipPadY" @change="clampMin('titleChipPadY', 0)" />
+                <input v-model.number="themeCreator.titleChipPadY" type="number" class="settings-input" min="0" step="0.02" @change="clampMin('titleChipPadY', 0)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0" max="1" step="0.02" v-model.number="themeCreator.titleChipPadY" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('titleChipPadY')" />
+            <input v-model.number="themeCreator.titleChipPadY" type="range" class="settings-slider" min="0" max="1" step="0.02" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('titleChipPadY')" >
           </div>
         </template>
 
@@ -274,7 +274,7 @@
             <SettingsTipLabel fluid :tip="$t(row.labelKey + 'Hint')">{{ $t(row.labelKey) }}</SettingsTipLabel>
             <div class="settings-color-row">
               <ColorField field-class="settings-color" :model-value="colorPickerValue(row.key)" :label="$t(row.labelKey)" @update:model-value="onColorWheel(row.key, $event)" />
-              <input type="text" class="settings-color-text" v-model="themeCreator[row.key]" @change="fixColorInput(row.key)" maxlength="9" spellcheck="false" />
+              <input v-model="themeCreator[row.key]" type="text" class="settings-color-text" maxlength="9" spellcheck="false" @change="fixColorInput(row.key)" >
             </div>
           </div>
 
@@ -295,11 +295,11 @@
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.tabFontSizeHint')">{{ $t('settings.themeCreator.tabFontSize') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0.3" step="0.05" v-model.number="themeCreator.fontSizeTab" @change="clampMin('fontSizeTab', 0.3)" />
+                <input v-model.number="themeCreator.fontSizeTab" type="number" class="settings-input" min="0.3" step="0.05" @change="clampMin('fontSizeTab', 0.3)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0.5" max="3" step="0.05" v-model.number="themeCreator.fontSizeTab" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('fontSizeTab')" />
+            <input v-model.number="themeCreator.fontSizeTab" type="range" class="settings-slider" min="0.5" max="3" step="0.05" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('fontSizeTab')" >
           </div>
 
           <div class="settings-section-divider">{{ $t('settings.themeCreator.layout') }}</div>
@@ -308,11 +308,11 @@
             <div class="settings-slider-header">
               <SettingsTipLabel fluid :tip="$t('settings.themeCreator.tabBorderWidthHint')">{{ $t('settings.themeCreator.tabBorderWidth') }}</SettingsTipLabel>
               <div class="settings-unit-input">
-                <input type="number" class="settings-input" min="0" step="0.02" v-model.number="themeCreator.tabBorderWidth" @change="clampMin('tabBorderWidth', 0)" />
+                <input v-model.number="themeCreator.tabBorderWidth" type="number" class="settings-input" min="0" step="0.02" @change="clampMin('tabBorderWidth', 0)" >
                 <span class="settings-unit-label">rem</span>
               </div>
             </div>
-            <input type="range" class="settings-slider" min="0" max="2" step="0.02" v-model.number="themeCreator.tabBorderWidth" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('tabBorderWidth')" />
+            <input v-model.number="themeCreator.tabBorderWidth" type="range" class="settings-slider" min="0" max="2" step="0.02" :title="$t('settings.themeCreator.sliderResetHint')" @dblclick.prevent="resetSlider('tabBorderWidth')" >
           </div>
         </template>
 

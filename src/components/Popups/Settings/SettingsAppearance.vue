@@ -173,7 +173,7 @@
         :aria-label="$t('settings.appearance.themeNamePlaceholder')"
         :placeholder="$t('settings.appearance.themeNamePlaceholder')"
         @keydown.enter="onNameEnter"
-      />
+      >
       <div class="settings-row" style="margin-top: 0.75rem">
         <button
           type="button"

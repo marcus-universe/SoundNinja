@@ -238,7 +238,6 @@
 <script>
 let addMaskSeq = 0
 export default {
-    emits: ['triggered'],
     props: {
         icon: {
             type: String,
@@ -246,10 +245,13 @@ export default {
             default: 'upload'
         },
         customClass: {
+            // A class string, or an array or object as :class takes it.
+            type: [String, Array, Object],
             required: false,
             default: ''
         }
     },
+    emits: ['triggered'],
     data() {
         return {
             addMaskId: `sn-icon-park-add-${++addMaskSeq}`,

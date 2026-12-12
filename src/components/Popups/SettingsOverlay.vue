@@ -39,8 +39,8 @@
         <!-- Sidebar -->
         <aside :class="['settings-sidebar', { 'settings-sidebar--collapsed': sidebarCollapsed && !phone }]">
           <button
-            type="button"
             v-if="!phone"
+            type="button"
             class="settings-collapse-btn"
             :title="sidebarCollapsed ? $t('settings.expand') : $t('settings.collapse')"
             @click="sidebarCollapsed = !sidebarCollapsed"
@@ -70,14 +70,14 @@
               :aria-label="$t('settings.search')"
               :placeholder="$t('settings.search')"
               @keydown.esc="onSearchEscape"
-            />
+            >
           </search>
 
           <nav class="settings-nav">
             <button
-              type="button"
               v-for="tab in tabs"
               :key="tab.id"
+              type="button"
               :class="['settings-nav__item', { active: !phone && !searching && activeTab === tab.id }]"
               :aria-current="!phone && !searching && activeTab === tab.id ? 'page' : undefined"
               :title="tab.label"

@@ -27,7 +27,7 @@
       @blur="commit"
       @keydown.enter.prevent="commit"
       @keydown.esc.prevent="cancel"
-    />
+    >
     <span v-else class="nslider__value">{{ shown }}</span>
   </div>
 </template>

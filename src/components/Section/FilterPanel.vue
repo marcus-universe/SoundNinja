@@ -30,7 +30,7 @@
                 @keydown.esc.prevent="editingId = ''"
                 @blur="commitEdit(tag)"
                 @click.stop
-              />
+              >
             </button>
             <ColorField
               field-class="filter-panel__color"
@@ -63,7 +63,7 @@
             type="text"
             :placeholder="$t('filter.tagName')"
             maxlength="32"
-          />
+          >
           <ColorField
             v-model="newColor"
             field-class="filter-panel__color"
@@ -83,7 +83,7 @@
               :value="opt.id"
               :checked="sortMode === opt.id"
               @change="projectStore.setSortMode(opt.id)"
-            />
+            >
             <span>{{ $t(opt.key) }}</span>
           </label>
         </div>

@@ -21,7 +21,7 @@
         inputmode="numeric"
         :aria-labelledby="labelId"
         @change="onPort"
-      />
+      >
     </SettingRow>
 
     <SettingRow v-slot="{ labelId, describedBy }" :label="text.token" :hint="text.tokenHint" layout="stacked">
@@ -37,7 +37,7 @@
           :aria-labelledby="labelId"
           :aria-describedby="describedBy"
           @change="onToken"
-        />
+        >
         <button type="button" class="settings-btn" @click="newToken">{{ text.generate }}</button>
       </div>
     </SettingRow>

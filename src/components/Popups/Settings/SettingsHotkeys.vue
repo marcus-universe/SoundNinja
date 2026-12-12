@@ -31,7 +31,7 @@
           <span class="settings-label">{{ $t('settings.hotkeys.globalTriggers') }}</span>
           <span class="settings-hint">{{ $t('settings.hotkeys.globalTriggersHint') }}</span>
         </div>
-        <UICheckbox :modelValue="soundTriggersGlobal" @update:modelValue="onGlobalToggle" />
+        <UICheckbox :model-value="soundTriggersGlobal" @update:model-value="onGlobalToggle" />
       </div>
 
       <div
@@ -46,7 +46,7 @@
           maxlength="8"
           spellcheck="false"
           @change="onSoundIdInput(row, $event)"
-        />
+        >
         <span class="settings-hotkeys__name" :class="{ 'is-missing': !soundName(row.soundId) }">
           {{ soundName(row.soundId) || $t('settings.hotkeys.unknownId') }}
         </span>

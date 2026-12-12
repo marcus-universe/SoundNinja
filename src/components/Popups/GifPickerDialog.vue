@@ -49,12 +49,12 @@
         <template v-if="browseTab === 'local'">
           <div class="gif-picker__toolbar">
             <input
+              v-model="localQuery"
               class="ui-input gif-picker__search"
               type="search"
               autofocus
               :placeholder="$t('gifPicker.localSearchPlaceholder')"
-              v-model="localQuery"
-            />
+            >
             <UIButton @click="addFolder">{{ $t('gifPicker.addFolder') }}</UIButton>
             <UIButton @click="pickLocal">{{ $t('gifPicker.localFile') }}</UIButton>
           </div>
@@ -95,7 +95,7 @@
                   :src="localPreviewUrls[item.path]"
                   :alt="item.name"
                   draggable="false"
-                />
+                >
                 <span v-else class="gif-picker__cell-ph" />
               </button>
               <button
@@ -124,14 +124,14 @@
           <template v-else>
             <div class="gif-picker__toolbar">
               <input
+                v-model="gifsnap.query"
                 class="ui-input gif-picker__search"
                 type="search"
                 autofocus
                 :placeholder="$t('gifPicker.searchGifsnapPlaceholder')"
                 :disabled="loading"
-                v-model="gifsnap.query"
                 @keydown.enter.prevent="runSearch"
-              />
+              >
               <UIButton :disabled="loading" @click="runSearch">{{ $t('navbar.search') }}</UIButton>
             </div>
             <div v-if="gifsnap.items.length" ref="gridRef" class="gif-picker__grid" @scroll.passive="onGridScroll">
@@ -143,7 +143,7 @@
                 :title="g.title"
                 @click="selectRemote(g)"
               >
-                <img :src="g.previewUrl || g.thumbUrl" :alt="g.title" loading="lazy" draggable="false" />
+                <img :src="g.previewUrl || g.thumbUrl" :alt="g.title" loading="lazy" draggable="false" >
               </button>
               <div
                 v-if="gifsnap.hasMore"
@@ -167,14 +167,14 @@
           </div>
           <div class="gif-picker__toolbar">
             <input
+              v-model="klipy.query"
               class="ui-input gif-picker__search"
               type="search"
               autofocus
               :placeholder="$t('gifPicker.searchPlaceholder')"
               :disabled="!hasKey || loading"
-              v-model="klipy.query"
               @keydown.enter.prevent="runSearch"
-            />
+            >
             <UIButton :disabled="!hasKey || loading" @click="runSearch">{{ $t('navbar.search') }}</UIButton>
           </div>
           <div v-if="klipy.items.length" ref="gridRef" class="gif-picker__grid" @scroll.passive="onGridScroll">
@@ -186,7 +186,7 @@
               :title="g.title"
               @click="selectRemote(g)"
             >
-              <img :src="g.previewUrl || g.thumbUrl" :alt="g.title" loading="lazy" draggable="false" />
+              <img :src="g.previewUrl || g.thumbUrl" :alt="g.title" loading="lazy" draggable="false" >
             </button>
             <div
               v-if="klipy.hasMore"
@@ -216,7 +216,7 @@
           :src="previewUrl"
           :style="{ objectPosition: posX + '% ' + posY + '%' }"
           draggable="false"
-        />
+        >
       </div>
       <div class="flex_c_h gap1 dialog-actions">
         <UIButton :disabled="loading" @click="applyGif">{{ $t('gifPicker.apply') }}</UIButton>

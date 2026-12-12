@@ -67,7 +67,7 @@
           autocomplete="off"
           @input="onHexInput"
           @change="onHexChange"
-        />
+        >
       </div>
     </div>
   </Teleport>

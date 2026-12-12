@@ -36,7 +36,7 @@
             @pointerdown="onVolumePointerDown"
             @input="onVolumeInput"
             @dblclick.prevent="resetVolume"
-          />
+          >
         </li>
         <li v-if="isSound" role="none">
           <button

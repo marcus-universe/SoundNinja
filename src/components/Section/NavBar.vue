@@ -16,7 +16,7 @@
         >
           <Icons
             icon="search"
-            :customClass="['icon', { active: appStore.Searchbar.SearchbarActive }]"
+            :custom-class="['icon', { active: appStore.Searchbar.SearchbarActive }]"
           />
         </button>
       </QuickInfo>
@@ -29,11 +29,11 @@
           <div class="searchBar__field">
             <input
               ref="searchInput"
+              v-model="appStore.Searchbar.SearchbarContent"
               type="text"
               :placeholder="$t('navbar.search')"
-              v-model="appStore.Searchbar.SearchbarContent"
               @input="projectStore.filterSounds(appStore.Searchbar.SearchbarContent)"
-            />
+            >
             <button
               v-if="canClear"
               type="button"
@@ -83,7 +83,7 @@
             :aria-haspopup="navelm === 'filter' ? undefined : 'dialog'"
             @click="IconClicked(navelm)"
           >
-            <Icons :icon="navelm" :customClass="navIconClass(navelm)" />
+            <Icons :icon="navelm" :custom-class="navIconClass(navelm)" />
           </button>
         </QuickInfo>
       </template>
@@ -106,7 +106,7 @@
         >
           <Icons
             :icon="appStore.multiSelectActive ? 'multiselect-active' : 'multiselect-inactive'"
-            :customClass="['icon', { active: appStore.multiSelectActive }]"
+            :custom-class="['icon', { active: appStore.multiSelectActive }]"
           />
         </button>
       </QuickInfo>

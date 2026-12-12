@@ -30,7 +30,7 @@
             decoding="async"
             draggable="false"
             :style="{ objectPosition: gifPosX + '% ' + gifPosY + '%' }"
-        />
+        >
         <span v-if="progress" ref="progressEl" class="sound-progress" aria-hidden="true" />
         <span class="sound-label">{{ sound.name }}</span>
         <span v-if="showBadges && badgeTags.length" class="sound-tag-badges" aria-hidden="true">
