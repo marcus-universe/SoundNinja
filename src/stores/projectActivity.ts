@@ -8,6 +8,7 @@
  * and what it had to say. Nothing here changes a project.
  */
 import { defineStore } from 'pinia'
+import { toRaw } from 'vue'
 import type { CommitReport } from '~/utils/db'
 import type { ProjectOpKind } from '~/utils/projectSession'
 import {
@@ -81,6 +82,10 @@ interface Private {
 }
 
 const sameNotes = (notes: SaveNotes | null): string | null => (notes ? JSON.stringify(notes) : null)
+// Keyed by the raw store: `this` in an action can be a different proxy on
+// every call. Keyed by the proxy, each call got timers of its own, and the
+// call that ended an operation could not cancel the one that started it (the
+// "Opening project" dialog then stayed up for good).
 const privates = new WeakMap<object, Private>()
 
 /**
@@ -152,7 +157,8 @@ export const useProjectActivityStore = defineStore('projectActivity', {
 
   actions: {
     _private(): Private {
-      let own = privates.get(this)
+      const key = toRaw(this)
+      let own = privates.get(key)
       if (!own) {
         own = {
           saveHold: createHold(SAVE_SHOWN_AFTER_MS, SAVE_SHOWN_AT_LEAST_MS, (shown) => {
@@ -165,7 +171,7 @@ export const useProjectActivityStore = defineStore('projectActivity', {
           readNotes: null,
           shelved: null,
         }
-        privates.set(this, own)
+        privates.set(key, own)
       }
       return own
     },

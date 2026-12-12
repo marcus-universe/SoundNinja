@@ -446,3 +446,26 @@ describe('an archive being written or read', () => {
     expect(activity.transfer).toBeNull()
   })
 })
+
+describe('the store behind more than one proxy', () => {
+  // In the running app an action's `this` was not the same object on every
+  // call. Each call then got timers of its own, and the end of an open could
+  // not cancel the timer its start had set: "Opening project" stayed up.
+  it('ends an open that was started through another proxy', () => {
+    const other = new Proxy(activity, {})
+    activity.opChanged('open')
+    activity.opChanged.call(other, null)
+    vi.advanceTimersByTime(2000)
+    expect(activity.openShown).toBe(false)
+    expect(activity.dialog).toBeNull()
+  })
+
+  it('ends a save that was started through another proxy', () => {
+    const other = new Proxy(activity, {})
+    activity.opChanged('save')
+    vi.advanceTimersByTime(500)
+    activity.opChanged.call(other, null)
+    vi.advanceTimersByTime(2000)
+    expect(activity.saveShown).toBe(false)
+  })
+})

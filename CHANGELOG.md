@@ -35,6 +35,7 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Fixed
 
+- "Opening project" could stay on screen after the project had opened, with the board behind it blocked.
 - An autosave that fired while another project was being opened could write the new board into the old project's file.
 - A project file that could not be read for a harmless reason (locked, a read error) was replaced by its older backup.
 - Saving as a copy removed the target file before the copy was complete; a failed copy left nothing behind.

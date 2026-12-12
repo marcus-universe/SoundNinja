@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { markRaw } from 'vue'
+import { markRaw, toRaw } from 'vue'
 import {
   readProject, commitProject, copyProject, loadProject, isProjectChanged,
   adoptLoadedProject, expectNewProject, forgetProject, projectFileExists, upsertGifBlob,
@@ -147,15 +147,21 @@ function mergeSaveRequests(a: SaveRequest, b: SaveRequest): SaveRequest {
 type SaveGate = ReturnType<typeof createSaveGate<SaveRequest>>
 const saveGates = new WeakMap<object, SaveGate>()
 
-/** The single-flight save of one store instance (see `projectSession`). */
+/**
+ * The single-flight save of one store instance (see `projectSession`).
+ *
+ * Keyed by the raw store: `this` in an action can be a different proxy on
+ * every call, and a gate per proxy would let saves run side by side.
+ */
 function saveGateFor(store: { saveNow(opts: SaveRequest): Promise<void> }): SaveGate {
-  let gate = saveGates.get(store)
+  const key = toRaw(store)
+  let gate = saveGates.get(key)
   if (!gate) {
     gate = createSaveGate<SaveRequest>(
       (opts) => runProjectOp('save', () => store.saveNow(opts)),
       mergeSaveRequests,
     )
-    saveGates.set(store, gate)
+    saveGates.set(key, gate)
   }
   return gate
 }
