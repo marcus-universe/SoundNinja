@@ -161,7 +161,7 @@
           <div class="gif-picker__info">
             <p class="gif-picker__hint">{{ hasKey ? $t('gifPicker.info') : $t('gifPicker.noKey') }}</p>
             <div class="gif-picker__info-actions">
-              <UIButton @click="openPartner">{{ $t('settings.main.klipyDocs') }}</UIButton>
+              <UIButton @click="openPartner">{{ $t('settings.general.klipyDocs') }}</UIButton>
               <UIButton @click="openKlipySettings">{{ $t('gifPicker.openKlipySettings') }}</UIButton>
             </div>
           </div>
@@ -387,7 +387,7 @@ async function openPartner() {
 
 function openKlipySettings() {
   close()
-  appStore.openSettingsTab('behavior', 'klipyApi')
+  appStore.openSettingsTab('general', 'klipyApi')
 }
 
 async function acceptGifsnap() {

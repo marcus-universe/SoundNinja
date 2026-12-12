@@ -481,10 +481,84 @@
 .settings-section-divider {
   font-family: $fontBold;
   font-size: 1.15rem;
+  font-weight: inherit;
   letter-spacing: 0.02em;
   color: color-mix(in srgb, var(--color-text, #{$white}) 40%, transparent);
   margin: 2rem 0 0.4rem;
   padding-left: 4rem;
+}
+
+// ── SettingRow ────────────────────────────────────────────────────────────────
+// `field`: the text takes the label column, the control the rest of the line.
+.settings-group--field {
+  > .settings-toggle-text {
+    flex: 0 0 var(--settings-label-w, 16rem);
+    min-width: 0;
+  }
+
+  > :not(.settings-toggle-text) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+// A label that does not fit wraps instead of being cut off.
+.setting-row .settings-toggle-text .settings-label {
+  white-space: normal;
+}
+
+.setting-row__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+
+// Marks a setting kept in the project file.
+.setting-row__badge {
+  flex: none;
+  padding: 0 0.6rem;
+  border: 0.1rem solid color-mix(in srgb, var(--primary_color) 60%, transparent);
+  border-radius: 99rem;
+  font-size: 1.1rem;
+  line-height: 1.5;
+  color: var(--primary_color);
+}
+
+.settings-input--short {
+  flex: 0 0 auto;
+  width: 9rem;
+}
+
+.settings-btn--nowrap {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+// ── Search ────────────────────────────────────────────────────────────────────
+.settings-search {
+  display: block;
+  margin: 0 0 0.8rem;
+}
+
+.settings-search__input {
+  width: 100%;
+}
+
+.settings-search__elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  padding: 1.6rem 4rem;
+
+  .settings-btn {
+    flex: 0 0 auto;
+  }
+}
+
+.settings-search__empty {
+  padding: 3rem 4rem;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 60%, transparent);
 }
 
 // ── Form controls ─────────────────────────────────────────────────────────────

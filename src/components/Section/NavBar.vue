@@ -120,6 +120,7 @@
 import { pickAudioFilesAndPresent, pickFoldersAndPresent } from '~/utils/importDrop'
 import { isRemote } from '~/utils/runtime'
 import { BOARD_EVENTS } from '~/utils/boardCommands'
+import { topModal } from '~/utils/overlayHost'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -196,6 +197,12 @@ function clearSearch() {
   focusSearchInput()
 }
 
+/** The search shortcut. A dialog in front has the search for itself (the settings do). */
+function onSearchCommand() {
+  if (topModal()) return
+  OpenSearch()
+}
+
 function OpenSearch() {
   const next = !appStore.Searchbar.SearchbarActive
   appStore.setSearchOpen(next)
@@ -239,10 +246,10 @@ watch(
 )
 
 onMounted(() => {
-  window.addEventListener(BOARD_EVENTS.search, OpenSearch)
+  window.addEventListener(BOARD_EVENTS.search, onSearchCommand)
 })
 
 onUnmounted(() => {
-  window.removeEventListener(BOARD_EVENTS.search, OpenSearch)
+  window.removeEventListener(BOARD_EVENTS.search, onSearchCommand)
 })
 </script>

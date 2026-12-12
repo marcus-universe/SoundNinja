@@ -324,7 +324,7 @@
           type="button"
           @click="cancelStemsDownload"
         >
-          {{ $t('settings.main.stemsCancel') }}
+          {{ $t('settings.performance.stemsCancel') }}
         </button>
         <button
           v-else
@@ -1051,7 +1051,7 @@ function describeError(e: unknown): string {
   const text = String(e)
   if (text.toLowerCase().includes('cancel')) return ''
   // A build without the stem engine answers with a note for developers.
-  return isStemsEngineMissing(e) ? t('settings.main.stemsUnavailableHint') : text
+  return isStemsEngineMissing(e) ? t('settings.performance.stemsUnavailableHint') : text
 }
 
 /**

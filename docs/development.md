@@ -132,6 +132,15 @@ The context menu (`src/components/UI/ContextMenu.vue`) and the menu bar in `Titl
 - `QuickInfo.vue` is the tooltip of an icon button, `SettingsTipLabel.vue` the label of a setting with an "i" that explains it. Both use `src/composables/useTip.ts`: hover, keyboard focus, long press (and a click for the "i"), Escape hides. The tip is teleported and placed by script. `linkTip` makes the tip the name of a button that has none, or its description.
 - `ColorField.vue` is the one colour field: a swatch that opens the app's own picker (saturation and brightness field, `HueSlider`, hex input). Do not use `<input type="color">`: its system dialog does not open under gamescope and cannot be driven with a controller. It emits `update:modelValue` while the colour changes and `change` when it is set; the colour maths is in `src/utils/hsv.ts`. A panel that closes on an outside press should ignore `.color-field__panel`, which is teleported.
 
+## Settings
+
+The settings overlay (`src/components/Popups/SettingsOverlay.vue`) has the tabs General, Appearance, Playback, Audio, Hotkeys, Performance & storage, Remote and About, one component each in `src/components/Popups/Settings/`. Their texts sit under `settings.<tab>.*` in the locales.
+
+- A setting is a `SettingRow` (label, optional hint, the control in the slot) inside a `SettingsSection` (a heading and its rows). The row names the control: `UICheckbox` and `UISelect` pick up the row's label and hint by themselves; a plain `<input>` binds the slot's `labelId` and `describedBy`.
+- Bind the control straight to its store with `bindSetting(get, set)`, or `projectSetting(key, read)` for a value in the project file (`src/composables/useSettingBinding.ts`). There is no local copy, so a change made elsewhere shows at once.
+- Mark a setting stored in the project file with `project` on its row: it shows the "Project" badge.
+- The search field shows the General, Appearance, Playback, Performance and Remote tabs at once and hides every row that does not match its label, hint or `keywords`; a section or tab without a match hides as a whole (`src/composables/useSettingsScope.ts`). A new tab built from rows is added to that list in the overlay; a tab that is not (Audio, Hotkeys, About) gets an entry in `OTHER_TAB_TERMS` and is offered as a jump.
+
 ## Keyboard and controller
 
 The arrow keys and a game controller move the focus through the window; both feed the same intents in `src/composables/useFocusNav.ts`, so a controller does what the keyboard does. Where the focus goes is plain geometry in `src/utils/focusNav.ts` (nearest row, then nearest column, with the column kept through rows of different widths), tested in Node.

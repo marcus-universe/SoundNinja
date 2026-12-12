@@ -2,79 +2,94 @@
   <section>
     <h2 class="settings-content__title">{{ $t('settings.tabs.performance') }}</h2>
 
-    <div class="settings-section-divider">{{ $t('settings.main.performanceCache') }}</div>
+    <SettingsSection :title="$t('settings.performance.cache')">
+      <SettingRow
+        v-slot="{ labelId, describedBy }"
+        :label="$t('settings.performance.cacheMaxSize')"
+        :hint="$t('settings.performance.cacheMaxSizeHint')"
+        layout="field"
+        project
+      >
+        <div class="settings-unit-input">
+          <input
+            v-model.number="cacheMaxSizeMib"
+            type="number"
+            class="settings-input"
+            min="32"
+            max="4096"
+            inputmode="numeric"
+            :aria-labelledby="labelId"
+            :aria-describedby="describedBy"
+            @change="onCacheConfig"
+          />
+          <span class="settings-unit-label" aria-hidden="true">MiB</span>
+        </div>
+      </SettingRow>
 
-    <div class="settings-group">
-      <SettingsTipLabel :tip="$t('settings.main.cacheMaxSizeHint')">{{ $t('settings.main.cacheMaxSize') }}</SettingsTipLabel>
-      <div class="settings-unit-input">
-        <input type="number" class="settings-input" v-model.number="cacheMaxSizeMib" min="32" max="4096" @change="onCacheConfig" />
-        <span class="settings-unit-label">MiB</span>
-      </div>
-    </div>
+      <SettingRow
+        v-slot="{ labelId, describedBy }"
+        :label="$t('settings.performance.cacheMaxEntry')"
+        :hint="$t('settings.performance.cacheMaxEntryHint')"
+        layout="field"
+        project
+      >
+        <div class="settings-unit-input">
+          <input
+            v-model.number="cacheMaxEntryMib"
+            type="number"
+            class="settings-input"
+            min="1"
+            max="500"
+            inputmode="numeric"
+            :aria-labelledby="labelId"
+            :aria-describedby="describedBy"
+            @change="onCacheConfig"
+          />
+          <span class="settings-unit-label" aria-hidden="true">MiB</span>
+        </div>
+      </SettingRow>
 
-    <div class="settings-group">
-      <SettingsTipLabel :tip="$t('settings.main.cacheMaxEntryHint')">{{ $t('settings.main.cacheMaxEntry') }}</SettingsTipLabel>
-      <div class="settings-unit-input">
-        <input type="number" class="settings-input" v-model.number="cacheMaxEntryMib" min="1" max="500" @change="onCacheConfig" />
-        <span class="settings-unit-label">MiB</span>
-      </div>
-    </div>
-
-    <div class="settings-group settings-group--toggle">
-      <div class="settings-toggle-text">
-        <span class="settings-label">{{ $t('settings.main.cacheStatus') }}</span>
-        <span class="settings-hint">{{ cacheStatsText }}</span>
-      </div>
-      <button type="button" class="settings-btn" style="flex: 0; white-space: nowrap" @click="onClearCache">{{ $t('settings.main.clearCache') }}</button>
-    </div>
-
-    <div class="settings-group settings-group--toggle">
-      <div class="settings-toggle-text">
-        <span class="settings-label">{{ $t('settings.main.gifsnapCache') }}</span>
-        <span class="settings-hint">{{ $t('settings.main.gifsnapCacheHint') }}</span>
-      </div>
-      <button type="button" class="settings-btn" style="flex: 0; white-space: nowrap" @click="onClearGifsnapCache">{{ $t('settings.main.clearGifsnapCache') }}</button>
-    </div>
-
-    <div class="settings-group settings-group--toggle">
-      <div class="settings-toggle-text">
-        <span class="settings-label">{{ $t('settings.main.preloadGifs') }}</span>
-        <span class="settings-hint">{{ $t('settings.main.preloadGifsHint') }}</span>
-      </div>
-      <UICheckbox :modelValue="preloadGifs" @update:modelValue="onPreloadGifs" />
-    </div>
-
-    <template v-if="!isRemote">
-    <div class="settings-section-divider">{{ $t('settings.main.stemsSection') }}</div>
-
-    <div class="settings-group settings-group--stacked">
-      <div class="settings-toggle-text">
-        <span class="settings-label">{{ $t('settings.main.stemsModel') }}</span>
-        <span class="settings-hint">{{ stemsModelHint }}</span>
-      </div>
-      <div v-if="stemsDownloading" class="stems-progress">
-        <UIProgress :value="stemsPct" :label="$t('recordEditor.stemsDownloading')" />
-        <span class="settings-hint">{{ $t('recordEditor.stemsDownloading') }} {{ stemsPct }}%</span>
-      </div>
-      <div class="settings-row">
-        <button
-          type="button"
-          v-if="stemsAvailable && !stemsModelReady"
-          class="settings-btn"
-          style="flex: 0; white-space: nowrap"
-          @click="stemsDownloading ? onCancelStemsModel() : onInstallStemsModel()"
-        >
-          {{ stemsDownloading ? $t('settings.main.stemsCancel') : $t('settings.main.stemsInstall') }}
+      <SettingRow :label="$t('settings.performance.cacheStatus')" :hint="cacheStatsText">
+        <button type="button" class="settings-btn settings-btn--nowrap" @click="onClearCache">
+          {{ $t('settings.performance.clearCache') }}
         </button>
-        <span v-else-if="stemsModelReady" class="settings-hint" style="white-space: nowrap">
-          {{ $t('settings.main.stemsInstalled') }}
-        </span>
-        <span v-else class="settings-hint" style="white-space: nowrap">
-          {{ $t('settings.main.stemsUnavailable') }}
-        </span>
-      </div>
-    </div>
-    </template>
+      </SettingRow>
+
+      <SettingRow :label="$t('settings.performance.gifsnapCache')" :hint="$t('settings.performance.gifsnapCacheHint')">
+        <button type="button" class="settings-btn settings-btn--nowrap" @click="onClearGifsnapCache">
+          {{ $t('settings.performance.clearGifsnapCache') }}
+        </button>
+      </SettingRow>
+
+      <SettingRow
+        :label="$t('settings.performance.preloadGifs')"
+        :hint="$t('settings.performance.preloadGifsHint')"
+        project
+      >
+        <UICheckbox v-model="preloadGifs" />
+      </SettingRow>
+    </SettingsSection>
+
+    <SettingsSection v-if="!isRemote" :title="$t('settings.performance.stems')">
+      <SettingRow :label="$t('settings.performance.stemsModel')" :hint="stemsModelHint" layout="stacked">
+        <div v-if="stemsDownloading" class="stems-progress">
+          <UIProgress :value="stemsPct" :label="$t('recordEditor.stemsDownloading')" />
+          <span class="settings-hint">{{ $t('recordEditor.stemsDownloading') }} {{ stemsPct }}%</span>
+        </div>
+        <div class="settings-row">
+          <button
+            v-if="stemsAvailable && !stemsModelReady"
+            type="button"
+            class="settings-btn settings-btn--nowrap"
+            @click="stemsDownloading ? onCancelStemsModel() : onInstallStemsModel()"
+          >
+            {{ stemsDownloading ? $t('settings.performance.stemsCancel') : $t('settings.performance.stemsInstall') }}
+          </button>
+          <span v-else-if="stemsModelReady" class="settings-hint">{{ $t('settings.performance.stemsInstalled') }}</span>
+          <span v-else class="settings-hint">{{ $t('settings.performance.stemsUnavailable') }}</span>
+        </div>
+      </SettingRow>
+    </SettingsSection>
   </section>
 </template>
 
@@ -91,7 +106,7 @@ const appSettings = useAppSettingsStore()
 
 const cacheMaxSizeMib = ref(256)
 const cacheMaxEntryMib = ref(128)
-const preloadGifs = ref(false)
+const preloadGifs = projectSetting('preloadGifs', offUnlessOn)
 const cacheStatsText = ref('')
 const stemsAvailable = ref(false)
 const stemsModelReady = ref(false)
@@ -104,14 +119,14 @@ let unlistenStemsPct: UnlistenFn | null = null
 const stemsPct = computed(() => Math.max(0, Math.min(100, Math.round(stemsDownloadPct.value ?? 0))))
 
 const stemsModelHint = computed(() => {
-  if (!stemsAvailable.value) return t('settings.main.stemsUnavailableHint')
+  if (!stemsAvailable.value) return t('settings.performance.stemsUnavailableHint')
   if (stemsModelReady.value) {
-    return t('settings.main.stemsInstalledHint', {
+    return t('settings.performance.stemsInstalledHint', {
       model: stemsModelLabel.value,
       size: stemsModelSize.value,
     })
   }
-  return t('settings.main.stemsInstallHint', {
+  return t('settings.performance.stemsInstallHint', {
     model: stemsModelLabel.value,
     size: stemsModelSize.value,
   })
@@ -163,7 +178,7 @@ async function refreshCacheStats() {
   try {
     const stats = await invoke<{ cached_count: number; total_size_bytes: number }>('get_cache_stats')
     const usedMib = (stats.total_size_bytes / 1048576).toFixed(1)
-    cacheStatsText.value = t('settings.main.cacheStatsText', { count: stats.cached_count, size: usedMib })
+    cacheStatsText.value = t('settings.performance.cacheStatsText', { count: stats.cached_count, size: usedMib })
   } catch {
     cacheStatsText.value = ''
   }
@@ -202,16 +217,10 @@ async function onClearGifsnapCache() {
   }
 }
 
-function onPreloadGifs(val: boolean) {
-  preloadGifs.value = val
-  projectStore.setPreloadGifs(val)
-}
-
 async function syncFromStore() {
   if (!appSettings.loaded) await appSettings.load()
   cacheMaxSizeMib.value = projectStore.configFile?.settings?.cacheMaxSizeMib ?? 256
   cacheMaxEntryMib.value = projectStore.configFile?.settings?.cacheMaxEntryMib ?? 128
-  preloadGifs.value = projectStore.configFile?.settings?.preloadGifs === true
   try {
     await invoke('set_cache_config', {
       maxSizeMib: cacheMaxSizeMib.value,
@@ -231,13 +240,11 @@ watch(
   () => [
     projectStore.configFile?.settings?.cacheMaxSizeMib,
     projectStore.configFile?.settings?.cacheMaxEntryMib,
-    projectStore.configFile?.settings?.preloadGifs,
   ],
   () => {
     if (appStore.activeOverlay !== 'settings') return
     cacheMaxSizeMib.value = projectStore.configFile?.settings?.cacheMaxSizeMib ?? 256
     cacheMaxEntryMib.value = projectStore.configFile?.settings?.cacheMaxEntryMib ?? 128
-    preloadGifs.value = projectStore.configFile?.settings?.preloadGifs === true
   },
 )
 

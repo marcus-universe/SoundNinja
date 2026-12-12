@@ -2,12 +2,14 @@
   <!-- The system's own list where it works well; see `custom` below. -->
   <select
     v-if="!custom"
-    :id="inputId"
+    :id="ownId"
     class="settings-select"
     :class="selectClass"
     :value="modelValue"
     :title="title"
     :aria-label="ariaLabel || undefined"
+    :aria-labelledby="rowLabelledBy(false)"
+    :aria-describedby="rowDescribedBy"
     :disabled="disabled"
     @change="onNative"
   >
@@ -28,12 +30,14 @@
     @focusout="onFocusOut"
   >
     <button
-      :id="inputId"
+      :id="ownId"
       ref="triggerEl"
       type="button"
       class="ui-select__trigger"
       :title="title"
       :aria-label="ariaLabel || undefined"
+      :aria-labelledby="rowLabelledBy(true)"
+      :aria-describedby="rowDescribedBy"
       aria-haspopup="listbox"
       :aria-expanded="open"
       :aria-controls="open ? listId : undefined"
@@ -157,6 +161,18 @@ const emit = defineEmits<{
 }>()
 
 ensureOs()
+
+// Inside a SettingRow the row's text names the list, unless it has a name
+// of its own. The button version adds itself, so that the chosen value is
+// read out after the name.
+const row = useSettingRowLabel()
+const fallbackId = useId()
+const ownId = computed(() => props.inputId ?? fallbackId)
+function rowLabelledBy(withValue: boolean): string | undefined {
+  if (!row || props.ariaLabel) return undefined
+  return withValue ? `${row.labelId} ${ownId.value}` : row.labelId
+}
+const rowDescribedBy = computed(() => row?.describedBy.value)
 
 const custom = computed(() => props.searchable || osName.value === 'linux')
 

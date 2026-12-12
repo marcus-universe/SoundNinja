@@ -908,7 +908,7 @@ async function importThemeFromFile() {
     applyParsedTheme(css)
     loadThemeId.value = ''
   } catch (e) {
-    importError.value = t('settings.main.themeImportFailed', { error: String(e) })
+    importError.value = t('settings.appearance.themeImportFailed', { error: String(e) })
   }
 }
 

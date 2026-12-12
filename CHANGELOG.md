@@ -32,6 +32,7 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - Tooltips also show when a button is reached with the keyboard and after a long press on a touch screen; Escape hides them. The "i" next to a setting is a button now: hover, focus, click or tap shows the hint, which no longer gets cut off at the edge of the settings.
 - The app has its own colour picker for tags, groups, tab and button colours and the Theme Creator, in place of the system's colour dialog, which did not show up under gamescope (Steam Deck, Steam Frame). Pick the colour on a field with the mouse, a finger or the arrow keys (Shift for bigger steps), set the hue on the slider, or type a hex code.
 - Every control shows the same focus ring when it is reached with the keyboard, also the ones that showed none before (sliders, checkboxes, icon buttons). A theme can change it with `--focus-ring-color`, `--focus-ring-width` and `--focus-ring-offset`.
+- The settings are sorted anew into General, Appearance, Playback, Audio, Hotkeys, Performance & storage, Remote and About. A search field finds a setting by its name or description across all tabs; the search shortcut (Ctrl+F unless changed) goes there while the settings are open. Settings that are stored in the project file, and so differ from project to project, carry a "Project" badge. The Companion server and the web control are set up the same way, side by side under Remote.
 - The board and the tab strip are one Tab stop each; the arrow keys move inside them. Each tab remembers which sound had the focus.
 - A long press opens the context menu on a touch screen or with a pen on every platform, not only in the web UI. Buttons no longer stay lit after a tap, and the navbar, tab and player buttons are larger on a touch screen.
 - A two-finger swipe on a trackpad scrolls the tab strip smoothly; a mouse wheel still steps through it.
@@ -41,6 +42,8 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Fixed
 
+- Switches and lists in the settings had no name for screen readers.
+- A setting changed while the settings were open (from the menu, another window or by opening a project) could show its old value.
 - While a shortcut was being recorded in the settings, the app's own shortcuts still fired: Ctrl+S saved, and the search shortcut could not be recorded.
 - The navbar, tab and project list buttons could not be reached with the keyboard, and the icon buttons had no name for screen readers when tooltips were switched off.
 - "Opening project" could stay on screen after the project had opened, with the board behind it blocked.

@@ -4,6 +4,8 @@
       type="checkbox"
       class="ui-checkbox__input"
       :checked="modelValue"
+      :aria-labelledby="named ? undefined : row?.labelId"
+      :aria-describedby="named ? undefined : row?.describedBy.value"
       @change="$emit('update:modelValue', $event.target.checked)"
     />
     <span class="ui-checkbox__box" aria-hidden="true">
@@ -18,4 +20,10 @@
 <script setup>
 defineProps({ modelValue: { type: Boolean, default: false } })
 defineEmits(['update:modelValue'])
+
+// A checkbox with text of its own is named by it; one alone in a
+// SettingRow by the row.
+const row = useSettingRowLabel()
+const slots = useSlots()
+const named = computed(() => !!slots.default)
 </script>
