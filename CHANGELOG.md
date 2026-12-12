@@ -38,6 +38,7 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - A long press opens the context menu on a touch screen or with a pen on every platform, not only in the web UI. Buttons no longer stay lit after a tap, and the navbar, tab and player buttons are larger on a touch screen.
 - A two-finger swipe on a trackpad scrolls the tab strip smoothly; a mouse wheel still steps through it.
 - Sound buttons show the focus ring in the text colour, so that it stands out from their border.
+- In multi-select, the ring around a selected sound has the colour of that sound's border instead of the theme colour.
 - Sounds start faster, durations are exact, and waveforms cost less to draw. Scrolling the board with a mouse wheel or controller stick is smoother.
 - All dependencies were updated.
 

@@ -517,10 +517,12 @@
         }
 
         // P7: multi-select highlight.
+        // The selection ring takes the button's own border colour, so a
+        // coloured button keeps its colour while it is selected.
         &.selected {
-          outline: 0.32rem solid var(--primary_color);
+          outline: 0.32rem solid var(--btn-border, var(--primary_color));
           outline-offset: 0.2rem;
-          box-shadow: 0 0 0.8rem var(--primary_color);
+          box-shadow: 0 0 0.8rem var(--btn-border, var(--primary_color));
         }
 
         // P5: loading state (resolving duration / starting playback).
