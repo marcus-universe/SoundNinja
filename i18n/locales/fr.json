@@ -461,8 +461,8 @@
     "menuBar": "Barre de menus"
   },
   "noHost": {
-    "title": "Cette page fait partie de l'application Sound Ninja",
-    "hint": "Elle ne fonctionne que dans la fenêtre de l'application. Lancez Sound Ninja ou fermez cet onglet."
+    "title": "Cette page fait partie de l’application Sound Ninja",
+    "hint": "Elle ne fonctionne que dans la fenêtre de l’application. Lancez Sound Ninja ou fermez cet onglet."
   },
   "firstRun": {
     "title": "Choisir la langue",
