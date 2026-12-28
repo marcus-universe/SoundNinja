@@ -11,10 +11,10 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@nuxt/content": "^3.16.0",
+    "@nuxt/content": "^3.17.1",
     "@nuxt/fonts": "^0.11.4",
-    "@nuxt/icon": "^2.3.1",
-    "@nuxtjs/i18n": "^10.4.0",
+    "@nuxt/icon": "^2.6.5",
+    "@nuxtjs/i18n": "^10.8.0",
     "@oddbird/popover-polyfill": "^0.7.3",
     "nuxt": "4.4.8"
   },
@@ -22,9 +22,9 @@
     "@iconify-json/fa7-brands": "^1.2.4",
     "@iconify-json/ic": "^1.2.4",
     "@iconify-json/ri": "^1.2.10",
-    "@iconify-json/simple-icons": "^1.2.105",
-    "@tailwindcss/vite": "^4.1.11",
-    "tailwindcss": "^4.1.11",
-    "typescript": "^5.8.3"
+    "@iconify-json/simple-icons": "^1.2.108",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
   }
 }
