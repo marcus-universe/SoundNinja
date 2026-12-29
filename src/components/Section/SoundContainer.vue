@@ -288,6 +288,19 @@ const windowFocused = ref(true)
 /** Path → sound, so events naming a path do not scan the file list. */
 const fileByPath = computed(() => new Map((projectStore.configFile?.files ?? []).map((f) => [f.path, f])))
 
+// In a folder project a sound's file moves with its tab and group, and an
+// undo moves it back: the selection follows it by the sound's id. Sounds that
+// are gone (deleted, another project) leave the selection.
+watch(fileByPath, (now, before) => {
+  const byId = new Map([...now.values()].map((f) => [f.id, f.path]))
+  const moved = new Map()
+  for (const [path, f] of before) {
+    const to = now.has(path) ? undefined : byId.get(f.id)
+    if (to) moved.set(path, to)
+  }
+  appStore.followSoundPaths(moved, (path) => now.has(path))
+})
+
 const missingSet = computed(() => new Set(projectStore.missingPaths ?? []))
 const selectedSet = computed(() => (
   appStore.multiSelectActive ? new Set(appStore.selectedSoundPaths) : new Set()
@@ -1108,8 +1121,10 @@ watch(
   (on) => {
     if (!on) {
       bulkColorOpen.value = false
-      bulkBarHeight.value = 0
       cancelMarquee()
+      const edge = scrollRef.value?.getBoundingClientRect().top ?? 0
+      const first = [...(boardRef.value?.querySelectorAll('.Soundbtn') ?? [])].find((el) => el.getBoundingClientRect().top >= edge)
+      holdInPlace(first, () => { bulkBarHeight.value = 0 })
     }
   },
 )
@@ -1310,6 +1325,14 @@ function pruneBtnStyleCache() {
   }
 }
 
+/** The menu of a selected sound is for the whole selection, in board order; of any other sound for that one. */
+function menuTargets(sound) {
+  const selected = selectedSet.value
+  if (!selected.has(sound.path) || selected.size < 2) return [sound.path]
+  const shown = allDisplaySounds.value.map((s) => s.path).filter((p) => selected.has(p))
+  return [...new Set([...shown, ...selected])]
+}
+
 function openSoundMenu(event, sound) {
   const fileArrayIndex = projectStore.configFile.files.indexOf(sound)
   appStore.openContextMenu({
@@ -1318,6 +1341,7 @@ function openSoundMenu(event, sound) {
     type: 'sound',
     targetName: sound.name,
     targetIndex: fileArrayIndex,
+    targetPaths: menuTargets(sound),
   })
 }
 
@@ -1485,8 +1509,40 @@ function onSoundClick(sound, e) {
   activateSound(sound, e)
 }
 
-/** What a click on a sound button does: select, relink or play. */
+/**
+ * The bar of multi-select takes room above the board, which would push the
+ * sounds away from under the pointer in the middle of selecting. Scrolls by
+ * as much as `change` moved `el`, unless that puts it behind the bar.
+ */
+async function holdInPlace(el, change) {
+  const scroll = scrollRef.value
+  if (!el || !scroll) return change()
+  const top = el.getBoundingClientRect().top
+  scroll.style.transition = 'none'
+  // The browser's own correction would come on top.
+  scroll.style.overflowAnchor = 'none'
+  change()
+  // Once for the bar, once more for its measured height.
+  await nextTick()
+  await nextTick()
+  if (top >= (bulkBarRef.value?.getBoundingClientRect().bottom ?? 0)) {
+    scroll.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' })
+  }
+  scroll.style.transition = ''
+  requestAnimationFrame(() => { scroll.style.overflowAnchor = '' })
+}
+
+/**
+ * What a click on a sound button does: select, relink or play. Shift and
+ * Ctrl (Cmd on macOS) select at any time: Shift everything from the last
+ * selected sound to this one, Ctrl this one alone.
+ */
 function activateSound(sound, e) {
+  if (!appStore.multiSelectActive && (e?.shiftKey || e?.ctrlKey || e?.metaKey)) {
+    const button = boardRef.value?.querySelector(`.Soundbtn[data-sound-path="${CSS.escape(sound.path)}"]`)
+    holdInPlace(button, () => appStore.startSoundSelection(sound.path))
+    return
+  }
   if (appStore.multiSelectActive) {
     if (e?.shiftKey && appStore.selectionAnchorPath) {
       const paths = openDisplaySounds.value.map((s) => s.path)
@@ -1524,6 +1580,8 @@ function isSelectionChrome(el) {
   if (el.closest('.color-group-picker')) return true
   // The colour picker of a colour field floats outside the bar it belongs to.
   if (el.closest('.color-field__panel')) return true
+  // The context menu and the dialogs it opens change what is selected.
+  if (el.closest('.context-menu, .context-menu__flyout, .context-menu__backdrop, dialog, [data-keeps-selection]')) return true
   return false
 }
 
@@ -1594,13 +1652,12 @@ function onBoardPointerUp() {
 }
 
 function onOutsidePointerUp(e) {
-  if (!appStore.multiSelectActive) return
+  // First: the click that cleared the selection may have ended multi-select with it.
+  const skip = skipOutsideDeselect
+  skipOutsideDeselect = false
+  if (skip || !appStore.multiSelectActive) return
   if (e.button !== 0) return
   if (dragGuard) return
-  if (skipOutsideDeselect) {
-    skipOutsideDeselect = false
-    return
-  }
   if (isSelectionChrome(e.target)) return
   appStore.clearSoundSelection()
 }

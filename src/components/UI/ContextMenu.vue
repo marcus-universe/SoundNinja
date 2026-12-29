@@ -13,6 +13,7 @@
       @keydown="onMenuKey"
       @pointermove="onMenuPointerMove"
     >
+      <p v-if="isMany" class="context-menu__count" aria-hidden="true">{{ menuLabel }}</p>
       <ul class="context-menu__list" role="none">
         <li
           v-if="isSound"
@@ -42,9 +43,9 @@
           <button
             type="button"
             class="context-menu__item"
-            :class="{ 'context-menu__item--checked': soundLooping }"
+            :class="{ 'context-menu__item--checked': loopState !== 'false' }"
             role="menuitemcheckbox"
-            :aria-checked="soundLooping"
+            :aria-checked="loopState"
             tabindex="-1"
             @click="toggleSoundLoop"
           >
@@ -52,8 +53,8 @@
               <Icons icon="loop" custom-class="context-menu__icon-svg" />
             </span>
             <span class="context-menu__label">{{ $t('contextMenu.loop') }}</span>
-            <span v-if="soundLooping" class="context-menu__check" aria-hidden="true">
-              <Icons icon="check" custom-class="context-menu__icon-svg" />
+            <span v-if="loopState !== 'false'" class="context-menu__check" aria-hidden="true">
+              <Icons :icon="CHECK_ICON[loopState]" custom-class="context-menu__icon-svg" />
             </span>
           </button>
         </li>
@@ -178,8 +179,8 @@
             <span class="context-menu__label">{{ anyGroupOpen ? $t('contextMenu.collapseAllGroups') : $t('contextMenu.expandAllGroups') }}</span>
           </button>
         </li>
-        <li v-if="isSound" class="context-menu__sep" role="separator" />
-        <li v-if="isSound" role="none">
+        <li v-if="isOne" class="context-menu__sep" role="separator" />
+        <li v-if="isOne" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="copySoundId">
             <span class="context-menu__icon">
               <Icons icon="rename" custom-class="context-menu__icon-svg" />
@@ -187,7 +188,7 @@
             <span class="context-menu__label">{{ $t('contextMenu.copyId') }}</span>
           </button>
         </li>
-        <li v-if="isSound" role="none">
+        <li v-if="isOne" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="assignHotkey">
             <span class="context-menu__icon">
               <Icons icon="settings" custom-class="context-menu__icon-svg" />
@@ -195,7 +196,7 @@
             <span class="context-menu__label">{{ $t('contextMenu.assignHotkey') }}</span>
           </button>
         </li>
-        <li v-if="isSound && !isRemote" role="none">
+        <li v-if="isOne && !isRemote" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="assignMidi">
             <span class="context-menu__icon">
               <Icons icon="midi" custom-class="context-menu__icon-svg" />
@@ -203,7 +204,7 @@
             <span class="context-menu__label">{{ $t('contextMenu.assignMidi') }}</span>
           </button>
         </li>
-        <li v-if="isSound && canMoveSound" role="none">
+        <li v-if="isOne && canMoveSound" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="moveSound">
             <span class="context-menu__icon">
               <Icons icon="drag" custom-class="context-menu__icon-svg" />
@@ -211,8 +212,8 @@
             <span class="context-menu__label">{{ $t('contextMenu.move') }}</span>
           </button>
         </li>
-        <li v-if="isSound" class="context-menu__sep" role="separator" />
-        <li v-if="isSound && !isRemote" role="none">
+        <li v-if="isOne" class="context-menu__sep" role="separator" />
+        <li v-if="isOne && !isRemote" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="showInFolder">
             <span class="context-menu__icon">
               <Icons icon="folder" custom-class="context-menu__icon-svg" />
@@ -220,7 +221,7 @@
             <span class="context-menu__label">{{ $t('contextMenu.showInFolder') }}</span>
           </button>
         </li>
-        <li v-if="isSound" role="none">
+        <li v-if="isOne" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="copySoundPath">
             <span class="context-menu__icon">
               <Icons icon="rename" custom-class="context-menu__icon-svg" />
@@ -228,7 +229,7 @@
             <span class="context-menu__label">{{ $t('contextMenu.copyPath') }}</span>
           </button>
         </li>
-        <li v-if="isSound && !isRemote" role="none">
+        <li v-if="isOne && !isRemote" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="replaceAudio">
             <span class="context-menu__icon">
               <Icons icon="audio-file" custom-class="context-menu__icon-svg" />
@@ -445,12 +446,12 @@
               type="button"
               class="context-menu__item context-menu__tab-row"
               role="menuitemcheckbox"
-              :aria-checked="soundTabs.includes(tab.name)"
+              :aria-checked="tabState(tab.name)"
               tabindex="-1"
               @click.stop="toggleSoundTab(tab.name)"
             >
               <span class="context-menu__check" aria-hidden="true">
-                <Icons v-if="soundTabs.includes(tab.name)" icon="check" custom-class="context-menu__icon-svg" />
+                <Icons v-if="tabState(tab.name) !== 'false'" :icon="CHECK_ICON[tabState(tab.name)]" custom-class="context-menu__icon-svg" />
               </span>
               <span class="context-menu__label">{{ tab.name }}</span>
             </button>
@@ -509,12 +510,12 @@
               type="button"
               class="context-menu__item context-menu__tab-row"
               role="menuitemcheckbox"
-              :aria-checked="soundTagIds.includes(tag.id)"
+              :aria-checked="tagState(tag.id)"
               tabindex="-1"
               @click.stop="toggleSoundTag(tag.id)"
             >
               <span class="context-menu__check" aria-hidden="true">
-                <Icons v-if="soundTagIds.includes(tag.id)" icon="check" custom-class="context-menu__icon-svg" />
+                <Icons v-if="tagState(tag.id) !== 'false'" :icon="CHECK_ICON[tagState(tag.id)]" custom-class="context-menu__icon-svg" />
               </span>
               <span class="tag-swatch" :style="{ background: tag.color }" />
               <span class="context-menu__label">{{ tag.name }}</span>
@@ -614,12 +615,19 @@ let focusFlyoutWhenReady = false
 const menuType = computed(() => appStore.contextMenu.type)
 const isTab = computed(() => menuType.value === 'tab')
 const isSound = computed(() => menuType.value === 'sound')
+/** The sounds the menu changes. More than one when it was opened on a selection. */
+const targets = computed(() => (isSound.value ? projectStore.soundsAt(appStore.contextMenu.targetPaths) : []))
+const targetPaths = computed(() => targets.value.map((f) => f.path))
+const isMany = computed(() => targets.value.length > 1)
+/** What only makes sense for a single sound (its ID, its file, a hotkey) is left out for a selection. */
+const isOne = computed(() => isSound.value && !isMany.value)
 const isSeparator = computed(() => menuType.value === 'separator')
 const isBoard = computed(() => menuType.value === 'board')
 
 /** The menu is named after what it is for: the sound, tab or group, or the tab under the board. */
 const menuLabel = computed(() => {
   const { type, targetName, targetIndex } = appStore.contextMenu
+  if (isMany.value) return $t('bulk.selected', { count: targets.value.length })
   if (type === 'sound') return projectStore.configFile.files[targetIndex]?.name ?? targetName
   if (type === 'separator') return activeGroup.value?.name || $t('contextMenu.groupColors')
   if (type === 'board') return appStore.currentTab
@@ -634,16 +642,18 @@ const flyoutLabel = computed(() => {
 })
 
 const allTabs = computed(() => projectStore.configFile.tabList)
-const soundTabs = computed(() => {
-  const { targetIndex } = appStore.contextMenu
-  return projectStore.configFile.files[targetIndex]?.tabs ?? []
-})
+
+/** Whether something holds for all, some or none of the menu's sounds, as `aria-checked` says it. */
+function checkState(test) {
+  const n = targets.value.filter(test).length
+  if (!n) return 'false'
+  return n === targets.value.length ? 'true' : 'mixed'
+}
+const CHECK_ICON = { true: 'check', mixed: 'mixed' }
+const tabState = (name) => checkState((f) => f.tabs.includes(name))
+const tagState = (id) => checkState((f) => f.tagIds?.includes(id))
 
 const projectTags = computed(() => projectStore.configFile.tags ?? [])
-const soundTagIds = computed(() => {
-  const { targetIndex } = appStore.contextMenu
-  return projectStore.configFile.files[targetIndex]?.tagIds ?? []
-})
 
 // Groups exist only where the sounds keep their own order (sort mode "user").
 const groupsAvailable = computed(() => normalizeSortMode(projectStore.configFile.settings?.sortMode) === 'user')
@@ -651,18 +661,18 @@ const tabGroups = computed(() => (projectStore.configFile.separators ?? [])
   .filter((s) => s.tab === appStore.currentTab)
   .slice()
   .sort((a, b) => a.position - b.position))
-/** The group the menu's sound is in on this tab, or null. */
+/** The group the menu's sounds are in on this tab, or null. Undefined when they are not all in the same. */
 const soundGroupId = computed(() => {
-  const sound = projectStore.configFile.files[appStore.contextMenu.targetIndex]
-  if (!sound) return undefined
-  const layout = projectStore.captureBoardLayout(appStore.currentTab)
-  return layout.groups.find((g) => g.paths.includes(sound.path))?.id ?? null
+  if (!targets.value.length) return undefined
+  const { groups } = projectStore.captureBoardLayout(appStore.currentTab)
+  const ids = new Set(targetPaths.value.map((p) => groups.find((g) => g.paths.includes(p))?.id ?? null))
+  return ids.size === 1 ? [...ids][0] : undefined
 })
 
 function moveSoundToGroup(target) {
-  const sound = projectStore.configFile.files[appStore.contextMenu.targetIndex]
+  const paths = targetPaths.value
   close()
-  if (sound) projectStore.moveSoundsToGroup(appStore.currentTab, [sound.path], target)
+  projectStore.moveSoundsToGroup(appStore.currentTab, paths, target)
 }
 
 const activeGroup = computed(() => {
@@ -711,10 +721,7 @@ const volumePct = computed(() => {
   return Math.round((sound?.volume ?? 1) * 100)
 })
 
-const soundLooping = computed(() => {
-  const sound = projectStore.configFile.files[appStore.contextMenu.targetIndex]
-  return !!sound?.looping
-})
+const loopState = computed(() => checkState((f) => f.looping))
 
 let volumeHistoryPushed = false
 
@@ -723,13 +730,12 @@ function onVolumePointerDown() {
 }
 
 function applySoundVolume(pct) {
-  const { targetIndex } = appStore.contextMenu
-  const sound = projectStore.configFile.files[targetIndex]
-  if (!sound) return
   const volume = Math.min(1, Math.max(0, pct / 100))
-  projectStore.setSoundVolume(targetIndex, volume, { history: !volumeHistoryPushed })
+  projectStore.setSoundVolume(targetPaths.value, volume, { history: !volumeHistoryPushed })
   volumeHistoryPushed = true
-  invoke('set_sound_volume', { soundPath: sound.path, volume }).catch(() => {})
+  for (const sound of targets.value) {
+    if (sound.active) invoke('set_sound_volume', { soundPath: sound.path, volume }).catch(() => {})
+  }
 }
 
 function onVolumeInput(e) {
@@ -742,13 +748,10 @@ function resetVolume() {
 }
 
 function toggleSoundLoop() {
-  const { targetIndex } = appStore.contextMenu
-  const sound = projectStore.configFile.files[targetIndex]
-  if (!sound) return
-  const next = !sound.looping
-  projectStore.setSoundLoop(targetIndex, next)
-  if (sound.active) {
-    invoke('set_playing_loop', { looping: next, soundPath: sound.path }).catch(() => {})
+  const next = loopState.value !== 'true'
+  projectStore.setSoundLoop(targetPaths.value, next)
+  for (const sound of targets.value) {
+    if (sound.active) invoke('set_playing_loop', { looping: next, soundPath: sound.path }).catch(() => {})
   }
 }
 
@@ -878,9 +881,7 @@ async function positionFlyout() {
 }
 
 function toggleSoundTag(tagId) {
-  const sound = currentSound()
-  if (!sound?.path) return
-  projectStore.toggleSoundTag(sound.path, tagId)
+  projectStore.toggleSoundTag(targetPaths.value, tagId)
 }
 
 function openFilterForTags() {
@@ -1002,17 +1003,7 @@ function addGroup() {
 }
 
 function toggleSoundTab(tabName) {
-  const { targetIndex } = appStore.contextMenu
-  const sound = projectStore.configFile.files[targetIndex]
-  if (!sound) return
-  const tabs = [...sound.tabs]
-  const idx = tabs.indexOf(tabName)
-  if (idx !== -1) {
-    tabs.splice(idx, 1)
-  } else {
-    tabs.push(tabName)
-  }
-  projectStore.setSoundTabs(targetIndex, tabs)
+  projectStore.toggleSoundTab(targetPaths.value, tabName)
 }
 
 async function measureMenu() {
@@ -1158,40 +1149,36 @@ const swatchStyle = computed(() => ({
   background: overrideSwatch(currentOverride.value, baseColors.value.border),
 }))
 
-function colorTargetEl() {
-  const { type, targetName, targetIndex } = appStore.contextMenu
-  if (typeof document === 'undefined') return null
-  if (type === 'tab' && targetName) {
-    return document.querySelector(`.tab[data-tab-name="${CSS.escape(targetName)}"]`)
-  }
-  if (type === 'sound' && targetIndex != null) {
-    const path = projectStore.configFile.files[targetIndex]?.path
-    if (path) return document.querySelector(`[data-sound-path="${CSS.escape(path)}"]`)
-  }
-  return null
-}
-
 function onOverridePreview(override) {
-  const { type } = appStore.contextMenu
-  paintOverride(colorTargetEl(), override, type === 'tab' ? 'tab' : 'button')
+  const { type, targetName } = appStore.contextMenu
+  if (type === 'tab') {
+    paintOverride(document.querySelector(`.tab[data-tab-name="${CSS.escape(targetName)}"]`), override, 'tab')
+    return
+  }
+  for (const path of targetPaths.value) {
+    paintOverride(document.querySelector(`[data-sound-path="${CSS.escape(path)}"]`), override, 'button')
+  }
 }
 
 function onOverrideChange(override) {
   const serialized = serializeOverride(override)
-  const { type, targetName, targetIndex } = appStore.contextMenu
+  const { type, targetName } = appStore.contextMenu
   if (type === 'tab') {
     projectStore.setTabColor(targetName, serialized)
   } else if (type === 'sound') {
-    projectStore.setSoundColor(targetIndex, serialized)
+    projectStore.setSoundColorMany(targetPaths.value, serialized)
   }
 }
 
 function openRename() {
   const { type } = appStore.contextMenu
+  const many = isMany.value
   appStore.closeContextMenu()
   resetPanels()
   if (type === 'tab') {
     appStore.setPopupActive({ active: true, type: 'renameTab' })
+  } else if (many) {
+    appStore.setPopupActive({ active: true, type: 'renameSounds' })
   } else if (type === 'sound') {
     appStore.setPopupActive({ active: true, type: 'renameSound' })
   }
@@ -1205,7 +1192,8 @@ function openRenameGroup() {
 }
 
 function remove() {
-  const { type, targetName, targetIndex } = appStore.contextMenu
+  const { type, targetName } = appStore.contextMenu
+  const paths = targetPaths.value
   appStore.closeContextMenu()
   resetPanels()
   if (type === 'tab') {
@@ -1214,7 +1202,7 @@ function remove() {
       appStore.setCurrentTab('All')
     }
   } else if (type === 'sound') {
-    projectStore.removeSound(targetIndex)
+    projectStore.removeSoundsMany(paths)
   } else if (type === 'separator') {
     projectStore.removeSeparator(targetName)
   }
@@ -1279,9 +1267,6 @@ async function replaceAudio() {
       appStore.setErrorActive($t('contextMenu.replaceAudioDuplicate'))
       return
     }
-    const selectedPaths = appStore.selectedSoundPaths
-    const i = selectedPaths.indexOf(sound.path)
-    if (i !== -1) selectedPaths.splice(i, 1, nextPath)
   } catch {
     appStore.setErrorActive($t('contextMenu.replaceAudioFailed'))
   }
@@ -1318,11 +1303,9 @@ function assignMidi() {
 }
 
 function openGifPicker() {
-  const { targetIndex } = appStore.contextMenu
+  const paths = targetPaths.value
   close()
-  if (typeof targetIndex === 'number' && targetIndex >= 0) {
-    appStore.openGifPicker(targetIndex)
-  }
+  if (paths.length) appStore.openGifPicker(paths)
 }
 
 onMounted(() => {

@@ -38,7 +38,8 @@
         </QuickInfo>
 
         <Transition name="fade">
-            <RenameField v-if="appStore.PopupActive.active" />
+            <RenameManyDialog v-if="appStore.PopupActive.active && appStore.PopupActive.type === 'renameSounds'" />
+            <RenameField v-else-if="appStore.PopupActive.active" />
         </Transition>
     </div>
 </template>

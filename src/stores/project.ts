@@ -1664,85 +1664,86 @@ export const useProjectStore = defineStore('project', {
       this.writeConfig()
     },
 
-    removeSound(soundindex: number) {
+    /**
+     * The sounds at `paths` that are still in the project. The actions below
+     * take a list of paths, so that a change to one sound and to a whole selection is
+     * the same thing and one undo step.
+     */
+    soundsAt(paths: readonly string[]): SoundFile[] {
+      const set = new Set(paths)
+      return this.configFile.files.filter((f) => set.has(f.path))
+    },
+
+    renameSounds(names: { path: string; name: string }[]) {
+      const wanted = new Map(names.map((n) => [n.path, n.name]))
+      const files = this.soundsAt([...wanted.keys()]).filter((f) => f.name !== wanted.get(f.path))
+      if (!files.length) return
       this.pushBeforeChange()
-      this.configFile.files.splice(soundindex, 1)
-      this.normalizeIndexes()
-      this.noteIntentionalEmpty()
+      for (const f of files) f.name = wanted.get(f.path)!
       this.writeConfig()
     },
 
-    setSoundVolume(soundindex: number, volume: number, opts?: { history?: boolean }) {
-      const file = this.configFile.files[soundindex]
-      if (!file) return
+    setSoundVolume(paths: string[], volume: number, opts?: { history?: boolean }) {
       const next = Math.min(1, Math.max(0, volume))
-      if (file.volume === next) return
+      const files = this.soundsAt(paths).filter((f) => f.volume !== next)
+      if (!files.length) return
       if (opts?.history !== false) this.pushBeforeChange()
-      file.volume = next
+      for (const f of files) f.volume = next
       this.writeConfig()
     },
 
-    setSoundLoop(soundindex: number, looping: boolean, opts?: { history?: boolean }) {
-      const file = this.configFile.files[soundindex]
-      if (!file) return
+    setSoundLoop(paths: string[], looping: boolean, opts?: { history?: boolean }) {
       const next = !!looping
-      if (!!file.looping === next) return
+      const files = this.soundsAt(paths).filter((f) => !!f.looping !== next)
+      if (!files.length) return
       if (opts?.history !== false) this.pushBeforeChange()
-      file.looping = next
+      for (const f of files) f.looping = next
       this.writeConfig()
     },
 
     setSoundLoopByPath(path: string, looping: boolean, opts?: { history?: boolean }) {
-      const idx = this.configFile.files.findIndex((f) => f.path === path)
-      if (idx < 0) return
-      this.setSoundLoop(idx, looping, opts)
+      this.setSoundLoop([path], looping, opts)
     },
 
-    setSoundColor(soundindex: number, color: string) {
-      const file = this.configFile.files[soundindex]
-      if (!file) return
-      this.pushColorHistory()
-      file.color = color
-      this.schedulePersist()
-    },
-
-    setSoundGif(soundindex: number, gifId: string | null, gifPosX = 50, gifPosY = 50) {
-      const file = this.configFile.files[soundindex]
-      if (!file) return
+    setSoundGif(paths: string[], gifId: string | null, gifPosX = 50, gifPosY = 50) {
+      const files = this.soundsAt(paths)
+      if (!files.length) return
       this.pushBeforeChange()
-      if (gifId) {
-        file.gifId = gifId
-        file.gifPosX = gifPosX
-        file.gifPosY = gifPosY
-      } else {
-        delete file.gifId
-        delete file.gifPosX
-        delete file.gifPosY
+      for (const file of files) {
+        if (gifId) {
+          file.gifId = gifId
+          file.gifPosX = gifPosX
+          file.gifPosY = gifPosY
+        } else {
+          delete file.gifId
+          delete file.gifPosX
+          delete file.gifPosY
+        }
       }
       this.writeConfig()
     },
 
     /**
-     * Stores an image in the project file and puts it on a sound, as one
+     * Stores an image in the project file and puts it on sounds, as one
      * project operation. A save removes images no sound refers to; one that
      * ran between the two steps would remove the image just stored.
      *
      * The operation may have to wait for a save or even for another project
-     * to open. The sound is therefore named by its path, not its position,
+     * to open. The sounds are therefore named by their paths, not positions,
      * and nothing is written when the project is no longer the same.
      */
-    attachSoundGif(soundPath: string, row: GifBlobRow, gifPosX = 50, gifPosY = 50): Promise<void> {
+    attachSoundGif(soundPaths: string[], row: GifBlobRow, gifPosX = 50, gifPosY = 50): Promise<void> {
       const session = this._sessionId
       return runProjectOp('media', async () => {
         const path = this.currentProjectPath
         if (!path) throw new Error('No project database is open.')
         if (this._sessionId !== session) throw new Error('Another project was opened in the meantime.')
-        const position = () => {
-          const index = this.configFile.files.findIndex((f) => f.path === soundPath)
-          if (index < 0) throw new Error('The sound is no longer on the board.')
-          return index
+        const present = () => {
+          const paths = this.soundsAt(soundPaths).map((f) => f.path)
+          if (!paths.length) throw new Error('The sound is no longer on the board.')
+          return paths
         }
-        position()
+        present()
         try {
           await withProjectDb(path, (d) => upsertGifBlob(d, row))
         } catch (e) {
@@ -1755,15 +1756,20 @@ export const useProjectStore = defineStore('project', {
           throw e
         }
         // Looked up again: the board can be rearranged while the image is written.
-        this.setSoundGif(position(), row.id, gifPosX, gifPosY)
+        this.setSoundGif(present(), row.id, gifPosX, gifPosY)
       })
     },
 
-    setSoundTabs(soundFileIndex: number, tabs: string[]) {
-      const file = this.configFile.files[soundFileIndex]
-      if (!file) return
+    /** Puts the sounds on the tab, or takes them off it when all of them are on it. */
+    toggleSoundTab(paths: string[], tab: string) {
+      const files = this.soundsAt(paths)
+      if (!files.length) return
       this.pushBeforeChange()
-      file.tabs = tabs
+      const off = files.every((f) => f.tabs.includes(tab))
+      for (const f of files) {
+        if (off) f.tabs = f.tabs.filter((t) => t !== tab)
+        else if (!f.tabs.includes(tab)) f.tabs = [...f.tabs, tab]
+      }
       this.normalizeIndexes()
       this.writeConfig()
     },
@@ -2175,21 +2181,17 @@ export const useProjectStore = defineStore('project', {
       this.writeConfig()
     },
 
-    setSoundTags(path: string, tagIds: string[]) {
-      const file = this.configFile.files.find((f) => f.path === path)
-      if (!file) return
+    /** Gives the sounds the tag, or takes it from them when all of them have it. */
+    toggleSoundTag(paths: string[], tagId: string) {
+      const files = this.soundsAt(paths)
+      if (!files.length) return
       this.pushBeforeChange()
-      file.tagIds = [...tagIds]
-      this.applyBoardFilter()
-      this.writeConfig()
-    },
-
-    toggleSoundTag(path: string, tagId: string) {
-      const file = this.configFile.files.find((f) => f.path === path)
-      if (!file) return
-      this.pushBeforeChange()
-      const cur = file.tagIds ?? []
-      file.tagIds = cur.includes(tagId) ? cur.filter((id) => id !== tagId) : [...cur, tagId]
+      const off = files.every((f) => f.tagIds?.includes(tagId))
+      for (const f of files) {
+        const cur = f.tagIds ?? []
+        if (off) f.tagIds = cur.filter((id) => id !== tagId)
+        else if (!cur.includes(tagId)) f.tagIds = [...cur, tagId]
+      }
       this.applyBoardFilter()
       this.writeConfig()
     },

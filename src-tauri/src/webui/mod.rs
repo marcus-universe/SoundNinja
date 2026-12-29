@@ -674,13 +674,12 @@ pub(crate) fn action_allowed(store: &str, name: &str) -> bool {
         "project" => matches!(
             name,
             "renameSound"
-                | "removeSound"
+                | "renameSounds"
                 | "setSoundVolume"
                 | "setSoundLoop"
                 | "setSoundLoopByPath"
-                | "setSoundColor"
                 | "setSoundGif"
-                | "setSoundTabs"
+                | "toggleSoundTab"
                 | "setSoundColorMany"
                 | "setSoundTabsMany"
                 | "removeSoundsMany"
@@ -716,7 +715,6 @@ pub(crate) fn action_allowed(store: &str, name: &str) -> bool {
                 | "addTag"
                 | "removeTag"
                 | "updateTag"
-                | "setSoundTags"
                 | "toggleSoundTag"
                 | "persistSelectedTagIds"
                 | "persistSelectedFileTypes"
@@ -761,6 +759,26 @@ mod tests {
 
     fn ctl_allowing(dirs: &[&Path]) -> Arc<WebuiCtl> {
         WebuiCtl::for_test("", dirs)
+    }
+
+    #[test]
+    fn a_browser_edits_the_board_and_opens_no_project() {
+        for name in [
+            "renameSounds",
+            "setSoundVolume",
+            "setSoundLoop",
+            "setSoundGif",
+            "toggleSoundTab",
+            "toggleSoundTag",
+            "setSoundColorMany",
+            "removeSoundsMany",
+        ] {
+            assert!(action_allowed("project", name), "{name}");
+        }
+        for name in ["openProject", "saveAs", "importConfig"] {
+            assert!(!action_allowed("project", name), "{name}");
+        }
+        assert!(!action_allowed("app", "renameSounds"));
     }
 
     fn arg(field: &str, path: &Path) -> Value {

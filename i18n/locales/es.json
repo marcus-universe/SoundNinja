@@ -660,6 +660,10 @@
   "rename": {
     "renameTab": "Renombrar pestaña",
     "renameSound": "Renombrar sonido",
+    "renameSounds": "Renombrar {count} sonidos",
+    "mode": "Cómo renombrar",
+    "each": "Uno a uno",
+    "numbered": "Numerados",
     "renameGroup": "Renombrar grupo",
     "addTab": "Añadir pestaña",
     "placeholder": "Escribe un nombre aquí",

@@ -660,6 +660,10 @@
   "rename": {
     "renameTab": "Renommer l’onglet",
     "renameSound": "Renommer le son",
+    "renameSounds": "Renommer {count} sons",
+    "mode": "Manière de renommer",
+    "each": "Un par un",
+    "numbered": "Numérotés",
     "renameGroup": "Renommer le groupe",
     "addTab": "Ajouter un onglet",
     "placeholder": "Saisir un nom",

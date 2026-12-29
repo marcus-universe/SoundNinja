@@ -64,6 +64,7 @@
           class="nav-btn"
           :aria-label="$t('navbar.multiSelect')"
           :aria-pressed="appStore.multiSelectActive"
+          data-keeps-selection
           @click="IconClicked('check')"
         >
           <Icons

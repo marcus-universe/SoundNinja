@@ -660,6 +660,10 @@
   "rename": {
     "renameTab": "タブ名を変更",
     "renameSound": "サウンド名を変更",
+    "renameSounds": "{count} 個のサウンドの名前を変更",
+    "mode": "名前の変更方法",
+    "each": "1 つずつ",
+    "numbered": "連番",
     "renameGroup": "グループ名を変更",
     "addTab": "タブを追加",
     "placeholder": "ここに名前を入力",

@@ -19,6 +19,15 @@
   box-shadow: 0 0.8rem 2.4rem rgba(0, 0, 0, 0.5);
   overflow: visible;
 
+  // "3 selected": the menu is for all of them.
+  &__count {
+    margin: 0;
+    padding: 0.24rem 0.8rem 0.4rem;
+    font-family: $fontBold;
+    font-size: var(--font-size-menu);
+    color: var(--primary_color);
+  }
+
   &__list {
     list-style: none;
     margin: 0;

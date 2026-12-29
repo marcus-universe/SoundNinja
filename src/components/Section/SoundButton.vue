@@ -46,7 +46,7 @@
           v-if="multiSelect && sound.id"
           class="sound-id-chip"
           :title="sound.id"
-          @contextmenu.prevent.stop="copyId"
+          @contextmenu="onChipMenu"
         >{{ sound.id }}</span>
         <span v-if="loading" class="sound-spinner" aria-hidden="true" />
     </div>
@@ -110,7 +110,9 @@ function onKey(e) {
   if (e.defaultPrevented) return
   e.preventDefault()
   if (e.repeat) return
-  e.currentTarget.click()
+  // Shift and Ctrl select, as with the mouse.
+  const { shiftKey, ctrlKey, metaKey } = e
+  e.currentTarget.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey, ctrlKey, metaKey }))
 }
 
 // Hover (and keyboard focus, which counts as hover) lives here on purpose. Held in the parent it invalidated a computed
@@ -177,7 +179,11 @@ onBeforeUnmount(() => {
   sweep = null
 })
 
-function copyId() {
+/** A right-click on the ID copies it, unless it is on a selection: then the menu for all of it opens. */
+function onChipMenu(e) {
+  if (selected.value && board.selected.value.size > 1) return
+  e.preventDefault()
+  e.stopPropagation()
   copyText(props.sound.id)
 }
 

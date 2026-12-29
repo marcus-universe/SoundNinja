@@ -2,15 +2,15 @@ import { isApplyingRemote } from '~/utils/webuiHost'
 import { isRemote } from '~/utils/runtime'
 
 const PROJECT_ACTIONS = new Set([
-  'renameSound', 'removeSound', 'setSoundVolume', 'setSoundLoop', 'setSoundLoopByPath',
-  'setSoundColor', 'setSoundGif', 'setSoundTabs', 'setSoundColorMany', 'setSoundTabsMany',
+  'renameSound', 'renameSounds', 'setSoundVolume', 'setSoundLoop', 'setSoundLoopByPath',
+  'setSoundGif', 'toggleSoundTab', 'setSoundColorMany', 'setSoundTabsMany',
   'removeSoundsMany', 'reorderSounds', 'addTab', 'removeTab', 'renameTab', 'setTabColor',
   'reorderTabs', 'addSeparator', 'removeSeparator', 'setSeparatorPosition', 'updateSeparator', 'setGroupsCollapsed',
   'moveSoundsToGroup', 'setTabButtonAlign', 'applyBoardLayout', 'setTheme', 'setCustomCss', 'setOutSource',
   'setStopOnRetrigger', 'setOverlapSounds', 'setCacheConfig', 'setOutputVolume', 'setOutputHost',
   'setAsioChannels', 'setUniformButtonHeight', 'setAllowReorder', 'setGifPlayOnHover',
   'setPreloadGifs', 'setSetting', 'setThemeColors', 'addTag', 'removeTag', 'updateTag',
-  'setSoundTags', 'toggleSoundTag', 'persistSelectedTagIds', 'persistSelectedFileTypes', 'setSortMode', 'setActiveSound',
+  'toggleSoundTag', 'persistSelectedTagIds', 'persistSelectedFileTypes', 'setSortMode', 'setActiveSound',
   'ReturnStatusAll', 'undo', 'redo',
 ])
 

@@ -301,23 +301,13 @@ const canLoadMore = computed(() => {
   if (browseTab.value === 'klipy') return klipy.hasMore
   return false
 })
-// The sound the picker was opened for. Its position on the board can change
-// while the picker is open (the phone UI, a hotkey, another window); its
-// path does not, so that is what is remembered.
-const targetPath = ref('')
-watch(
-  () => appStore.gifPickerIndex,
-  (i) => { targetPath.value = (i == null ? undefined : projectStore.configFile.files[i]?.path) ?? '' },
-  { immediate: true },
-)
-const targetIndex = computed(() =>
-  targetPath.value ? projectStore.configFile.files.findIndex((f) => f.path === targetPath.value) : -1,
-)
-const existingGif = computed(() => {
-  const i = targetIndex.value
-  if (i == null || i < 0) return false
-  return !!projectStore.configFile.files[i]?.gifId
-})
+// The sounds the picker was opened for, those still on the board. Kept as
+// paths: positions can change while the picker is open (the phone UI, a
+// hotkey, another window).
+const targets = computed(() => projectStore.soundsAt(appStore.gifPickerPaths ?? []))
+const existingGif = computed(() => targets.value.some((f) => f.gifId))
+/** Where the image starts out: as on the first sound that has one. */
+const placed = computed(() => targets.value.find((f) => f.gifId) ?? targets.value[0])
 const folderChips = computed(() => appSettings.gifLocalFolders)
 const filteredLocalItems = computed(() => {
   const q = localQuery.value.trim().toLowerCase()
@@ -801,10 +791,8 @@ function beginPosition(bytes, mime) {
     pendingBytes = bytes
     pendingMime.value = mime
   previewUrl.value = URL.createObjectURL(new Blob([bytes], { type: mime }))
-  const i = targetIndex.value
-  const file = i != null ? projectStore.configFile.files[i] : null
-  posX.value = file?.gifPosX ?? 50
-  posY.value = file?.gifPosY ?? 50
+  posX.value = placed.value?.gifPosX ?? 50
+  posY.value = placed.value?.gifPosY ?? 50
   step.value = 'position'
 }
 
@@ -835,8 +823,8 @@ function backToBrowse() {
 async function applyGif() {
   const bytes = pendingBytes
   const path = projectStore.currentProjectPath
-  const soundPath = targetPath.value
-  if (!soundPath || targetIndex.value < 0 || !bytes || !path) return
+  const paths = targets.value.map((f) => f.path)
+  if (!paths.length || !bytes || !path) return
   error.value = ''
   loading.value = true
   try {
@@ -857,7 +845,7 @@ async function applyGif() {
       byteLen: bytes.length,
     }
     await cacheGifRow(row)
-    await projectStore.attachSoundGif(soundPath, row, posX.value, posY.value)
+    await projectStore.attachSoundGif(paths, row, posX.value, posY.value)
     close()
   } catch (e) {
     // A project file that was changed elsewhere has its own question, which
@@ -871,9 +859,8 @@ async function applyGif() {
 }
 
 function removeGif() {
-  const i = targetIndex.value
-  if (i == null || i < 0) return
-  projectStore.setSoundGif(i, null)
+  if (!targets.value.length) return
+  projectStore.setSoundGif(targets.value.map((f) => f.path), null)
   close()
 }
 
@@ -903,11 +890,9 @@ watch([localGridRef, () => filteredLocalItems.value.length, localQuery], () => {
 })
 
 onMounted(async () => {
-  const i = targetIndex.value
-  const file = i != null ? projectStore.configFile.files[i] : null
-  if (file?.gifId) {
-    posX.value = file.gifPosX ?? 50
-    posY.value = file.gifPosY ?? 50
+  if (placed.value?.gifId) {
+    posX.value = placed.value.gifPosX ?? 50
+    posY.value = placed.value.gifPosY ?? 50
   }
   if (typeof window !== 'undefined' && window.matchMedia) {
     motionMq = window.matchMedia('(prefers-reduced-motion: reduce)')

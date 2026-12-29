@@ -12,6 +12,8 @@ interface ContextMenuState {
   type: 'tab' | 'sound' | 'separator' | 'board' | null
   targetName: string
   targetIndex: number
+  /** The sounds the menu is for: the one that was clicked, or the whole selection it is in. */
+  targetPaths: string[]
 }
 
 /** One button of a question dialog. `askChoice` resolves with its `id`. */
@@ -106,12 +108,17 @@ export const useAppStore = defineStore('app', {
     relinkActive: false,
     multiSelectActive: false,
     selectedSoundPaths: [] as string[],
+    /**
+     * Multi-select was started with Shift or Ctrl and a click on a sound. It
+     * then ends by itself with the last sound that is deselected.
+     */
+    multiSelectAuto: false,
     /** Last non-shift click in multi-select; Shift+click ranges from here. */
     selectionAnchorPath: null as string | null,
     draggingSoundIndex: null as number | null,
     draggingTabName: null as string | null,
-    /** Sound array index whose GIF picker is open, or null. */
-    gifPickerIndex: null as number | null,
+    /** The sounds the open GIF picker is for, or null. */
+    gifPickerPaths: null as string[] | null,
     /** Question dialog awaiting an answer (see `askChoice`). */
     choicePrompt: null as ChoicePrompt | null,
     /** Counts the questions asked, so that a new one is a new dialog and not the old one with other buttons. */
@@ -125,6 +132,7 @@ export const useAppStore = defineStore('app', {
       type: null,
       targetName: '',
       targetIndex: -1,
+      targetPaths: [],
     } as ContextMenuState,
   }),
 
@@ -290,6 +298,7 @@ export const useAppStore = defineStore('app', {
 
     setMultiSelectActive(val: boolean) {
       this.multiSelectActive = val
+      this.multiSelectAuto = false
       if (!val) {
         this.selectedSoundPaths = []
         this.selectionAnchorPath = null
@@ -309,11 +318,40 @@ export const useAppStore = defineStore('app', {
       this.setMultiSelectActive(!this.multiSelectActive)
     },
 
+    /** Shift or Ctrl and a click on a sound, with multi-select off: switches it on, with this sound selected. */
+    startSoundSelection(path: string) {
+      this.setMultiSelectActive(true)
+      this.multiSelectAuto = true
+      this.toggleSoundSelection(path)
+    },
+
+    endEmptySelection() {
+      if (this.multiSelectAuto && !this.selectedSoundPaths.length) this.setMultiSelectActive(false)
+    },
+
+    /**
+     * The sounds of the project changed: `moved` holds the ones that got
+     * another path (a folder project moves files with their tab), old → new,
+     * and `exists` tells whether a path is still there. Sounds that are gone
+     * leave the selection.
+     */
+    followSoundPaths(moved: ReadonlyMap<string, string>, exists: (path: string) => boolean) {
+      const to = (path: string) => moved.get(path) ?? path
+      if (this.contextMenu.targetPaths.length) this.contextMenu.targetPaths = this.contextMenu.targetPaths.map(to)
+      if (this.gifPickerPaths) this.gifPickerPaths = this.gifPickerPaths.map(to)
+      if (!this.selectedSoundPaths.length) return
+      this.selectedSoundPaths = this.selectedSoundPaths.map(to).filter(exists)
+      const anchor = this.selectionAnchorPath && to(this.selectionAnchorPath)
+      this.selectionAnchorPath = anchor && exists(anchor) ? anchor : null
+      this.endEmptySelection()
+    },
+
     toggleSoundSelection(path: string) {
       const i = this.selectedSoundPaths.indexOf(path)
       if (i === -1) this.selectedSoundPaths.push(path)
       else this.selectedSoundPaths.splice(i, 1)
       this.selectionAnchorPath = path
+      this.endEmptySelection()
     },
 
     selectSoundRange(paths: string[]) {
@@ -326,24 +364,25 @@ export const useAppStore = defineStore('app', {
     clearSoundSelection() {
       this.selectedSoundPaths = []
       this.selectionAnchorPath = null
+      this.endEmptySelection()
     },
 
     openContextMenu({
-      x, y, type, targetName, targetIndex,
-    }: { x: number; y: number; type: 'tab' | 'sound' | 'separator' | 'board'; targetName: string; targetIndex: number }) {
-      this.contextMenu = { visible: true, x, y, type, targetName, targetIndex }
+      x, y, type, targetName, targetIndex, targetPaths = [],
+    }: { x: number; y: number; type: 'tab' | 'sound' | 'separator' | 'board'; targetName: string; targetIndex: number; targetPaths?: string[] }) {
+      this.contextMenu = { visible: true, x, y, type, targetName, targetIndex, targetPaths }
     },
 
     closeContextMenu() {
       this.contextMenu.visible = false
     },
 
-    openGifPicker(targetIndex: number) {
-      this.gifPickerIndex = targetIndex
+    openGifPicker(paths: string[]) {
+      this.gifPickerPaths = paths
     },
 
     closeGifPicker() {
-      this.gifPickerIndex = null
+      this.gifPickerPaths = null
     },
 
     /** Show a question dialog. Resolves with the id of the chosen option. */

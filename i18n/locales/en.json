@@ -660,6 +660,10 @@
   "rename": {
     "renameTab": "Rename tab",
     "renameSound": "Rename sound",
+    "renameSounds": "Rename {count} sounds",
+    "mode": "How to rename",
+    "each": "One by one",
+    "numbered": "Numbered",
     "renameGroup": "Rename group",
     "addTab": "Add tab",
     "placeholder": "Type a name here",

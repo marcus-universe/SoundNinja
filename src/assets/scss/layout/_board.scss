@@ -304,6 +304,12 @@
       user-select: none;
     }
 
+    // A board that fits the window can still be scrolled by the height of the
+    // bar (see `holdInPlace` in SoundContainer.vue).
+    &--bulk .SoundTab-wrap {
+      min-height: calc(100% + var(--bulk-bar-height, 5.2rem) + 1.4rem);
+    }
+
     > .SoundContainer__scroll--selecting {
       user-select: none;
       touch-action: none;

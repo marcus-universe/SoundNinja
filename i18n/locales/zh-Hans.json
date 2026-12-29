@@ -660,6 +660,10 @@
   "rename": {
     "renameTab": "重命名标签页",
     "renameSound": "重命名声音",
+    "renameSounds": "重命名 {count} 个声音",
+    "mode": "重命名方式",
+    "each": "逐个",
+    "numbered": "编号",
     "renameGroup": "重命名分组",
     "addTab": "添加标签页",
     "placeholder": "在此输入名称",

@@ -149,7 +149,7 @@ describe('project store persistence', () => {
   it('saves deleting the last sound as an intentional empty board', async () => {
     const store = boot()
     store.configFile.files = [sound('/a.wav')]
-    store.removeSound(0)
+    store.removeSoundsMany(['/a.wav'])
     await flushPersist(store)
     expect(store.configFile.files).toHaveLength(0)
     expect(saveConfig).toHaveBeenCalledWith(expect.anything(), expect.anything(), allowEmpty)
@@ -193,7 +193,7 @@ describe('project store persistence', () => {
   it('never passes allowEmpty for a board that still has sounds', async () => {
     const store = boot()
     store.configFile.files = [sound('/a.wav'), sound('/b.wav', { id: 'bbbbbbbb', index: 1 })]
-    store.removeSound(0)
+    store.removeSoundsMany(['/a.wav'])
     await flushPersist(store)
     const opts = vi.mocked(saveConfig).mock.calls[0]?.[2]
     expect(opts?.allowEmpty).toBeUndefined()
@@ -819,7 +819,7 @@ describe('project store save ordering', () => {
     const held = holdNextCommit()
     const saving = store.persistNow()
     await held.started
-    const attaching = store.attachSoundGif('C:/board/sounds/a.wav', gifRow, 10, 20)
+    const attaching = store.attachSoundGif(['C:/board/sounds/a.wav'], gifRow, 10, 20)
     // The save that is running cleans out images no sound refers to. The new
     // one is stored only after it, however long that takes.
     await vi.advanceTimersByTimeAsync(5000)
@@ -831,6 +831,18 @@ describe('project store save ordering', () => {
     expect(store.dirty).toBe(true)
   })
 
+  it('stores an image once for several sounds and leaves out one that is gone', async () => {
+    const store = bootWith('A')
+    store.configFile.files.push(sound('C:/board/sounds/b.wav', { name: 'B', id: 'bbbbbbbb' }))
+    await store.attachSoundGif(
+      ['C:/board/sounds/a.wav', 'C:/board/sounds/gone.wav', 'C:/board/sounds/b.wav'], gifRow, 10, 20,
+    )
+    expect(upsertGifBlob).toHaveBeenCalledTimes(1)
+    expect(store.configFile.files.map((f) => f.gifId)).toEqual(['gif1', 'gif1'])
+    store.undo()
+    expect(store.configFile.files.map((f) => f.gifId)).toEqual([undefined, undefined])
+  })
+
   it('puts an image on the sound it was picked for after the board was rearranged', async () => {
     const store = bootWith('A')
     store.configFile.files.push(sound('C:/board/sounds/b.wav', { name: 'B', id: 'bbbbbbbb' }))
@@ -840,7 +852,7 @@ describe('project store save ordering', () => {
     await held.started
     // Picked for the second sound, which is the first one by the time the
     // image can be stored.
-    const attaching = store.attachSoundGif('C:/board/sounds/b.wav', gifRow)
+    const attaching = store.attachSoundGif(['C:/board/sounds/b.wav'], gifRow)
     store.configFile.files.reverse()
     held.finish()
     await Promise.all([saving, attaching])
@@ -857,7 +869,7 @@ describe('project store save ordering', () => {
     vi.mocked(invoke).mockImplementation(everythingExists)
 
     const opening = store.openProject('C:/other/b.sninja')
-    const attaching = store.attachSoundGif('C:/board/sounds/a.wav', gifRow).catch((e: unknown) => e)
+    const attaching = store.attachSoundGif(['C:/board/sounds/a.wav'], gifRow).catch((e: unknown) => e)
     await opening
     expect(await attaching).toBeInstanceOf(Error)
     expect(upsertGifBlob).not.toHaveBeenCalled()
@@ -869,7 +881,7 @@ describe('project store save ordering', () => {
     store.configFile.files.push(sound('C:/board/sounds/b.wav', { name: 'B', id: 'bbbbbbbb' }))
     const writing = deferred()
     vi.mocked(upsertGifBlob).mockImplementationOnce(() => writing.promise)
-    const attaching = store.attachSoundGif('C:/board/sounds/b.wav', gifRow)
+    const attaching = store.attachSoundGif(['C:/board/sounds/b.wav'], gifRow)
     await vi.advanceTimersByTimeAsync(0)
     expect(upsertGifBlob).toHaveBeenCalled()
     store.configFile.files.reverse()
@@ -886,7 +898,7 @@ describe('project store save ordering', () => {
     store.configFile.files.push(sound('C:/board/sounds/b.wav', { name: 'B', id: 'bbbbbbbb' }))
     const writing = deferred()
     vi.mocked(upsertGifBlob).mockImplementationOnce(() => writing.promise)
-    const attaching = store.attachSoundGif('C:/board/sounds/a.wav', gifRow).catch((e: unknown) => e)
+    const attaching = store.attachSoundGif(['C:/board/sounds/a.wav'], gifRow).catch((e: unknown) => e)
     await vi.advanceTimersByTimeAsync(0)
     store.configFile.files.shift()
     writing.resolve()
@@ -897,7 +909,7 @@ describe('project store save ordering', () => {
   it('raises the conflict question when an image is refused because the file changed elsewhere', async () => {
     const store = bootWith('A')
     vi.mocked(upsertGifBlob).mockRejectedValueOnce(conflict())
-    const refused = await store.attachSoundGif('C:/board/sounds/a.wav', gifRow).catch((e: unknown) => e)
+    const refused = await store.attachSoundGif(['C:/board/sounds/a.wav'], gifRow).catch((e: unknown) => e)
     expect(refused).toBeInstanceOf(Error)
     expect(store.saveConflict).toBe(true)
     expect(store.conflictCount).toBe(1)
@@ -910,7 +922,7 @@ describe('project store save ordering', () => {
     const held = holdNextCommit()
     const saving = store.persistNow()
     await held.started
-    const attaching = store.attachSoundGif('C:/board/sounds/a.wav', gifRow).catch((e: unknown) => e)
+    const attaching = store.attachSoundGif(['C:/board/sounds/a.wav'], gifRow).catch((e: unknown) => e)
     store.configFile.files = []
     held.finish()
     await saving
@@ -1266,25 +1278,79 @@ describe('project store board edits', () => {
   it('clamps volume, ignores an unchanged value, and toggles loop', () => {
     const store = boot()
     store.configFile.files = [sound('/a.wav', { volume: 0.5 })]
-    store.setSoundVolume(0, 5)
+    store.setSoundVolume(['/a.wav'], 5)
     expect(store.configFile.files[0]?.volume).toBe(1)
     const undoLen = store.undoStack.length
-    store.setSoundVolume(0, 1)
+    store.setSoundVolume(['/a.wav'], 1)
     expect(store.undoStack.length).toBe(undoLen)
-    store.setSoundVolume(0, -1)
+    store.setSoundVolume(['/a.wav'], -1)
     expect(store.configFile.files[0]?.volume).toBe(0)
-    store.setSoundLoop(0, true)
+    store.setSoundLoop(['/a.wav'], true)
     expect(store.configFile.files[0]?.looping).toBe(true)
     const afterLoop = store.undoStack.length
-    store.setSoundLoop(0, true)
+    store.setSoundLoop(['/a.wav'], true)
     expect(store.undoStack.length).toBe(afterLoop)
+  })
+
+  describe('changes to several sounds', () => {
+    const paths = ['/a.wav', '/b.wav']
+    function three() {
+      const store = boot()
+      store.addTab('Memes')
+      const tag = store.addTag('Hits', '#ffffff')
+      store.configFile.files = [
+        sound('/a.wav', { id: 'aaaaaaaa', tabs: ['All', 'Memes'], tagIds: [tag.id] }),
+        sound('/b.wav', { id: 'bbbbbbbb', index: 1 }),
+        sound('/c.wav', { id: 'cccccccc', index: 2 }),
+      ]
+      return { store, tag, steps: store.undoStack.length }
+    }
+
+    it('are one undo step each', () => {
+      const { store, steps } = three()
+      store.renameSounds([{ path: '/a.wav', name: 'Drum 1' }, { path: '/b.wav', name: 'Drum 2' }])
+      store.setSoundVolume(paths, 0.3)
+      store.setSoundLoop(paths, true)
+      store.setSoundGif(paths, 'gif', 10, 20)
+      expect(store.undoStack.length).toBe(steps + 4)
+      const [a, b, c] = store.configFile.files
+      expect([a?.name, b?.name, c?.name]).toEqual(['Drum 1', 'Drum 2', '/c.wav'])
+      expect([a?.volume, b?.volume, c?.volume]).toEqual([0.3, 0.3, 1])
+      expect([!!a?.looping, !!b?.looping, !!c?.looping]).toEqual([true, true, false])
+      expect([a?.gifId, b?.gifId, c?.gifId]).toEqual(['gif', 'gif', undefined])
+      store.undo()
+      expect(store.configFile.files.map((f) => f.gifId)).toEqual([undefined, undefined, undefined])
+    })
+
+    it('leave no undo step when nothing changes', () => {
+      const { store, steps } = three()
+      store.renameSounds([{ path: '/a.wav', name: '/a.wav' }, { path: '/gone.wav', name: 'x' }])
+      store.toggleSoundTab(['/gone.wav'], 'Memes')
+      expect(store.undoStack.length).toBe(steps)
+    })
+
+    it('put all on a tab when only some are on it, then take all off', () => {
+      const { store } = three()
+      store.toggleSoundTab(paths, 'Memes')
+      expect(store.configFile.files.map((f) => f.tabs.includes('Memes'))).toEqual([true, true, false])
+      store.toggleSoundTab(paths, 'Memes')
+      expect(store.configFile.files.map((f) => f.tabs)).toEqual([['All'], ['All'], ['All']])
+    })
+
+    it('give all a tag when only some have it, then take it from all', () => {
+      const { store, tag } = three()
+      store.toggleSoundTag(paths, tag.id)
+      expect(store.configFile.files.map((f) => f.tagIds ?? [])).toEqual([[tag.id], [tag.id], []])
+      store.toggleSoundTag(paths, tag.id)
+      expect(store.configFile.files.map((f) => f.tagIds ?? [])).toEqual([[], [], []])
+    })
   })
 
   it('adds, toggles, and removes a tag', () => {
     const store = boot()
     store.configFile.files = [sound('/a.wav')]
     const tag = store.addTag('Hits', '#ffffff')
-    store.toggleSoundTag('/a.wav', tag.id)
+    store.toggleSoundTag(['/a.wav'], tag.id)
     expect(store.configFile.files[0]?.tagIds).toEqual([tag.id])
     store.removeTag(tag.id)
     expect(store.configFile.tags).toEqual([])

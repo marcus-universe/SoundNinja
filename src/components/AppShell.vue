@@ -24,7 +24,7 @@
       <LazyImportReview v-if="appStore.importReview" />
       <DropOverlay />
       <ContextMenu />
-      <LazyGifPickerDialog v-if="appStore.gifPickerIndex != null" />
+      <LazyGifPickerDialog v-if="appStore.gifPickerPaths" />
       <UpdateDialog ref="updateDialogRef" />
       <DialogField
         v-if="appStore.choicePrompt"

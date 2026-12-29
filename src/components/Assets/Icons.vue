@@ -94,6 +94,10 @@
   </g>
 </svg>
 
+<svg v-if="icon === 'mixed'" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" :class="[customClass]" @click="$emit('triggered', icon)">
+  <path class="cls-1" d="M6 13q-.425 0-.712-.288T5 12t.288-.712T6 11h12q.425 0 .713.288T19 12t-.288.713T18 13z"/>
+</svg>
+
 <svg v-if="icon === 'search'" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" :class="[customClass]" @click="$emit('triggered', icon)">
   <g id="Fullscreen">
     <path class="cls-1" d="M164.54,35.39a58.15,58.15,0,0,0-92.4,68.51L23.72,152.33a13.05,13.05,0,0,0,0,18.42l5.46,5.46a13.07,13.07,0,0,0,18.42,0L96,127.78a58.14,58.14,0,0,0,68.52-92.39Zm-59,74.08a37.71,37.71,0,0,1-8.6-6.43,37.14,37.14,0,0,1-6.43-8.6,37.52,37.52,0,1,1,15,15Z"/>
