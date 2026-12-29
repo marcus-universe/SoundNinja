@@ -222,7 +222,9 @@
     "copy": "Kopieren",
     "copyCommand": "Befehl kopieren: {command}",
     "copied": "Kopiert",
-    "copyFailed": "Kopieren fehlgeschlagen"
+    "copyFailed": "Kopieren fehlgeschlagen",
+    "pauseMotion": "Animation anhalten",
+    "playMotion": "Animation abspielen"
   },
   "meta": {
     "title": "SoundNinja — Open-Source-Soundboard",

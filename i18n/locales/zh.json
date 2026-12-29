@@ -222,7 +222,9 @@
     "copy": "复制",
     "copyCommand": "复制命令：{command}",
     "copied": "已复制",
-    "copyFailed": "复制失败"
+    "copyFailed": "复制失败",
+    "pauseMotion": "暂停动画",
+    "playMotion": "播放动画"
   },
   "meta": {
     "title": "SoundNinja — 开源音效板",

@@ -1,0 +1,20 @@
+/**
+ * Pictures of the app that also exist as a silent loop, because the GIFs on
+ * the buttons move there. Each picture is the first frame of its loop.
+ */
+export const SHOT_LOOPS: Record<string, string> = {
+  '/screenshots/board.webp': '/screenshots/board.webm',
+  '/screenshots/tabs.webp': '/screenshots/tabs.webm',
+  '/screenshots/search.webp': '/screenshots/search.webm',
+  '/screenshots/performance.webp': '/screenshots/performance.webm',
+  '/screenshots/folders.webp': '/docs/folder-project.webm',
+  '/screenshots/themes.webp': '/docs/theme-creator.webm',
+  '/docs/board.webp': '/screenshots/board.webm',
+  '/docs/tabs.webp': '/docs/tabs.webm',
+  '/docs/search.webp': '/docs/search.webm',
+  '/docs/tags.webp': '/docs/tags.webm',
+  '/docs/context-menu.webp': '/docs/context-menu.webm',
+  '/docs/file-menu.webp': '/docs/file-menu.webm',
+  '/docs/folder-project.webp': '/docs/folder-project.webm',
+  '/docs/theme-creator.webp': '/docs/theme-creator.webm',
+}

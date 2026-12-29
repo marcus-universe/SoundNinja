@@ -222,7 +222,9 @@
     "copy": "コピー",
     "copyCommand": "コマンドをコピー: {command}",
     "copied": "コピーしました",
-    "copyFailed": "コピーに失敗しました"
+    "copyFailed": "コピーに失敗しました",
+    "pauseMotion": "アニメーションを一時停止",
+    "playMotion": "アニメーションを再生"
   },
   "meta": {
     "title": "SoundNinja — オープンソースサウンドボード",

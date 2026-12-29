@@ -222,7 +222,9 @@
     "copy": "Copiar",
     "copyCommand": "Copiar comando: {command}",
     "copied": "Copiado",
-    "copyFailed": "No se pudo copiar"
+    "copyFailed": "No se pudo copiar",
+    "pauseMotion": "Pausar animación",
+    "playMotion": "Reproducir animación"
   },
   "meta": {
     "title": "SoundNinja — Soundboard de código abierto",

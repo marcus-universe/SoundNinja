@@ -43,7 +43,7 @@ Push to `landing-page` triggers GitHub Actions, which builds and deploys to GitH
 | `app/pages/index.vue` | Hero + features slideshow |
 | `app/pages/impressum.vue` | Legal notice (placeholder) |
 | `i18n/locales/` | Texts of the pages, one file per language |
-| `public/screenshots/`, `public/docs/` | Pictures of the app, taken with `scripts/screenshots.sh` in the app's repository |
+| `public/screenshots/`, `public/docs/` | Pictures and loops of the app, taken with `scripts/screenshots.sh` in the app's repository. `app/utils/shotLoops.ts` says which picture has a loop |
 
 ## License
 

@@ -54,13 +54,11 @@ const base = computed(() => {
       </a>
     </div>
 
-    <img
-      :src="`${base}screenshots/board.webp`"
+    <AppShot
+      src="/screenshots/board.webp"
       :alt="t('hero.screenshotAlt')"
-      width="1600"
-      height="900"
-      fetchpriority="high"
-      class="relative z-10 mt-14 h-auto w-full max-w-5xl rounded-2xl border border-white/10 shadow-2xl sm:mt-16"
+      eager
+      class="z-10 mt-14 w-full max-w-5xl rounded-2xl border border-white/10 shadow-2xl sm:mt-16"
     />
   </section>
 </template>

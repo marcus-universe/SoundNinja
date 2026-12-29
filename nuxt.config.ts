@@ -56,6 +56,8 @@ export default defineNuxtConfig({
         'ri:check-line',
         'ri:checkbox-circle-fill',
         'ri:remote-control-line',
+        'ri:pause-fill',
+        'ri:play-fill',
       ],
     },
   },

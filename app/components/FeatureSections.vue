@@ -1,10 +1,5 @@
 <script setup lang="ts">
 const { t } = useI18n()
-const config = useRuntimeConfig()
-const base = computed(() => {
-  const b = config.app.baseURL || '/'
-  return b.endsWith('/') ? b : `${b}/`
-})
 
 // Each with a picture in `public/screenshots`.
 const FEATURES = {
@@ -26,7 +21,7 @@ const features = computed(() =>
     key,
     title: t(`features.items.${key}.title`),
     description: t(`features.items.${key}.description`),
-    image: `${base.value}screenshots/${file}`,
+    image: `/screenshots/${file}`,
     imageRight: index % 2 === 0,
     licenseLink:
       key === 'opensource' ? t('features.items.opensource.licenseLink') : null,
@@ -74,13 +69,11 @@ const features = computed(() =>
           class="order-2 overflow-hidden rounded-3xl bg-surface shadow-lg"
           :class="feature.imageRight ? 'md:order-2' : 'md:order-1'"
         >
-          <img
+          <AppShot
             :src="feature.image"
             :alt="feature.title"
-            class="aspect-video w-full object-contain"
-            width="1280"
-            height="720"
-            loading="lazy"
+            :width="1280"
+            :height="720"
           />
         </div>
       </div>
