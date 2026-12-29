@@ -6,6 +6,8 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-29
+
 ### Added
 
 - Folder projects. "New Project" asks for a folder and puts the project file, a `sounds` folder and a `gifs` folder into it. Every folder in `sounds` is a tab, every folder inside a tab folder is a group, and audio files put there show up as buttons. It works both ways: creating, renaming and removing tabs and groups, and adding and moving sounds in the app, does the same to the folders and files. What is deleted in the app goes to a `.trash` folder in the project. Projects made before this stay as they are.
