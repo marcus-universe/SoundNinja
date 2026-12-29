@@ -54,16 +54,29 @@ Activa arrastrar y soltar en **Ajustes → Controles → Comportamiento** (**Per
 
 ## Selección múltiple
 
-Activa **Selección múltiple** en la barra de navegación, luego:
+No hace falta activar nada antes. Mantén una tecla y haz clic:
 
-- Clic para alternar un sonido
-- **Mayús+clic** para un rango desde el último ancla
-- Arrastra un **marco** en el espacio vacío del tablero
-- Clic en el tablero vacío (o fuera) para limpiar la selección
+- **Ctrl+clic** (**Cmd+clic** en macOS) añade o quita un sonido
+- **Mayús+clic** selecciona todo desde el último sonido hasta este
+- Con el teclado, **Ctrl+Intro** y **Mayús+Intro** hacen lo mismo en el sonido enfocado
+- Clic en el tablero vacío para limpiar la selección. La selección múltiple termina sola
 
-Una barra masiva muestra el recuento, más **Color**, **Mover a pestaña…**, **Eliminar** y **Hecho**.
+El botón **Selección múltiple** de la barra de navegación sigue funcionando. Entonces queda activa hasta que pulses **Listo**, un clic normal alterna un sonido y puedes arrastrar un **marco** en el espacio vacío del tablero.
 
-En selección múltiple, cada botón muestra un **chip de ID de 8 caracteres**. Clic derecho en el chip para copiarlo.
+### Cambiar varios a la vez
+
+**Clic derecho en uno de los sonidos seleccionados.** El menú muestra cuántos hay seleccionados, y lo que elijas vale para todos: volumen, bucle, pestañas, etiquetas, grupo, colores, imagen de fondo y eliminar. Un guion en lugar de la marca significa que solo algunos tienen esa pestaña o etiqueta.
+
+**Renombrar** abre una sola ventana para todos:
+
+- **Uno a uno**: un campo por sonido, **Intro** pasa al siguiente
+- **Numerados**: un nombre, numerado en el orden del tablero, por ejemplo «Tambor 1», «Tambor 2», «Tambor 3»
+
+Cada cambio se deshace en un solo paso. Un clic derecho en un sonido fuera de la selección cambia solo ese.
+
+La barra masiva muestra el recuento, más **Color**, **Mover a pestaña…**, **Mover a grupo…**, **Eliminar** y **Listo**.
+
+En selección múltiple, cada botón muestra un **chip de ID de 8 caracteres**. Clic derecho en el chip para copiarlo, siempre que el sonido no sea uno de varios seleccionados.
 
 ## Volumen por sonido
 

@@ -54,16 +54,29 @@ Drag-and-Drop in **Einstellungen → Steuerung → Verhalten** einschalten (**Um
 
 ## Mehrfachauswahl
 
-**Mehrfachauswahl** in der Navbar einschalten, dann:
+Du musst vorher nichts einschalten. Taste halten und klicken:
 
-- Klick toggelt einen Sound
-- **Shift+Klick** wählt einen Bereich ab dem letzten Anker
-- **Rahmen** auf leerem Board ziehen
-- Klick auf leeres Board (oder außerhalb) leert die Auswahl
+- **Strg+Klick** (**Cmd+Klick** auf macOS) nimmt einen Sound dazu oder wieder heraus
+- **Shift+Klick** wählt alles vom letzten Sound bis zu diesem
+- Mit der Tastatur machen **Strg+Enter** und **Shift+Enter** dasselbe beim fokussierten Sound
+- Klick auf leeres Board leert die Auswahl. Die Mehrfachauswahl endet dann von selbst
 
-Eine Sammelleiste zeigt die Anzahl plus **Farbe**, **Zu Tab verschieben…**, **Löschen** und **Fertig**.
+Der Button **Mehrfachauswahl** in der Navbar geht weiterhin. Dann bleibt sie an, bis du **Fertig** drückst, ein normaler Klick wählt einen Sound an oder ab, und du kannst auf leerem Board einen **Rahmen** ziehen.
 
-In der Mehrfachauswahl zeigt jeder Button einen **8-Zeichen-ID-Chip**. Rechtsklick auf den Chip kopiert die ID.
+### Mehrere auf einmal ändern
+
+**Rechtsklick auf einen der ausgewählten Sounds.** Das Menü zeigt, wie viele ausgewählt sind, und was du wählst, gilt für alle: Lautstärke, Loop, Tabs, Tags, Gruppe, Farben, Hintergrundbild und Entfernen. Ein Strich statt eines Hakens heißt: Nur manche haben diesen Tab oder Tag.
+
+**Umbenennen** öffnet ein Fenster für alle:
+
+- **Einzeln**: ein Feld pro Sound, **Enter** springt zum nächsten
+- **Nummeriert**: ein Name, in Board-Reihenfolge hochgezählt, zum Beispiel „Trommel 1“, „Trommel 2“, „Trommel 3“
+
+Jede Änderung ist ein einziger Schritt beim Rückgängigmachen. Rechtsklick auf einen Sound außerhalb der Auswahl ändert nur diesen.
+
+Die Sammelleiste zeigt die Anzahl plus **Farbe**, **In Tab verschieben…**, **In Gruppe verschieben…**, **Löschen** und **Fertig**.
+
+In der Mehrfachauswahl zeigt jeder Button einen **8-Zeichen-ID-Chip**. Rechtsklick auf den Chip kopiert die ID, solange der Sound nicht einer von mehreren ausgewählten ist.
 
 ## Lautstärke pro Sound
 

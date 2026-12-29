@@ -54,16 +54,29 @@ Turn on drag-and-drop in **Settings → Controls → Behavior** (**Allow drag re
 
 ## Multi-select
 
-Turn on **Multi-select** in the navbar, then:
+No mode to switch on first. Hold a key and click:
 
-- Click a sound to toggle it
-- **Shift+click** to select a range from the last anchor
-- Drag a **marquee** on empty board space
-- Click empty board (or outside) to clear the selection
+- **Ctrl+click** (**Cmd+click** on macOS) adds or removes one sound
+- **Shift+click** selects everything from the last sound to this one
+- With the keyboard, **Ctrl+Enter** and **Shift+Enter** do the same on the focused sound
+- Click empty board space to clear the selection. Multi-select ends by itself
 
-A bulk bar appears with the count, plus **Color**, **Move to tab…**, **Delete**, and **Done**.
+The **Multi-select** button in the navbar still works. Multi-select then stays on until you press **Done**, a plain click toggles a sound, and you can drag a **marquee** on empty board space.
 
-In multi-select, each button shows an **8-character ID chip**. Right-click the chip to copy it.
+### Change several at once
+
+**Right-click one of the selected sounds.** The menu shows how many are selected, and what you choose applies to all of them: volume, loop, tabs, tags, group, colors, background image, and removing. A dash in place of a check mark means only some of them have that tab or tag.
+
+**Rename** opens one window for all of them:
+
+- **One by one**: a field per sound, **Enter** goes to the next
+- **Numbered**: one name, counted up in board order, such as "Drum 1", "Drum 2", "Drum 3"
+
+Each change is a single undo step. A right-click on a sound outside the selection changes only that one.
+
+The bulk bar shows the count, plus **Color**, **Move to tab…**, **Move to group…**, **Delete**, and **Done**.
+
+In multi-select, each button shows an **8-character ID chip**. Right-click the chip to copy it, as long as the sound is not one of several selected.
 
 ## Per-sound volume
 

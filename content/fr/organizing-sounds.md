@@ -54,16 +54,29 @@ Active le glisser-déposer dans **Paramètres → Commandes → Comportement** (
 
 ## Sélection multiple
 
-Active **Sélection multiple** dans la barre de navigation, puis :
+Aucun mode à activer avant. Maintiens une touche et clique :
 
-- Clique pour basculer un son
-- **Maj+clic** pour une plage depuis le dernier ancrage
-- Trace un **rectangle** sur l’espace vide du board
-- Clique le board vide (ou à l’extérieur) pour vider la sélection
+- **Ctrl+clic** (**Cmd+clic** sur macOS) ajoute ou retire un son
+- **Maj+clic** sélectionne tout, du dernier son jusqu’à celui-ci
+- Au clavier, **Ctrl+Entrée** et **Maj+Entrée** font la même chose sur le son qui a le focus
+- Clique sur l’espace vide du board pour vider la sélection. La sélection multiple s’arrête alors d’elle-même
 
-Une barre groupée affiche le compte, plus **Couleur**, **Déplacer vers l’onglet…**, **Supprimer** et **Terminé**.
+Le bouton **Sélection multiple** de la barre de navigation marche toujours. Elle reste alors active jusqu’à **Terminé**, un simple clic bascule un son, et tu peux tracer un **rectangle** sur l’espace vide du board.
 
-En sélection multiple, chaque bouton montre une **puce d’ID de 8 caractères**. Clic droit sur la puce pour la copier.
+### Modifier plusieurs sons à la fois
+
+**Clic droit sur l’un des sons sélectionnés.** Le menu montre combien de sons sont sélectionnés, et ton choix vaut pour tous : volume, boucle, onglets, tags, groupe, couleurs, image de fond et suppression. Un tiret à la place de la coche veut dire que seuls certains ont cet onglet ou ce tag.
+
+**Renommer** ouvre une seule fenêtre pour tous :
+
+- **Un par un** : un champ par son, **Entrée** passe au suivant
+- **Numérotés** : un nom, numéroté dans l’ordre du board, par exemple « Tambour 1 », « Tambour 2 », « Tambour 3 »
+
+Chaque modification s’annule en une seule étape. Un clic droit sur un son hors de la sélection ne modifie que celui-ci.
+
+La barre groupée affiche le compte, plus **Couleur**, **Déplacer vers l’onglet…**, **Déplacer vers un groupe…**, **Supprimer** et **Terminé**.
+
+En sélection multiple, chaque bouton montre une **puce d’ID de 8 caractères**. Clic droit sur la puce pour la copier, tant que le son ne fait pas partie de plusieurs sons sélectionnés.
 
 ## Volume par son
 
