@@ -3,6 +3,7 @@ import {
   dirOf,
   joinOsPath,
   relinkCandidates,
+  pathInCopy,
   resolveMovedPaths,
   toRelativePath,
 } from '~/utils/pathPortability'
@@ -42,6 +43,18 @@ describe('relinkCandidates', () => {
     const out = relinkCandidates('/x/a.wav', '../../etc/passwd', '/home/deck/Board')
     expect(out.every((p) => p.startsWith('/home/deck/Board/'))).toBe(true)
     expect(out.some((p) => p.includes('..'))).toBe(false)
+  })
+})
+
+describe('pathInCopy', () => {
+  it('points a sound of a copied project at the copy', () => {
+    expect(pathInCopy('/music/Board/sounds/a.wav', 'sounds/a.wav', '/backup/Board')).toBe('/backup/Board/sounds/a.wav')
+  })
+
+  it('leaves alone what is in place, linked from outside, or not a path below the project', () => {
+    expect(pathInCopy('/music/Board/sounds/a.wav', 'sounds/a.wav', '/music/Board')).toBeNull()
+    expect(pathInCopy('/elsewhere/a.wav', null, '/music/Board')).toBeNull()
+    expect(pathInCopy('/music/Board/a.wav', '../a.wav', '/backup/Board')).toBeNull()
   })
 })
 

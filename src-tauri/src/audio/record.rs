@@ -450,7 +450,7 @@ pub async fn start_recording(
     run_blocking(move || start_recording_blocking(app, device_name, host_name, loopback)).await
 }
 
-fn start_recording_blocking(
+pub(crate) fn start_recording_blocking(
     app: AppHandle,
     device_name: String,
     host_name: Option<String>,
@@ -616,7 +616,15 @@ pub async fn stop_recording(app: AppHandle) -> Result<String, String> {
     run_blocking(move || stop_recording_blocking(app)).await
 }
 
-fn stop_recording_blocking(app: AppHandle) -> Result<String, String> {
+/// A finished take: interleaved samples, never empty.
+pub(crate) struct Take {
+    pub samples: Vec<f32>,
+    pub sample_rate: u32,
+    pub channels: u16,
+}
+
+/// Ends the recording and hands over what was captured.
+pub(crate) fn finish_take(app: &AppHandle) -> Result<Take, String> {
     let mut guard = active().lock().map_err(|e| e.to_string())?;
     let rec = guard.take().ok_or("Not recording")?;
     RECORDING.store(false, Ordering::Release);
@@ -647,7 +655,15 @@ fn stop_recording_blocking(app: AppHandle) -> Result<String, String> {
     if samples.is_empty() {
         return Err("No audio captured".into());
     }
+    Ok(Take {
+        samples,
+        sample_rate: rec.sample_rate,
+        channels: rec.channels,
+    })
+}
 
+fn stop_recording_blocking(app: AppHandle) -> Result<String, String> {
+    let take = finish_take(&app)?;
     let dir = temp_record_dir(&app)?;
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -656,13 +672,13 @@ fn stop_recording_blocking(app: AppHandle) -> Result<String, String> {
     let path = dir.join(format!("recording_{ts}.wav"));
 
     let spec = WavSpec {
-        channels: rec.channels,
-        sample_rate: rec.sample_rate,
+        channels: take.channels,
+        sample_rate: take.sample_rate,
         bits_per_sample: 16,
         sample_format: hound::SampleFormat::Int,
     };
     let mut writer = WavWriter::create(&path, spec).map_err(|e| e.to_string())?;
-    for s in samples {
+    for s in take.samples {
         let clamped = s.clamp(-1.0, 1.0);
         let i = (clamped * i16::MAX as f32) as i16;
         writer.write_sample(i).map_err(|e| e.to_string())?;

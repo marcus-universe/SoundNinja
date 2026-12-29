@@ -39,6 +39,6 @@ jobs:
       runner: macos-15-intel
       rust_targets: x86_64-apple-darwin
       cache_key: macos-x64
-      args: "--target x86_64-apple-darwin --bundles dmg -- --features stems"
+      args: "--target x86_64-apple-darwin --bundles dmg -- --features stems,speech"
       kind: macos-intel
     secrets: inherit

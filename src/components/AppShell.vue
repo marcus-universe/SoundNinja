@@ -16,6 +16,7 @@
     />
     <template v-if="isMain">
       <NavBar />
+      <FilterPanel />
       <ErrorAlert />
       <!-- Lazy* keeps these panels out of the first paint; the inner v-if plus
            its transition stays intact because the wrapper latches on first use. -->
@@ -83,6 +84,7 @@
         </div>
       </DialogField>
       <LazyRelinkDialog v-if="appStore.relinkActive" />
+      <LazyDuplicatesDialog v-if="appStore.duplicatesActive" />
       <!-- At startup the splash screen stands for the project being opened. -->
       <ProjectProgress v-if="projectActivity.dialog && !booting" :dialog="projectActivity.dialog" />
     </template>
@@ -111,6 +113,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useAppHotkeys } from '~/composables/useAppHotkeys'
 import { useAppTheme } from '~/composables/useAppTheme'
+import { useFolderSync } from '~/composables/useFolderSync'
 import { useProjectBoot } from '~/composables/useProjectBoot'
 import { RESOLVE_CONFLICT_EVENT } from '~/composables/useProjectStatus'
 import { useRecordEditorBridge } from '~/composables/useRecordEditorBridge'
@@ -129,7 +132,7 @@ import { applyPlatformEffects } from '~/utils/osName'
 import { joinOsPath } from '~/utils/pathPortability'
 import { initPerf } from '~/utils/perf'
 import { startProjectActivity } from '~/utils/projectActivity'
-import { openProjectFlow, resolveSaveConflict, settleUnsavedChanges } from '~/utils/projectOpen'
+import { askConvertToFolder, newProjectInFolderFlow, openProjectFlow, resolveSaveConflict, settleUnsavedChanges } from '~/utils/projectOpen'
 import {
   listProjects,
   pickProjectFile,
@@ -171,7 +174,9 @@ const listen = createListen(teardown)
 // The parts of the main window that have a file of their own. Created here,
 // during setup; each is started from `onMounted` once its turn has come.
 const { applyProjectTheme, listenToThemeCreator } = useAppTheme()
-const { createFreshProject, openStartupProject } = useProjectBoot()
+const { openStartupProject } = useProjectBoot()
+const folderSync = useFolderSync()
+const midi = useMidi()
 const { listenToRecordEditor } = useRecordEditorBridge()
 const remoteControl = useRemoteControl()
 // Arrow keys, F6 and a game controller move the focus (see useFocusNav).
@@ -267,10 +272,10 @@ function currentSaveOptions() {
   return { embedAudio: !!meta.embedAudio, embedGifs: meta.embedGifs !== false }
 }
 
+/** A new project is a folder the user picks: the project file, its sounds and its images live there. */
 async function handleMenuNewProject() {
-  if (!(await settleUnsavedChanges())) return
   try {
-    await createFreshProject()
+    if (await newProjectInFolderFlow(appSettings.projectsPath)) await applyProjectTheme()
   } catch (e) {
     console.error('Failed to create project', e)
     appStore.setErrorActive(`${t('common.failedCreateProject')}\n\n${describeError(e)}`)
@@ -316,8 +321,10 @@ async function handleMenuSave() {
 }
 
 async function handleMenuSaveAs() {
-  const picked = await appStore.askSaveOptions(currentSaveOptions(), false)
-  if (!picked) return
+  // A folder project has nothing to choose: sounds and images are files
+  // next to it, and Save As copies them into the folder of the new file.
+  const picked = projectStore.folderRoot ? undefined : await appStore.askSaveOptions(currentSaveOptions(), false)
+  if (picked === null) return
   const dbPath = await pickSaveProjectFile()
   if (!dbPath) return
   const saved = await saveAndReport(async () => {
@@ -325,6 +332,24 @@ async function handleMenuSaveAs() {
     await appSettings.touchRecent(dbPath, projectNameFromDbPath(dbPath))
   }, { blocking: true })
   if (saved) reportSaveIssues()
+}
+
+/** Makes a folder project of the open project, in its own folder or as a copy in another. */
+async function handleMenuConvertToFolder() {
+  const picked = await askConvertToFolder()
+  if (!picked) return
+  try {
+    await projectActivity.manualSave(async () => {
+      await projectStore.saveAs(picked.target, undefined, { progress: true, toFolder: { link: picked.link } })
+      await appSettings.touchRecent(picked.target, projectNameFromDbPath(picked.target))
+    }, { blocking: true })
+  } catch (e) {
+    console.error('Failed to convert the project', e)
+    // The file changed underneath: the store asks about that itself.
+    if (!isProjectChanged(e)) {
+      appStore.setErrorActive(`${t('common.failedConvertProject')}\n\n${describeError(e)}`)
+    }
+  }
 }
 
 async function handleMenuImportAudio() {
@@ -529,6 +554,8 @@ function listenToMenu() {
   listen('menu_open_recent', (e) => handleMenuOpenRecent(e?.payload))
   listen('menu_save', handleMenuSave)
   listen('menu_save_as', handleMenuSaveAs)
+  listen('menu_convert_to_folder', handleMenuConvertToFolder)
+  listen('menu_find_duplicates', () => { appStore.duplicatesActive = true })
   listen('menu_import_audio', handleMenuImportAudio)
   listen('menu_import_folders', () => { pickFoldersAndPresent() })
   listen('menu_export_soundboard', handleMenuExportSoundboard)
@@ -637,6 +664,8 @@ onMounted(async () => {
   await hotkeys.start(teardown, listen)
   watchSaves()
   await remoteControl.start(teardown, listen)
+  await folderSync.start(teardown, listen)
+  void midi.start(teardown, listen)
   guardWindowClose(teardown)
   listenToThemeCreator(listen)
   listenToRecordEditor(listen)

@@ -21,7 +21,9 @@
     "openThemesFolder": "打开主题文件夹",
     "openProjectsFolder": "打开项目文件夹",
     "checkUpdates": "检查更新",
-    "about": "关于 Sound Ninja"
+    "about": "关于 Sound Ninja",
+    "convertToFolder": "转换为文件夹项目…",
+    "findDuplicates": "查找重复声音…"
   },
   "dialog": {
     "unsavedTitle": "未保存的更改",
@@ -191,7 +193,16 @@
       "stemsInstalledHint": "{model}（{size}）已可用于录音编辑器。",
       "stemsUnavailableHint": "此版本的 Sound Ninja 不包含分轨功能。",
       "cache": "性能缓存",
-      "stems": "AI 分轨"
+      "stems": "AI 分轨",
+      "speech": "语音搜索",
+      "speechModel": "语音模型",
+      "speechDownloading": "正在下载语音模型…",
+      "speechRemove": "移除模型",
+      "speechSource": "模型页面",
+      "speechUnavailableHint": "此版本的 Sound Ninja 不包含语音搜索，或此处理器过旧。",
+      "speechInstallHint": "下载 {model}（{size}）即可用麦克风搜索。它不是 Sound Ninja 的一部分。你说的内容只保留在这台电脑上。",
+      "speechInstalledHint": "{model}（{size}）已就绪。点击搜索框中的麦克风，说出要找的内容。所有内容只保留在这台电脑上。",
+      "speechFailed": "下载失败：{error}"
     },
     "audio": {
       "title": "音频",
@@ -357,6 +368,42 @@
       "ipAddress": "IP 地址",
       "copy": "复制",
       "copied": "已复制"
+    },
+    "midi": {
+      "title": "MIDI",
+      "device": "MIDI 设备",
+      "deviceHint": "选择一个控制器，用它播放声音和操作播放器。",
+      "refresh": "刷新",
+      "off": "关闭",
+      "missing": "{name}（未连接）",
+      "noDevices": "未找到 MIDI 设备。请连接后点击“刷新”。",
+      "unavailable": "此电脑没有可用的 MIDI 设备。",
+      "connected": "已连接。",
+      "waiting": "未连接。接上后会立即使用。",
+      "last": "最近的消息：",
+      "actions": "播放器和标签页",
+      "actionsHint": "点击绑定，然后按下控制器上的按键或移动推子。Esc 取消。",
+      "sounds": "声音",
+      "soundsHint": "这些绑定属于项目。也可以右键点击声音并选择“设置 MIDI”。",
+      "addSound": "添加声音…",
+      "listening": "正在聆听… 请按下按键或打击垫",
+      "moveFader": "正在聆听… 请移动推子或旋钮",
+      "pickDevice": "请先选择 MIDI 设备，再按下用于此声音的按键。",
+      "taken": "已从以下项目移除此按键：{name}",
+      "eventNote": "通道 {channel} · 音符 {note} ({number})",
+      "eventCc": "通道 {channel} · CC {number}",
+      "eventProgram": "通道 {channel} · 程序 {number}",
+      "eventPitch": "通道 {channel} · 弯音",
+      "action": {
+        "playPause": "播放 / 暂停",
+        "stopAll": "停止全部声音",
+        "loopToggle": "循环开 / 关",
+        "masterVolume": "音量（推子或旋钮）",
+        "volumeUp": "提高音量",
+        "volumeDown": "降低音量",
+        "nextTab": "下一个标签页",
+        "prevTab": "上一个标签页"
+      }
     }
   },
   "project": {
@@ -404,7 +451,16 @@
     "conflictOverwrite": "覆盖",
     "conflictOverwriteHint": "用此版本替换磁盘上的文件。",
     "conflictReload": "重新加载",
-    "conflictReloadHint": "丢弃此窗口中的更改，并加载磁盘上的文件。"
+    "conflictReloadHint": "丢弃此窗口中的更改，并加载磁盘上的文件。",
+    "newInFolder": "📁 在文件夹中新建…",
+    "convertTitle": "转换为文件夹项目",
+    "convertMessage": "项目将获得一个 sounds 文件夹（每个标签页一个文件夹）和一个存放图片的 gifs 文件夹。接下来选择项目文件夹。如果选择的不是项目所在的文件夹，则会以副本形式转换，当前项目保持不变。",
+    "convertCopy": "复制声音",
+    "convertCopyHint": "每个声音文件都会复制到项目文件夹中。原文件保留在原处。",
+    "convertLink": "链接声音",
+    "convertLinkHint": "声音文件保留在原处。项目文件夹中会创建指向它们的链接。",
+    "convertAlready": "此项目已经是文件夹项目。",
+    "convertTaken": "此文件夹中已有另一个项目。请选择其他文件夹。"
   },
   "common": {
     "moreAbout": "关于{name}的更多信息",
@@ -418,7 +474,8 @@
     "newProject": "新建项目",
     "unknownError": "未知错误",
     "importAudioFiles": "导入音频文件",
-    "audioFiles": "音频文件"
+    "audioFiles": "音频文件",
+    "failedConvertProject": "无法转换项目"
   },
   "tabs": {
     "all": "全部",
@@ -445,7 +502,12 @@
     "fileCount": "{count} 个文件",
     "groupCount": "{count} 个分组",
     "skipped": "已跳过 {count} 项",
-    "nothingToImport": "没有可导入的新音频文件。"
+    "nothingToImport": "没有可导入的新音频文件。",
+    "placeLabel": "添加到项目文件夹的方式",
+    "placeCopy": "副本",
+    "placeLink": "链接",
+    "placeCopyHint": "文件会被复制到项目文件夹，原文件保持不动。",
+    "placeLinkHint": "文件保持原位，项目文件夹中只放置指向它们的链接。成为新标签页的文件夹会被整体链接：之后添加到其中的文件也会出现。"
   },
   "colorPicker": {
     "area": "饱和度和亮度",
@@ -526,7 +588,7 @@
     "assignHotkey": "分配快捷键",
     "move": "移动",
     "tags": "标签",
-    "manageTags": "在筛选面板中创建标签",
+    "manageTags": "创建标签…",
     "showInFolder": "在文件夹中显示",
     "copyPath": "复制文件路径",
     "replaceAudio": "替换音频",
@@ -534,7 +596,8 @@
     "replaceAudioFailed": "无法替换音频文件",
     "replaceAudioDuplicate": "该文件已被另一个声音使用。",
     "volume": "音量",
-    "loop": "循环"
+    "loop": "循环",
+    "assignMidi": "设置 MIDI…"
   },
   "gifPicker": {
     "title": "背景图片",
@@ -594,7 +657,9 @@
     "filterArchive": "ZIP 压缩包",
     "addFolder": "添加文件夹",
     "chooseImage": "选择图片 / GIF",
-    "replaceAudio": "替换音频"
+    "replaceAudio": "替换音频",
+    "newProjectFolder": "为新项目选择文件夹",
+    "convertProjectFolder": "选择项目文件夹"
   },
   "windows": {
     "recordEditor": "录音编辑器",
@@ -605,7 +670,6 @@
   "navbar": {
     "search": "搜索",
     "clearSearch": "清除搜索",
-    "filter": "筛选",
     "import": "导入",
     "importFolders": "导入文件夹",
     "selectProject": "选择项目",
@@ -614,7 +678,7 @@
     "multiSelect": "多选"
   },
   "filter": {
-    "title": "筛选",
+    "title": "搜索筛选",
     "tags": "标签",
     "sort": "排序",
     "sortUser": "自定义顺序",
@@ -626,7 +690,21 @@
     "tagName": "标签名",
     "tagColor": "颜色",
     "deleteTag": "删除标签",
-    "noTags": "还没有标签"
+    "noTags": "还没有标签",
+    "reset": "重置",
+    "editTags": "编辑标签",
+    "doneEditing": "完成",
+    "fileTypes": "文件类型",
+    "suggestions": "建议",
+    "active": "已启用的筛选",
+    "remove": "移除筛选 {name}",
+    "kindWord": "词语",
+    "kindSound": "声音",
+    "kindTag": "标签",
+    "kindType": "文件类型",
+    "none": "没有符合搜索和筛选条件的声音。",
+    "noneOnTab": "此标签页中没有匹配项。",
+    "showInAll": "显示所有匹配项 ({count})"
   },
   "updater": {
     "titleChecking": "正在检查更新",
@@ -774,5 +852,31 @@
     "audio": "正在保存声音文件…",
     "images": "正在保存图片…",
     "finalizing": "正在完成…"
+  },
+  "folderProject": {
+    "unreadable": "无法读取此项目的声音文件夹。面板保持不变，文件夹恢复后会再次同步。",
+    "failed": "项目文件夹中的部分操作未能完成。"
+  },
+  "speech": {
+    "start": "语音搜索",
+    "stop": "停止聆听",
+    "listening": "正在聆听…",
+    "thinking": "正在识别…",
+    "nothing": "没有听到声音",
+    "failed": "语音搜索失败：{error}"
+  },
+  "duplicates": {
+    "title": "重复声音",
+    "searching": "正在比较文件…",
+    "none": "此项目中没有重复的声音。",
+    "intro": "这些文件完全相同。请选择保留哪个按钮。它会出现在其他按钮所在的所有标签页和分组中，并接管它们的标签和快捷键。",
+    "group": "{count} 个相同文件，每个 {size}",
+    "keep": "保留的按钮",
+    "stays": "保留",
+    "result": "减少的按钮：{count}。节省的空间：{size}。",
+    "toTrash": "多余的文件会移到项目文件夹的回收站。",
+    "onDisk": "多余的文件会留在磁盘上，只整理面板和项目文件。",
+    "merge": "合并",
+    "failed": "无法比较文件：{error}"
   }
 }

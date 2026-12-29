@@ -10,7 +10,7 @@
           class="player-float__btn"
           type="button"
           :class="{ 'player-float__btn--active': hasPlaying }"
-          @click="togglePlayPause"
+          @click="onPlayPause"
         >
           <Icons :icon="anyPaused ? 'play' : 'pause'" />
         </button>
@@ -54,7 +54,7 @@
           class="player-float__btn"
           type="button"
           :class="{ 'player-float__btn--active': loopOn }"
-          @click="toggleLoop"
+          @click="onLoop"
         >
           <Icons icon="loop" />
         </button>
@@ -88,6 +88,7 @@
 
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
+import { toggleLoop, togglePlayPause } from '~/utils/playerActions'
 import { isRemote } from '~/utils/runtime'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { openSecondaryWindow, PLAYING_LIST, RECORD_EDITOR } from '~/utils/secondaryWindows'
@@ -150,14 +151,9 @@ async function refreshPlaying() {
   }
 }
 
-async function togglePlayPause() {
-  if (!hasPlaying.value) return
+async function onPlayPause() {
   try {
-    if (anyPaused.value) {
-      await invoke('resume_all')
-    } else {
-      await invoke('pause_all')
-    }
+    await togglePlayPause()
     await refreshPlaying()
   } catch (e) {
     console.error(e)
@@ -191,18 +187,11 @@ async function openPlayingList() {
   }
 }
 
-async function toggleLoop() {
-  if (!hasPlaying.value) return
-  const next = !loopOn.value
+async function onLoop() {
   try {
-    await invoke('set_playing_loop', {
-      looping: next,
-      soundPath: activePath.value || null,
-    })
-    loopOn.value = next
-    if (activePath.value) {
-      projectStore.setSoundLoopByPath(activePath.value, next)
-    }
+    await toggleLoop()
+    await refreshPlaying()
+    loopOn.value = !!playing.value[0]?.looping
   } catch (e) {
     console.error(e)
   }

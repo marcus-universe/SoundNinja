@@ -100,6 +100,8 @@ struct MenuLabels {
     select_project: &'static str,
     save: &'static str,
     save_as: &'static str,
+    convert_to_folder: &'static str,
+    find_duplicates: &'static str,
     import_audio: &'static str,
     import_folders: &'static str,
     export_soundboard: &'static str,
@@ -127,6 +129,8 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "Projekt auswählen",
             save: "Speichern",
             save_as: "Speichern unter…",
+            convert_to_folder: "In Ordner-Projekt umwandeln…",
+            find_duplicates: "Doppelte Sounds suchen…",
             import_audio: "Audiodateien importieren",
             import_folders: "Ordner importieren",
             export_soundboard: "Soundboard exportieren",
@@ -151,6 +155,8 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "Seleccionar proyecto",
             save: "Guardar",
             save_as: "Guardar como…",
+            convert_to_folder: "Convertir en proyecto de carpeta…",
+            find_duplicates: "Buscar sonidos duplicados…",
             import_audio: "Importar archivos de audio",
             import_folders: "Importar carpetas",
             export_soundboard: "Exportar soundboard",
@@ -175,6 +181,8 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "Sélectionner un projet",
             save: "Enregistrer",
             save_as: "Enregistrer sous…",
+            convert_to_folder: "Convertir en projet dossier…",
+            find_duplicates: "Rechercher les sons en double…",
             import_audio: "Importer des fichiers audio",
             import_folders: "Importer des dossiers",
             export_soundboard: "Exporter le soundboard",
@@ -199,6 +207,8 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "プロジェクトを選択",
             save: "保存",
             save_as: "名前を付けて保存…",
+            convert_to_folder: "フォルダープロジェクトに変換…",
+            find_duplicates: "重複サウンドを検索…",
             import_audio: "音声ファイルを読み込む",
             import_folders: "フォルダーを読み込む",
             export_soundboard: "サウンドボードを書き出す",
@@ -223,6 +233,8 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "选择项目",
             save: "保存",
             save_as: "另存为…",
+            convert_to_folder: "转换为文件夹项目…",
+            find_duplicates: "查找重复声音…",
             import_audio: "导入音频文件",
             import_folders: "导入文件夹",
             export_soundboard: "导出音效板",
@@ -247,6 +259,8 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "Select Project",
             save: "Save",
             save_as: "Save As…",
+            convert_to_folder: "Convert to Folder Project…",
+            find_duplicates: "Find Duplicate Sounds…",
             import_audio: "Import Audio Files",
             import_folders: "Import Folders",
             export_soundboard: "Export Soundboard",
@@ -307,6 +321,8 @@ fn build_menu(
                 .accelerator("CmdOrCtrl+Shift+S")
                 .build(app)?,
         )
+        .item(&MenuItemBuilder::with_id("convert_to_folder", l.convert_to_folder).build(app)?)
+        .item(&MenuItemBuilder::with_id("find_duplicates", l.find_duplicates).build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("import_audio", l.import_audio).build(app)?)
         .item(&MenuItemBuilder::with_id("import_folders", l.import_folders).build(app)?)
@@ -411,6 +427,12 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
             }
             "save_as" => {
                 app.emit("menu_save_as", ()).unwrap_or_default();
+            }
+            "convert_to_folder" => {
+                app.emit("menu_convert_to_folder", ()).unwrap_or_default();
+            }
+            "find_duplicates" => {
+                app.emit("menu_find_duplicates", ()).unwrap_or_default();
             }
             "import_audio" => {
                 app.emit("menu_import_audio", ()).unwrap_or_default();
@@ -616,6 +638,8 @@ mod tests {
                 select_project,
                 save,
                 save_as,
+                convert_to_folder,
+                find_duplicates,
                 import_audio,
                 import_folders,
                 export_soundboard,
@@ -640,6 +664,8 @@ mod tests {
                 ("selectProject", select_project),
                 ("save", save),
                 ("saveAs", save_as),
+                ("convertToFolder", convert_to_folder),
+                ("findDuplicates", find_duplicates),
                 ("importAudio", import_audio),
                 ("importFolders", import_folders),
                 ("exportSoundboard", export_soundboard),

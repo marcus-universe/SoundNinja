@@ -52,6 +52,8 @@ allow = [
     "BSL-1.0",
     "Unicode-3.0",
     "CC0-1.0",
+    # Public domain dedication: whisper-rs, the binding to whisper.cpp (MIT).
+    "Unlicense",
     # Weak copyleft, file-level; GPL-3.0 is a listed secondary licence.
     # Covers symphonia (audio decoding) and Servo's CSS parser inside wry.
     "MPL-2.0",

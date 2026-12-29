@@ -96,6 +96,20 @@ export function relinkCandidates(
 }
 
 /**
+ * Where a sound of a copied project is: `relPath` says that it was in the
+ * project folder when the project was saved, so with a path outside
+ * `projectDir` the folder was copied or moved. The copy has its own files,
+ * and must not play (or sync) those of the original, which may still exist.
+ * Null when the sound is where it belongs.
+ */
+export function pathInCopy(path: string, relPath: string | null | undefined, projectDir: string): string | null {
+  if (!relPath || !projectDir || toRelativePath(path, projectDir)) return null
+  const parts = pathSegments(relPath)
+  if (!parts.length || parts.some((p) => p === '..' || p === '.')) return null
+  return joinOsPath(projectDir, ...parts)
+}
+
+/**
  * A sound whose file is missing: the absolute path the project has for it
  * and, when one is stored, its path relative to the project file
  * (`SoundFile.relPath`).

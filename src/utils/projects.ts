@@ -102,6 +102,25 @@ export async function pickProjectFile(): Promise<string | null> {
   return pickOpenPath(selected)
 }
 
+/**
+ * Native folder dialog for a new project. The folder picked (or made in the
+ * dialog) becomes the project folder. Null when the dialog was cancelled.
+ */
+export async function pickProjectFolder(defaultPath?: string, title?: string): Promise<string | null> {
+  const selected = await openDialog({
+    title: title ?? tt('native.newProjectFolder'),
+    directory: true,
+    multiple: false,
+    ...(defaultPath ? { defaultPath } : {}),
+  })
+  return pickOpenPath(selected)
+}
+
+/** The project files a folder may hold: the current name first, then the legacy one. */
+export function projectFilesIn(folder: string): string[] {
+  return [join(folder, PROJECT_BASENAME_SNINJA), join(folder, PROJECT_BASENAME_DB)]
+}
+
 /** Native "Save Project As" dialog. Always returns a `.sninja` path or null. */
 export async function pickSaveProjectFile(): Promise<string | null> {
   const path = await saveDialog({

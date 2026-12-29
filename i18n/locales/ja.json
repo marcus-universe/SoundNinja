@@ -21,7 +21,9 @@
     "openThemesFolder": "テーマフォルダーを開く",
     "openProjectsFolder": "プロジェクトフォルダーを開く",
     "checkUpdates": "更新を確認",
-    "about": "Sound Ninja について"
+    "about": "Sound Ninja について",
+    "convertToFolder": "フォルダープロジェクトに変換…",
+    "findDuplicates": "重複サウンドを検索…"
   },
   "dialog": {
     "unsavedTitle": "未保存の変更",
@@ -191,7 +193,16 @@
       "stemsInstalledHint": "{model}（{size}）は録音エディターで利用できます。",
       "stemsUnavailableHint": "このバージョンの Sound Ninja にはステム分離が含まれていません。",
       "cache": "パフォーマンスキャッシュ",
-      "stems": "ステム分離"
+      "stems": "ステム分離",
+      "speech": "音声検索",
+      "speechModel": "音声モデル",
+      "speechDownloading": "音声モデルをダウンロードしています…",
+      "speechRemove": "モデルを削除",
+      "speechSource": "モデルのページ",
+      "speechUnavailableHint": "このバージョンの Sound Ninja には音声検索が含まれていないか、プロセッサーが対応していません。",
+      "speechInstallHint": "マイクで検索するには {model}（{size}）をダウンロードしてください。Sound Ninja には含まれていません。話した内容はこのコンピューターの外に出ません。",
+      "speechInstalledHint": "{model}（{size}）を使用できます。検索欄のマイクを押して、探しているものを話してください。内容はこのコンピューターの外に出ません。",
+      "speechFailed": "ダウンロードに失敗しました: {error}"
     },
     "audio": {
       "title": "オーディオ",
@@ -357,6 +368,42 @@
       "ipAddress": "IP アドレス",
       "copy": "コピー",
       "copied": "コピーしました"
+    },
+    "midi": {
+      "title": "MIDI",
+      "device": "MIDI デバイス",
+      "deviceHint": "コントローラーを選ぶと、サウンドの再生やプレーヤーの操作ができます。",
+      "refresh": "更新",
+      "off": "オフ",
+      "missing": "{name}（未接続）",
+      "noDevices": "MIDI デバイスが見つかりません。接続して「更新」を押してください。",
+      "unavailable": "このコンピューターでは MIDI デバイスを使用できません。",
+      "connected": "接続されています。",
+      "waiting": "未接続です。接続するとすぐに使用されます。",
+      "last": "最後のメッセージ:",
+      "actions": "プレーヤーとタブ",
+      "actionsHint": "割り当てをクリックしてから、コントローラーのキーを押すかフェーダーを動かしてください。Esc でキャンセルします。",
+      "sounds": "サウンド",
+      "soundsHint": "この割り当てはプロジェクトに保存されます。サウンドを右クリックして「MIDI を設定」を選ぶこともできます。",
+      "addSound": "サウンドを追加…",
+      "listening": "待機中… キーかパッドを押してください",
+      "moveFader": "待機中… フェーダーかつまみを動かしてください",
+      "pickDevice": "先に MIDI デバイスを選び、このサウンドに使うキーを押してください。",
+      "taken": "このキーの割り当てを解除しました: {name}",
+      "eventNote": "Ch. {channel} · ノート {note} ({number})",
+      "eventCc": "Ch. {channel} · CC {number}",
+      "eventProgram": "Ch. {channel} · プログラム {number}",
+      "eventPitch": "Ch. {channel} · ピッチベンド",
+      "action": {
+        "playPause": "再生 / 一時停止",
+        "stopAll": "すべて停止",
+        "loopToggle": "リピートのオン / オフ",
+        "masterVolume": "音量（フェーダーかつまみ）",
+        "volumeUp": "音量を上げる",
+        "volumeDown": "音量を下げる",
+        "nextTab": "次のタブ",
+        "prevTab": "前のタブ"
+      }
     }
   },
   "project": {
@@ -404,7 +451,16 @@
     "conflictOverwrite": "上書き",
     "conflictOverwriteHint": "ディスク上のファイルをこの内容で置き換えます。",
     "conflictReload": "再読み込み",
-    "conflictReloadHint": "このウィンドウの変更を破棄して、ディスク上のファイルを読み込みます。"
+    "conflictReloadHint": "このウィンドウの変更を破棄して、ディスク上のファイルを読み込みます。",
+    "newInFolder": "📁 フォルダに新規作成…",
+    "convertTitle": "フォルダープロジェクトに変換",
+    "convertMessage": "プロジェクトに、タブごとのフォルダーを持つ sounds フォルダーと、画像用の gifs フォルダーが作られます。次にプロジェクトフォルダーを選びます。プロジェクトのあるフォルダー以外を選ぶと、コピーとして変換され、このプロジェクトはそのまま残ります。",
+    "convertCopy": "サウンドをコピー",
+    "convertCopyHint": "すべてのサウンドファイルをプロジェクトフォルダーにコピーします。元のファイルはそのまま残ります。",
+    "convertLink": "サウンドをリンク",
+    "convertLinkHint": "サウンドファイルは今の場所に残ります。プロジェクトフォルダーにはリンクが作られます。",
+    "convertAlready": "このプロジェクトはすでにフォルダープロジェクトです。",
+    "convertTaken": "このフォルダーにはすでに別のプロジェクトがあります。別のフォルダーを選んでください。"
   },
   "common": {
     "moreAbout": "{name}の詳細",
@@ -418,7 +474,8 @@
     "newProject": "新規プロジェクト",
     "unknownError": "不明なエラー",
     "importAudioFiles": "音声ファイルを読み込む",
-    "audioFiles": "音声ファイル"
+    "audioFiles": "音声ファイル",
+    "failedConvertProject": "プロジェクトを変換できませんでした"
   },
   "tabs": {
     "all": "すべて",
@@ -445,7 +502,12 @@
     "fileCount": "{count} ファイル",
     "groupCount": "{count} グループ",
     "skipped": "{count} 件をスキップしました",
-    "nothingToImport": "読み込む新しい音声ファイルはありません。"
+    "nothingToImport": "読み込む新しい音声ファイルはありません。",
+    "placeLabel": "プロジェクトフォルダへの追加方法",
+    "placeCopy": "コピー",
+    "placeLink": "リンク",
+    "placeCopyHint": "ファイルはプロジェクトフォルダにコピーされます。元のファイルはそのまま残ります。",
+    "placeLinkHint": "ファイルは元の場所に残り、プロジェクトフォルダにはリンクが置かれます。新しいタブになるフォルダは丸ごとリンクされ、後から追加したファイルも表示されます。"
   },
   "colorPicker": {
     "area": "彩度と明度",
@@ -526,7 +588,7 @@
     "assignHotkey": "ホットキーを割り当て",
     "move": "移動",
     "tags": "タグ",
-    "manageTags": "フィルターパネルでタグを作成",
+    "manageTags": "タグを作成…",
     "showInFolder": "フォルダーで表示",
     "copyPath": "ファイルパスをコピー",
     "replaceAudio": "音声を差し替え",
@@ -534,7 +596,8 @@
     "replaceAudioFailed": "音声ファイルを差し替えられませんでした",
     "replaceAudioDuplicate": "そのファイルは別のサウンドで使われています。",
     "volume": "音量",
-    "loop": "ループ"
+    "loop": "ループ",
+    "assignMidi": "MIDI を設定…"
   },
   "gifPicker": {
     "title": "背景画像",
@@ -594,7 +657,9 @@
     "filterArchive": "ZIP アーカイブ",
     "addFolder": "フォルダーを追加",
     "chooseImage": "画像 / GIF を選ぶ",
-    "replaceAudio": "音声を差し替え"
+    "replaceAudio": "音声を差し替え",
+    "newProjectFolder": "新しいプロジェクトのフォルダを選択",
+    "convertProjectFolder": "プロジェクトフォルダーを選択"
   },
   "windows": {
     "recordEditor": "録音エディター",
@@ -605,7 +670,6 @@
   "navbar": {
     "search": "検索",
     "clearSearch": "検索をクリア",
-    "filter": "フィルター",
     "import": "読み込む",
     "importFolders": "フォルダーを読み込む",
     "selectProject": "プロジェクトを選択",
@@ -614,7 +678,7 @@
     "multiSelect": "複数選択"
   },
   "filter": {
-    "title": "フィルター",
+    "title": "検索フィルター",
     "tags": "タグ",
     "sort": "並べ替え",
     "sortUser": "カスタム順",
@@ -626,7 +690,21 @@
     "tagName": "タグ名",
     "tagColor": "色",
     "deleteTag": "タグを削除",
-    "noTags": "タグはまだありません"
+    "noTags": "タグはまだありません",
+    "reset": "リセット",
+    "editTags": "タグを編集",
+    "doneEditing": "完了",
+    "fileTypes": "ファイル形式",
+    "suggestions": "候補",
+    "active": "有効なフィルター",
+    "remove": "フィルター「{name}」を解除",
+    "kindWord": "単語",
+    "kindSound": "サウンド",
+    "kindTag": "タグ",
+    "kindType": "ファイル形式",
+    "none": "検索とフィルターに一致するサウンドはありません。",
+    "noneOnTab": "このタブに一致するものはありません。",
+    "showInAll": "すべての一致を表示 ({count})"
   },
   "updater": {
     "titleChecking": "更新を確認中",
@@ -774,5 +852,31 @@
     "audio": "音声ファイルを保存中…",
     "images": "画像を保存中…",
     "finalizing": "完了処理中…"
+  },
+  "folderProject": {
+    "unreadable": "このプロジェクトのサウンドフォルダを読み取れません。ボードはそのまま保たれ、フォルダが戻ると再び同期されます。",
+    "failed": "プロジェクトフォルダで一部の操作を実行できませんでした。"
+  },
+  "speech": {
+    "start": "音声で検索",
+    "stop": "聞き取りを終了",
+    "listening": "聞いています…",
+    "thinking": "認識しています…",
+    "nothing": "何も聞き取れませんでした",
+    "failed": "音声検索に失敗しました: {error}"
+  },
+  "duplicates": {
+    "title": "重複サウンド",
+    "searching": "ファイルを比較しています…",
+    "none": "このプロジェクトに重複したサウンドはありません。",
+    "intro": "次のファイルは同じ内容です。残すボタンを選んでください。残したボタンは他のボタンのすべてのタブとグループに表示され、タグとショートカットを引き継ぎます。",
+    "group": "同じファイルが {count} 個、各 {size}",
+    "keep": "残すボタン",
+    "stays": "残す",
+    "result": "減るボタン: {count}。節約できる容量: {size}。",
+    "toTrash": "余分なファイルはプロジェクトフォルダーのゴミ箱に移動します。",
+    "onDisk": "余分なファイルはディスクに残ります。整理されるのはボードとプロジェクトファイルだけです。",
+    "merge": "統合",
+    "failed": "ファイルを比較できませんでした: {error}"
   }
 }

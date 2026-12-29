@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
 import { normalizeThemeId } from '~/utils/themePresets'
 import { resolveThemeTokens } from '~/utils/themeTokens'
+import { fileType } from '~/utils/boardFilter'
+import { parseSoundMidi, type SoundMidi } from '~/utils/midi'
 import { boardTabNames, groupMembership, layoutFromMembership, applyBoardLayout } from '~/utils/boardLayout'
 
 /**
@@ -203,6 +205,8 @@ export interface Settings {
   tabTransition?: TabTransition
   /** User-added sound trigger bindings (travel with the project). */
   soundHotkeys?: { id: string; soundId: string; combo: string }[]
+  /** The keys and pads of a MIDI controller that play sounds. */
+  soundMidi?: SoundMidi[]
   /**
    * One-shot: unused legacy `volume: 0.4` (never applied in playback) was
    * rewritten to 1.0. After this flag, user-set 40% stays 40%.
@@ -212,6 +216,8 @@ export interface Settings {
   sortMode?: SortMode
   /** Active tag filter ids (OR). Empty = no tag filter. */
   selectedTagIds?: string[]
+  /** Active file type filter (OR), lower case without the dot. Empty = every type. */
+  selectedFileTypes?: string[]
 }
 
 /**
@@ -242,6 +248,12 @@ export interface ProjectMeta {
   embedGifs: boolean
   /** The user confirmed the two options above at least once. */
   saveOptionsSet: boolean
+  /**
+   * A folder project: tabs, groups and sounds are folders and files in
+   * `sounds` next to the project file, and images are in `gifs` there (see
+   * `utils/folderLayout`). Nothing is stored inside the file then.
+   */
+  folderSync: boolean
 }
 
 /**
@@ -249,7 +261,7 @@ export interface ProjectMeta {
  * one), audio not embedded, images embedded, save options not confirmed.
  */
 export function defaultMeta(): ProjectMeta {
-  return { projectId: '', embedAudio: false, embedGifs: true, saveOptionsSet: false }
+  return { projectId: '', embedAudio: false, embedGifs: true, saveOptionsSet: false, folderSync: false }
 }
 
 /**
@@ -293,8 +305,10 @@ export function defaultSettings(): Settings {
     cacheMaxEntryMib: 128,
     tabTransition: 'slide',
     soundHotkeys: [],
+    soundMidi: [],
     sortMode: 'user',
     selectedTagIds: [],
+    selectedFileTypes: [],
   }
 }
 
@@ -467,6 +481,11 @@ export interface CommitOptions {
    * last read or wrote it. Only set after the user chose to overwrite.
    */
   force?: boolean
+  /**
+   * A folder project: images not kept in the file go to `gifs` next to it
+   * and not to the app's image library.
+   */
+  gifsBeside?: boolean
 }
 
 /**
@@ -1120,10 +1139,19 @@ export function sanitizeConfig(config: ProjectConfig, opts: SanitizeOptions = {}
     config.settings.selectedTagIds = wantSelected
     fix()
   }
+  // The same goes for a type no sound has any more.
+  const types = config.settings.selectedFileTypes
+  const present = new Set(config.files.map((f) => fileType(f.path)))
+  const wantTypes = (Array.isArray(types) ? types : []).filter((type) => present.has(type))
+  if (!Array.isArray(types) || types.length !== wantTypes.length) {
+    config.settings.selectedFileTypes = wantTypes
+    if (types !== undefined) fix()
+  }
   if (!Array.isArray(config.settings.soundHotkeys)) {
     config.settings.soundHotkeys = []
     fix()
   }
+  config.settings.soundMidi ??= []
   return fixes
 }
 
@@ -1149,11 +1177,18 @@ function applySettingRow(settings: Settings, key: string, value: string): boolea
       try { settings.soundHotkeys = JSON.parse(value) } catch { settings.soundHotkeys = [] }
       if (!Array.isArray(settings.soundHotkeys)) settings.soundHotkeys = []
       break
+    case 'soundMidi':
+      try { settings.soundMidi = parseSoundMidi(JSON.parse(value)) } catch { settings.soundMidi = [] }
+      break
     case 'perSoundVolumeV1': settings.perSoundVolumeV1 = value === 'true'; break
     case 'sortMode': settings.sortMode = normalizeSortMode(value); break
     case 'selectedTagIds':
       try { settings.selectedTagIds = JSON.parse(value) } catch { settings.selectedTagIds = [] }
       if (!Array.isArray(settings.selectedTagIds)) settings.selectedTagIds = []
+      break
+    case 'selectedFileTypes':
+      try { settings.selectedFileTypes = JSON.parse(value) } catch { settings.selectedFileTypes = [] }
+      if (!Array.isArray(settings.selectedFileTypes)) settings.selectedFileTypes = []
       break
     case 'cacheMaxSizeMib': settings.cacheMaxSizeMib = Number(value); break
     case 'cacheMaxEntryMib': settings.cacheMaxEntryMib = Number(value); break
@@ -1519,9 +1554,11 @@ export async function saveConfig(
     ['preloadGifs', String(s.preloadGifs === true)],
     ['tabTransition', normalizeTabTransition(s.tabTransition)],
     ['soundHotkeys', JSON.stringify(s.soundHotkeys ?? [])],
+    ['soundMidi', JSON.stringify(s.soundMidi ?? [])],
     ['perSoundVolumeV1', String(s.perSoundVolumeV1 === true)],
     ['sortMode', normalizeSortMode(s.sortMode)],
     ['selectedTagIds', JSON.stringify(Array.isArray(s.selectedTagIds) ? s.selectedTagIds : [])],
+    ['selectedFileTypes', JSON.stringify(Array.isArray(s.selectedFileTypes) ? s.selectedFileTypes : [])],
     ['primaryColor', s.primaryColor ?? '#00d4ff'],
     ['primaryHover', s.primaryHover ?? '#33ddff'],
     ['bg', s.bg ?? '#222831'],
@@ -1647,6 +1684,7 @@ export async function loadMeta(d: Db, schema?: ProjectSchema): Promise<ProjectMe
     else if (key === 'embedAudio') meta.embedAudio = value === '1'
     else if (key === 'embedGifs') meta.embedGifs = value !== '0'
     else if (key === 'saveOptionsSet') meta.saveOptionsSet = value === '1'
+    else if (key === 'folderSync') meta.folderSync = value === '1'
   }
   return meta
 }
@@ -1662,6 +1700,7 @@ export async function saveMeta(d: Db, meta: ProjectMeta): Promise<void> {
     ['embedAudio', meta.embedAudio ? '1' : '0'],
     ['embedGifs', meta.embedGifs ? '1' : '0'],
     ['saveOptionsSet', meta.saveOptionsSet ? '1' : '0'],
+    ['folderSync', meta.folderSync ? '1' : '0'],
     ['savedAt', String(Date.now())],
   ]
   await batchInsert(d, 'meta', ['key', 'value'], rows, 50, 'INSERT OR REPLACE')

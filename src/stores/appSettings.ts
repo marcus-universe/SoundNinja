@@ -18,6 +18,7 @@ import {
   parseAppHotkeys,
   type AppHotkeyAction,
 } from '~/utils/hotkeys'
+import { parseMidiBindings, type MidiAction, type MidiBindings, type MidiTrigger } from '~/utils/midi'
 import { attachGifsnapCache } from '~/utils/gifsnap'
 import { applyUiScale, clampUiScale } from '~/utils/runtime'
 import { joinOsPath } from '~/utils/pathPortability'
@@ -113,6 +114,10 @@ export const useAppSettingsStore = defineStore('appSettings', {
     hotkeys: { ...DEFAULT_APP_HOTKEYS } as Record<AppHotkeyAction, string>,
     /** When true, sound-trigger combos register as OS-global shortcuts. */
     soundTriggersGlobal: false,
+    /** Name of the MIDI device to listen to, whether it is plugged in or not. Empty: MIDI is off. */
+    midiInput: '',
+    /** The controller keys and faders of the app actions. Those of sounds are in the project. */
+    midiBindings: {} as MidiBindings,
     /** HTTP+WS remote-control server (Companion). Off until the user enables it. */
     remoteEnabled: false,
     remotePort: 7331,
@@ -180,6 +185,12 @@ export const useAppSettingsStore = defineStore('appSettings', {
         this.hotkeys = { ...DEFAULT_APP_HOTKEYS }
       }
       this.soundTriggersGlobal = s.soundTriggersGlobal === '1' || s.soundTriggersGlobal === 'true'
+      this.midiInput = s.midiInput ?? ''
+      try {
+        this.midiBindings = parseMidiBindings(s.midiBindings ? JSON.parse(s.midiBindings) : null)
+      } catch {
+        this.midiBindings = {}
+      }
       this.remoteEnabled = s.remoteEnabled === '1' || s.remoteEnabled === 'true'
       const parsedPort = s.remotePort != null ? Number(s.remotePort) : 7331
       this.remotePort = Number.isFinite(parsedPort) && parsedPort >= 1 && parsedPort <= 65535
@@ -394,6 +405,20 @@ export const useAppSettingsStore = defineStore('appSettings', {
       this.soundTriggersGlobal = !!enabled
       const d = await this._db()
       await saveSetting(d, 'soundTriggersGlobal', this.soundTriggersGlobal ? '1' : '0')
+    },
+
+    async setMidiInput(name: string) {
+      this.midiInput = name
+      const d = await this._db()
+      await saveSetting(d, 'midiInput', name)
+    },
+
+    /** Binds an app action to a controller message, or takes the binding away with null. */
+    async setMidiBinding(action: MidiAction, trigger: MidiTrigger | null) {
+      const { [action]: _old, ...rest } = this.midiBindings
+      this.midiBindings = trigger ? { ...rest, [action]: trigger } : rest
+      const d = await this._db()
+      await saveSetting(d, 'midiBindings', JSON.stringify(this.midiBindings))
     },
 
     async setRemoteEnabled(enabled: boolean) {

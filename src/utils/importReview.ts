@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { osName } from '~/utils/osName'
 
 /** The audio files the soundboard takes in. */
@@ -11,6 +12,13 @@ const NAMED_WITHOUT = /\.(wav|mp3|ogg|flac)$/i
 export function audioFileStem(path: string): string {
   return String(path || '').replace(/^.*[\\/]/, '').replace(NAMED_WITHOUT, '')
 }
+
+/**
+ * Folder project: whether an import is copied into the project folder or
+ * linked there. The import review asks every time; this is the last answer
+ * given in this window, which the next review starts with.
+ */
+export const importPlace = ref<'copy' | 'link'>('copy')
 
 /** Folder-row dest: create a tab named after the folder. */
 export const NEW_TAB_DEST = '__new__'

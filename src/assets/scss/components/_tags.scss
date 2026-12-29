@@ -1,68 +1,108 @@
 @use '../abstracts/variables' as *;
 
+// Tags on a sound button, along its lower edge.
 .sound-tag-badges {
   position: absolute;
-  left: 0.36rem;
+  inset-inline: 0.36rem;
   bottom: 0.32rem;
   z-index: 4;
   display: flex;
   flex-wrap: nowrap;
   gap: 0.24rem;
-  max-width: calc(100% - 0.6rem);
-  overflow: hidden;
   pointer-events: none;
 }
 
+// The name keeps clear of them.
+.Soundbtn.has-badges .sound-label {
+  margin-bottom: 1.2rem;
+}
+
 .tag-badge {
-  max-width: 6.4rem;
-  padding: 0.08rem 0.36rem;
+  flex: 0 1 auto;
+  // Room for two or three letters before the dots.
+  min-width: 2.6rem;
+  max-width: 8rem;
+  box-sizing: border-box;
+  padding: 0.12rem 0.44rem;
   border-radius: 0.32rem;
   font-family: $fontSemiBold;
-  font-size: 0.95rem;
+  font-size: 1rem;
   line-height: 1.2;
-  color: var(--color-bg, #{$color-bg});
+  // Dark or light, whichever can be read on the colour of the tag.
+  color: var(--tag-text, var(--color-bg, #{$color-bg}));
   background: var(--tag-color, var(--primary_color));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &--more {
+    flex: none;
+    min-width: 0;
+    background: var(--color-bg, #{$color-bg});
+    color: var(--color-text, #{$white});
+  }
+}
+
+.tag-swatch {
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.12rem color-mix(in srgb, var(--color-text, #{$white}) 20%, transparent);
+}
+
+// A filter that can be switched on and off: tags and file types.
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 2.8rem;
+  box-sizing: border-box;
+  padding: 0.2rem 0.9rem;
+  border: 0.12rem solid color-mix(in srgb, var(--tag-color, var(--primary_color)) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tag-color, var(--primary_color)) 10%, var(--color-bg, #{$color-bg}));
+  color: var(--color-text, #{$white});
+  font-family: $fontRegular;
+  font-size: 1.4rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+
+  @media (hover: hover) {
+    &:hover {
+      background: color-mix(in srgb, var(--tag-color, var(--primary_color)) 24%, var(--color-bg, #{$color-bg}));
+    }
+  }
+
+  &.is-on {
+    border-color: var(--tag-color, var(--primary_color));
+    background: color-mix(in srgb, var(--tag-color, var(--primary_color)) 34%, var(--color-bg, #{$color-bg}));
+    // On is more than a stronger colour.
+    box-shadow: inset 0 0 0 0.12rem var(--tag-color, var(--primary_color));
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
+.tag-chip__name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tag-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  height: 2.6rem;
-  padding: 0 0.7rem;
-  border: 0.12rem solid color-mix(in srgb, var(--tag-color, var(--primary_color)) 55%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tag-color, var(--primary_color)) 14%, transparent);
-  color: var(--color-text, #{$white});
-  font-family: $fontRegular;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-
-  &:hover,
-  &:focus-visible {
-    background: color-mix(in srgb, var(--tag-color, var(--primary_color)) 24%, transparent);
-  }
-
-  &.is-on {
-    border-color: var(--tag-color, var(--primary_color));
-    background: color-mix(in srgb, var(--tag-color, var(--primary_color)) 32%, transparent);
-  }
+.tag-chip__count,
+.tag-chip__x {
+  flex: none;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 70%, transparent);
 }
 
 .tag-chip__dot {
-  width: 0.8rem;
-  height: 0.8rem;
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
   border-radius: 50%;
   background: var(--tag-color, var(--primary_color));
-}
-
-.searchBar__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.5rem 0 0;
 }

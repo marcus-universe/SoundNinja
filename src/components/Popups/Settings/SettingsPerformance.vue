@@ -91,6 +91,8 @@
           </div>
         </SettingRow>
       </SettingsSection>
+
+      <SettingsSpeech v-if="!isRemote" />
     </SettingsSubtabs>
   </section>
 </template>

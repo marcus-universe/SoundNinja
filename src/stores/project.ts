@@ -11,12 +11,19 @@ import {
   type ProjectConfig, type ProjectMeta, type SoundFile, type Separator, type Settings,
   type ButtonAlign, type SoundTag, type SortMode, type CommitReport, normalizeSortMode,
 } from '~/utils/db'
+import { mergeDuplicates, type DuplicateGroup } from '~/utils/duplicates'
 import { createSaveGate, reportProjectPhase, runProjectOp } from '~/utils/projectSession'
 import {
-  applyBoardLayout, boardTabNames, captureBoardLayout, mergeHiddenIntoLayout, moveToGroup,
-  newSeparatorId, setSoundOrderOnTab, soundOrderOnTab, type BoardLayout, type GroupTarget,
+  applyBoardLayout, captureBoardLayout, mergeHiddenIntoLayout, moveToGroup,
+  newSeparatorId, normalizeBoardIndexes, removeTabFrom, renameTabIn, setSoundOrderOnTab, soundOrderOnTab,
+  type BoardLayout, type GroupTarget,
 } from '~/utils/boardLayout'
-import { dirOf, resolveMovedPaths, toRelativePath } from '~/utils/pathPortability'
+import { dirOf, pathInCopy, resolveMovedPaths, toRelativePath } from '~/utils/pathPortability'
+import {
+  beginFolderSession, endFolderSession, linkOnImport, linkedFolders, syncFolder, type SyncHost,
+} from '~/utils/folderSync'
+import { filterBoard } from '~/utils/boardFilter'
+import { folderName, tabFolders, type FolderOp, type FolderOpResult } from '~/utils/folderLayout'
 import { ensureSoundIds, newSoundId } from '~/utils/soundId'
 import { isRemote } from '~/utils/runtime'
 import { sameFilePath } from '~/utils/osName'
@@ -195,7 +202,8 @@ function remapPaths(
 
 /**
  * Sounds whose absolute path does not exist here (project moved, other
- * computer, other OS) are looked up relative to the project file.
+ * computer, other OS) are looked up relative to the project file. So are the
+ * sounds of a copied project folder, whose old paths still exist.
  * Returns stored path → path found.
  */
 async function locateMovedSounds(board: ProjectConfig, projectPath: string): Promise<Map<string, string>> {
@@ -203,16 +211,27 @@ async function locateMovedSounds(board: ProjectConfig, projectPath: string): Pro
   if (!files.length) return new Map()
   const { invoke } = await import('@tauri-apps/api/core')
   const exists = (paths: string[]) => invoke<boolean[]>('paths_exist_abs', { paths })
-  const flags = await exists(files.map((f) => f.path))
-  const missing = files.filter((_, i) => !flags[i])
-  if (!missing.length) return new Map()
-  const present = files.filter((_, i) => flags[i]).map((f) => f.path)
-  return resolveMovedPaths(
+  const dir = dirOf(projectPath)
+  const own = files.map((f) => pathInCopy(f.path, f.relPath, dir))
+  // One question for both: is the stored path there, and the one in the copy?
+  const flags = await exists([...files.map((f) => f.path), ...own.map((p, i) => p ?? files[i]!.path)])
+  const copied = new Map<string, string>()
+  const missing: SoundFile[] = []
+  const present: string[] = []
+  files.forEach((f, i) => {
+    const mine = own[i]
+    if (mine && flags[files.length + i]) copied.set(f.path, mine)
+    else if (flags[i]) present.push(f.path)
+    else missing.push(f)
+  })
+  if (!missing.length) return copied
+  const found = await resolveMovedPaths(
     missing.map((f) => ({ path: f.path, relPath: f.relPath })),
-    dirOf(projectPath),
-    present,
+    dir,
+    [...present, ...copied.values()],
     exists,
   )
+  return new Map([...copied, ...found])
 }
 
 /**
@@ -241,10 +260,19 @@ async function unpackEmbeddedSounds(
   return map
 }
 
-/** Lowercase + strip spaces/punctuation so "alf" matches "A L F". */
-function compactSearch(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/gi, '')
-}
+/**
+ * Files a folder project moved since `trackFolderMoves` was last set, old
+ * path → new path. Save As uses it to put the board back when the new
+ * project could not be written.
+ */
+let folderMoves: Map<string, string> | null = null
+
+/**
+ * Sounds of the open project that exist only as a copy unpacked from the
+ * project file (by path). A conversion to a folder project copies these in
+ * even when it links the rest: that copy is the only one there is.
+ */
+let unpackedFiles = new Set<string>()
 
 /**
  * The open project: its board (`configFile`), the path of its file, the
@@ -318,6 +346,15 @@ export const useProjectStore = defineStore('project', {
     _sessionId: 0,
     /** First save of a session writes a `.bak` and an in-file snapshot. */
     _sessionSaved: false,
+    /**
+     * Folder project: what the last sync with the folder could not do, as
+     * the backend put it. Null when everything went through.
+     */
+    folderSyncError: null as string | null,
+    /** Folder project: the sounds folder could not be read at the last sync. */
+    folderUnreadable: false,
+    /** Folder project: the folders outside the project it links to, one per line. Watched along with it. */
+    folderLinks: '',
   }),
 
   getters: {
@@ -328,6 +365,15 @@ export const useProjectStore = defineStore('project', {
     visibleFiles: (state) => state.filteredFiles,
     canUndo: (state) => state.undoStack.length > 0,
     canRedo: (state) => state.redoStack.length > 0,
+    /**
+     * The folder of the open project when it is a folder project: its tabs
+     * and sounds are the folders and files in `sounds` there. Null for any
+     * other project, and in the web UI, which has no disk of its own.
+     */
+    folderRoot: (state): string | null =>
+      !isRemote && state.projectMeta.folderSync && state.currentProjectPath
+        ? dirOf(state.currentProjectPath)
+        : null,
   },
 
   actions: {
@@ -416,7 +462,7 @@ export const useProjectStore = defineStore('project', {
      */
     openProject(
       dbAbsPath: string,
-      opts: { create?: boolean; discardEdits?: boolean } = {},
+      opts: { create?: boolean; discardEdits?: boolean; folder?: boolean } = {},
     ): Promise<void> {
       const edits = this._dirtySeq
       return runProjectOp('open', () => this.openNow(dbAbsPath, { ...opts, edits }))
@@ -430,7 +476,7 @@ export const useProjectStore = defineStore('project', {
      */
     async openNow(
       dbAbsPath: string,
-      opts: { create?: boolean; discardEdits?: boolean; edits?: number } = {},
+      opts: { create?: boolean; discardEdits?: boolean; edits?: number; folder?: boolean } = {},
     ) {
       const report = emptyOpenReport()
       const previous = this.currentProjectPath
@@ -450,6 +496,11 @@ export const useProjectStore = defineStore('project', {
       // as a recovery snapshot (and, for an old file, as its pre-upgrade state).
       const found = frozenCopy(config)
       const meta: ProjectMeta = { ...defaultMeta(), ...loaded.meta }
+      // A new project made as a folder project. Its sounds are files next to
+      // it and its images are in `gifs` there, so nothing is stored inside,
+      // and there is nothing to ask about on the first save.
+      const newFolder = !!opts.folder && loaded.isNew && !isRemote
+      if (newFolder) Object.assign(meta, { folderSync: true, embedAudio: false, embedGifs: false, saveOptionsSet: true })
 
       // Undo/redo come back with the project. After a recovery the stored
       // history describes a different board, so it is dropped.
@@ -460,6 +511,7 @@ export const useProjectStore = defineStore('project', {
       const redo = history.redo.slice(-MAX_HISTORY).map((snap) => markRaw(snap))
       const stored = new Map(history.sizes)
 
+      let unpackedNow = new Set<string>()
       if (!isRemote) {
         try {
           reportProjectPhase('locating')
@@ -478,6 +530,7 @@ export const useProjectStore = defineStore('project', {
             )
             remapPaths(unpacked, config, [...undo, ...redo], stored)
             report.extracted = unpacked.size
+            unpackedNow = new Set(unpacked.values())
           }
         } catch (e) {
           console.error('Failed to resolve sound locations', e)
@@ -498,6 +551,11 @@ export const useProjectStore = defineStore('project', {
       adoptLoadedProject(dbAbsPath, loaded)
       revokeAllGifUrls()
       this.cancelPersistTimer()
+      endFolderSession()
+      unpackedFiles = unpackedNow
+      this.folderSyncError = null
+      this.folderUnreadable = false
+      this.folderLinks = ''
       this._sessionId = ++sessionCounter
       this.configFile = config
       this.projectMeta = meta
@@ -520,7 +578,7 @@ export const useProjectStore = defineStore('project', {
       this.normalizeIndexes()
       const idsChanged = ensureSoundIds(this.configFile.files)
       const volumeMigrated = ensurePerSoundVolume(this.configFile)
-      this.syncFilterSessionFromSettings()
+      this.normalizeFilterSettings()
       this.applyBoardFilter()
       this._savedUndo = [...undo]
       this._savedRedo = [...redo]
@@ -529,10 +587,27 @@ export const useProjectStore = defineStore('project', {
       this.dirty = false
       // ── End of the swap. ──
 
+      // A folder project takes over what changed in its folder while it was
+      // closed. This reads the folder; the save below writes what it found.
+      let folderChanged = false
+      if (this.folderRoot) {
+        try {
+          if (newFolder) {
+            const { invoke } = await import('@tauri-apps/api/core')
+            await invoke('folder_init', { root: this.folderRoot })
+          }
+          folderChanged = await this.syncFolderNow({ scan: true })
+        } catch (e) {
+          console.error('Failed to sync the project folder', e)
+        }
+      }
+
       const outdated = !loaded.isNew && loaded.formatVersion !== PROJECT_FORMAT_VERSION
       report.upgraded = outdated && config.files.length > 0
       const repaired = !!report.recovered || report.relinked > 0 || report.extracted > 0
-      if (repaired || outdated || idsChanged || volumeMigrated) {
+      // A new folder project is written at once: the file is what makes the
+      // folder a project the next time someone picks it.
+      if (repaired || outdated || idsChanged || volumeMigrated || folderChanged || newFolder) {
         try {
           await this.saveNow()
         } catch (e) {
@@ -640,6 +715,7 @@ export const useProjectStore = defineStore('project', {
       if (dbAbsPath) {
         if (opts.replace) forgetProject(dbAbsPath)
         else expectNewProject(dbAbsPath)
+        endFolderSession()
         this._sessionId = ++sessionCounter
         this.currentProjectPath = dbAbsPath
         this.projectMeta = defaultMeta()
@@ -667,7 +743,7 @@ export const useProjectStore = defineStore('project', {
       ensureSoundIds(this.configFile.files)
       ensurePerSoundVolume(this.configFile)
       this.normalizeIndexes()
-      this.syncFilterSessionFromSettings()
+      this.normalizeFilterSettings()
       this.applyBoardFilter()
       this.clearHistory()
       storedHistory = new Map()
@@ -678,6 +754,7 @@ export const useProjectStore = defineStore('project', {
       } catch (e) {
         if (before && dbAbsPath) {
           forgetProject(dbAbsPath)
+          endFolderSession()
           // The same project as before, so what was under way for it goes on.
           this._sessionId = before.session
           this.currentProjectPath = before.path
@@ -693,7 +770,7 @@ export const useProjectStore = defineStore('project', {
           this.saveConflict = before.conflict
           this._allowEmptyPersist = before.allowEmpty
           this.lastSaveReport = before.lastSaveReport
-          this.syncFilterSessionFromSettings()
+          this.normalizeFilterSettings()
           this.applyBoardFilter()
           this._savedSeq = before.silentPending ? this._changeSeq - 1 : this._changeSeq
           this._dirtySeq = this._changeSeq
@@ -720,7 +797,7 @@ export const useProjectStore = defineStore('project', {
         this.cancelPersistTimer()
         this.configFile = clone(this.openingSnapshot)
         this.normalizeIndexes()
-        this.syncFilterSessionFromSettings()
+        this.normalizeFilterSettings()
         this.applyBoardFilter()
         // Back to the history that belongs to the saved board, so undo/redo
         // keep matching what is on disk.
@@ -729,6 +806,11 @@ export const useProjectStore = defineStore('project', {
         this._savedSeq = this._changeSeq
         this._dirtySeq = this._changeSeq
         this.dirty = false
+        // A folder project carried the dropped changes out on disk already:
+        // files go back to where the saved board has them.
+        if (this.folderRoot) {
+          await this.syncFolderNow().catch((e) => console.error('Failed to sync the project folder', e))
+        }
       })
     },
 
@@ -749,6 +831,8 @@ export const useProjectStore = defineStore('project', {
 
     /** Whether sound files / GIFs are stored inside the project file. */
     setSaveOptions(opts: { embedAudio: boolean; embedGifs: boolean }) {
+      // A folder project has its sounds and images next to it, always.
+      if (this.projectMeta.folderSync) return
       this.projectMeta = {
         ...this.projectMeta,
         embedAudio: !!opts.embedAudio,
@@ -860,6 +944,16 @@ export const useProjectStore = defineStore('project', {
       if (opts.background && (this.saveConflict || this._changeSeq === this._savedSeq)) return
       this.cancelPersistTimer()
 
+      // A folder project first carries the board out on disk (files moved to
+      // the folder of their tab, deleted ones to the trash), so the file is
+      // written with the paths the sounds really have. Costs nothing when the
+      // board asks for no change. A folder that cannot be reached right now
+      // does not keep the project from being saved.
+      if (this.folderRoot) {
+        await this.syncFolderNow().catch((e) => console.error('Failed to sync the project folder', e))
+        if (this.currentProjectPath !== path) return
+      }
+
       // ── The snapshot: no `await` until the end of this block. ──
       const session = this._sessionId
       const seq = this._changeSeq
@@ -909,6 +1003,7 @@ export const useProjectStore = defineStore('project', {
         }, {
           embedAudio: meta.embedAudio,
           embedGifs: meta.embedGifs,
+          ...(meta.folderSync ? { gifsBeside: true } : {}),
           // Overwriting another program's version keeps a copy of that one.
           backup: firstOfSession || !!opts.force,
           ...(opts.progress ? { progress: true } : {}),
@@ -955,35 +1050,44 @@ export const useProjectStore = defineStore('project', {
      * open one: later saves must not go to a file the user never got. When
      * the original is gone from disk, the board is written into the new file
      * as it is in memory.
+     *
+     * `toFolder` makes a folder project of a project that is none: the
+     * sounds are copied into the folder of `dbAbsPath` (with `link` they
+     * stay where they are and get links there), the images go to `gifs`.
+     * `dbAbsPath` may be the open project's own path: it is converted where
+     * it is. Files are only ever copied, so the sounds as they were stay.
      */
     saveAs(
       dbAbsPath: string,
       options?: { embedAudio: boolean; embedGifs: boolean },
-      opts: { progress?: boolean } = {},
+      opts: { progress?: boolean; toFolder?: { link: boolean } } = {},
     ): Promise<void> {
       return runProjectOp('saveAs', async () => {
         const { ensureProjectParentDir, removeInvalidProjectPlaceholder } = await import('~/utils/projects')
         await ensureProjectParentDir(dbAbsPath)
         await removeInvalidProjectPlaceholder(dbAbsPath)
 
+        const save: SaveRequest = { progress: opts.progress }
         const src = this.currentProjectPath
         if (!src) {
           await this.importNow(clone(this.configFile), dbAbsPath, { replace: true })
           if (options) {
             this.setSaveOptions(options)
-            await this.saveNow(opts)
+            await this.saveNow(save)
           }
           return
         }
 
-        if (sameFilePath(src, dbAbsPath)) {
+        const convert = !!opts.toFolder && !this.projectMeta.folderSync && !isRemote
+        const same = sameFilePath(src, dbAbsPath)
+        if (same && !convert) {
           if (options) this.setSaveOptions(options)
-          await this.saveNow(opts)
+          await this.saveNow(save)
           return
         }
 
         let copied = true
-        try {
+        if (!same) try {
           await copyProject(src, dbAbsPath)
         } catch (e) {
           // Deleted, moved or never saved: there is nothing to copy, but the
@@ -1000,27 +1104,66 @@ export const useProjectStore = defineStore('project', {
           conflict: this.saveConflict,
           allowEmpty: this._allowEmptyPersist,
         }
-        this.currentProjectPath = dbAbsPath
-        // A copy is new: it has no earlier state to back up. A file written
-        // from scratch may replace one that was there, which is backed up.
-        this._sessionSaved = copied
-        // Another program may have saved the original since it was read
-        // here, so what the new file holds of the undo history is not known:
-        // all of it is sent again.
-        storedHistory = new Map()
-        this.saveConflict = false
-        if (!copied && this.configFile.files.length === 0) this._allowEmptyPersist = true
+        // A folder project saved into another folder becomes a project of
+        // its own there: the save below copies every sound and image over.
+        const newFolder = convert || (!!this.folderRoot && !sameFilePath(dirOf(src), dirOf(dbAbsPath)))
+        if (!same) {
+          this.currentProjectPath = dbAbsPath
+          // A copy is new: it has no earlier state to back up. A file written
+          // from scratch may replace one that was there, which is backed up.
+          this._sessionSaved = copied
+          // Another program may have saved the original since it was read
+          // here, so what the new file holds of the undo history is not known:
+          // all of it is sent again.
+          storedHistory = new Map()
+          this.saveConflict = false
+          if (!copied && this.configFile.files.length === 0) this._allowEmptyPersist = true
+        }
         if (options) this.setSaveOptions(options)
         try {
-          await this.saveNow({ ...opts, fresh: !copied })
+          if (newFolder) {
+            const root = dirOf(dbAbsPath)
+            const { invoke } = await import('@tauri-apps/api/core')
+            await invoke('folder_init', { root })
+            if (convert) {
+              // Images this project keeps in the app's library move in with
+              // it. Those stored inside the file are written out by the save.
+              const ids = new Set<string>()
+              for (const board of [this.configFile, ...this.keptBoards()]) {
+                for (const f of board.files ?? []) if (f.gifId) ids.add(f.gifId)
+              }
+              await invoke('folder_adopt_gifs', { root, ids: [...ids] })
+              this.projectMeta = {
+                ...this.projectMeta, folderSync: true, embedAudio: false, embedGifs: false, saveOptionsSet: true,
+              }
+            } else {
+              await invoke('folder_copy_gifs', { fromRoot: dirOf(src), toRoot: root })
+            }
+            beginFolderSession(root, { fresh: true })
+            if (convert && opts.toFolder?.link) {
+              linkOnImport(root, this.configFile.files.map((f) => f.path).filter((path) => !unpackedFiles.has(path)))
+            }
+            folderMoves = new Map()
+          }
+          await this.saveNow({ ...save, fresh: !copied })
+          folderMoves = null
         } catch (e) {
+          if (newFolder) {
+            // The board points at the copies by now. Back to the files of
+            // the project that stays open; the copies are left where they are.
+            const back = new Map([...(folderMoves ?? [])].map(([from, to]) => [to, from]))
+            folderMoves = null
+            endFolderSession()
+            remapPaths(back, this.configFile, this.keptBoards(), storedHistory)
+            this.applyBoardFilter()
+          }
           this.currentProjectPath = src
           this.projectMeta = before.meta
           this._sessionSaved = before.sessionSaved
           storedHistory = before.stored
           this.saveConflict = before.conflict
           this._allowEmptyPersist = before.allowEmpty
-          forgetProject(dbAbsPath)
+          if (!same) forgetProject(dbAbsPath)
           // Still unsaved, and the save that failed took the autosave timer.
           if (this.dirty && this.autosave && !this.saveConflict) this.schedulePersist()
           throw e
@@ -1028,45 +1171,105 @@ export const useProjectStore = defineStore('project', {
       })
     },
 
+    // ── Folder projects ───────────────────────────────────────────────────────
+    /** Every copy of the board that is kept besides the one on screen. */
+    keptBoards(): ProjectConfig[] {
+      const all = new Set<ProjectConfig>([
+        ...this.undoStack, ...this.redoStack, ...this._savedUndo, ...this._savedRedo,
+      ])
+      if (this.openingSnapshot) all.add(this.openingSnapshot)
+      return [...all]
+    },
+
     /**
-     * Fill missing tab/order keys, then densify each tab so group markers
-     * keep slots on the same number line as sounds. Sound-only compacting
-     * (0..n) steals those slots and shuffles group membership on load.
+     * Brings a folder project and its folder together, as a project
+     * operation of its own: what the board changed is carried out on disk,
+     * and with `scan` what changed in the folder is taken over into the
+     * board. Does nothing for a project that is not a folder project.
      */
+    syncFolder(opts: { scan?: boolean } = {}): Promise<void> {
+      if (!this.folderRoot) return Promise.resolve()
+      return runProjectOp('sync', async () => {
+        await this.syncFolderNow(opts)
+      })
+    },
+
+    /**
+     * `syncFolder` without the queue: call it from inside a project
+     * operation. Resolves true when the board is different afterwards (a
+     * sound was added, removed or moved), which is then waiting to be saved.
+     */
+    async syncFolderNow(opts: { scan?: boolean } = {}): Promise<boolean> {
+      const root = this.folderRoot
+      if (!root) return false
+      const session = this._sessionId
+      const host: SyncHost = {
+        board: () => this.configFile,
+        history: () => this.keptBoards(),
+        remap: (moved) => {
+          remapPaths(moved, this.configFile, this.keptBoards(), storedHistory)
+          this.missingPaths = this.missingPaths.map((p) => moved.get(p) ?? p)
+          this.applyBoardFilter()
+          // The file has to learn the new paths, but nobody asked for a save.
+          this._changeSeq++
+        },
+        historyChanged: (entry) => {
+          if (entry._hid != null) storedHistory.delete(entry._hid)
+        },
+        boardChanged: () => {
+          this.normalizeIndexes()
+          this.writeConfig()
+          void this.warmSoundMeta()
+        },
+      }
+      const report = await syncFolder(root, host, opts)
+      if (this._sessionId !== session) return false
+      if (folderMoves) for (const [from, to] of report.moved) folderMoves.set(from, to)
+      this.folderLinks = linkedFolders().join('\n')
+      this.folderUnreadable = report.unreadable
+      this.folderSyncError = report.unreadable ? null : (report.errors[0] ?? null)
+      return report.changed || report.moved.size > 0
+    },
+
+    /**
+     * Folder project: the sounds at `paths`, which are about to be added to
+     * the board, get a link in the project folder. Without this they are
+     * copied in.
+     */
+    linkOnImport(paths: string[]) {
+      if (this.folderRoot) linkOnImport(this.folderRoot, paths)
+    },
+
+    /**
+     * Folder project: links folders that are somewhere else as tabs. Each
+     * gets a link in the sounds folder; its subfolders are the groups of the
+     * tab, and its files stay where they are.
+     */
+    linkFolders(folders: { name: string; path: string }[]): Promise<void> {
+      const root = this.folderRoot
+      if (!root || !folders.length) return Promise.resolve()
+      const session = this._sessionId
+      return runProjectOp('sync', async () => {
+        if (this._sessionId !== session) return
+        const { invoke } = await import('@tauri-apps/api/core')
+        const taken = new Set(tabFolders(this.configFile).map((t) => t.folder.toLowerCase()))
+        const ops: FolderOp[] = folders.map((f) => {
+          const wanted = folderName(f.name, 'Tab')
+          let name = wanted
+          for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${wanted} (${n})`
+          taken.add(name.toLowerCase())
+          return { op: 'writeLink', dir: '', target: f.path, folder: true, name }
+        })
+        const results = await invoke<FolderOpResult[]>('folder_apply', { root, ops })
+        await this.syncFolderNow({ scan: true })
+        const failed = results.find((r) => !r.ok)
+        if (failed?.error) this.folderSyncError = failed.error
+      })
+    },
+
+    /** Gives every sound and group a slot of its own on each tab (see `normalizeBoardIndexes`). */
     normalizeIndexes() {
-      const config = this.configFile
-      const files = config.files
-      if (!files) return
-
-      for (const f of files) {
-        if (!Array.isArray(f.tabs)) f.tabs = ['All']
-        if (!f.tabs.includes('All')) f.tabs.unshift('All')
-        if (!f.tabIndexes) f.tabIndexes = {}
-        for (const key of Object.keys(f.tabIndexes)) {
-          if (!f.tabs.includes(key)) delete f.tabIndexes[key]
-        }
-      }
-
-      for (const tab of boardTabNames(config)) {
-        const inTab = files.filter((f) => f.tabs?.includes(tab))
-        const seps = (config.separators ?? []).filter((s) => s.tab === tab)
-        let max = -1
-        const isSet = (v: unknown): v is number =>
-          typeof v === 'number' && Number.isFinite(v) && v < Number.MAX_SAFE_INTEGER
-        for (const f of inTab) {
-          const raw = tab === 'All' ? f.index : f.tabIndexes[tab]
-          if (isSet(raw)) max = Math.max(max, raw)
-        }
-        for (const s of seps) {
-          if (isSet(s.position)) max = Math.max(max, s.position)
-        }
-        // A sound new to this tab has no slot yet: it goes to the end.
-        for (const f of inTab) {
-          const raw = tab === 'All' ? f.index : f.tabIndexes[tab]
-          if (!isSet(raw)) setSoundOrderOnTab(f, tab, ++max)
-        }
-        applyBoardLayout(config, tab, captureBoardLayout(config, tab))
-      }
+      normalizeBoardIndexes(this.configFile)
     },
 
     // ── Settings ──────────────────────────────────────────────────────────────
@@ -1174,7 +1377,33 @@ export const useProjectStore = defineStore('project', {
       void this.warmDurations()
     },
 
-    commitImportReview(review: ImportReviewState) {
+    /**
+     * Puts what the import review holds on the board.
+     *
+     * In a folder project the files are copied into the folder of their tab,
+     * or with `link` only linked there. A linked folder that becomes a tab of
+     * its own is linked as a whole: what is added to it later shows up too.
+     */
+    commitImportReview(review: ImportReviewState, opts: { link?: boolean } = {}) {
+      if (opts.link && this.folderRoot) {
+        const taken = new Set(['all', ...this.configFile.tabList.map((t) => t.name.toLowerCase())])
+        const asTabs = review.folders.filter((f) => {
+          const name = (f.name || '').trim()
+          return f.destTab === NEW_TAB_DEST && !!name && !taken.has(name.toLowerCase())
+        })
+        review = { ...review, folders: review.folders.filter((f) => !asTabs.includes(f)) }
+        this.linkOnImport([
+          ...review.files.map((f) => f.path),
+          ...review.folders.flatMap((f) => [
+            ...folderRootAudio(f).map((a) => a.path),
+            ...folderGroups(f).flatMap((g) => g.audio.map((a) => a.path)),
+          ]),
+        ])
+        if (asTabs.length) {
+          this.linkFolders(asTabs.map((f) => ({ name: f.name.trim(), path: f.path })))
+            .catch((e) => console.error('Failed to link the folders', e))
+        }
+      }
       const usedPaths = new Set(this.configFile.files.map((f) => pathKey(f.path)))
       const takePath = (path: string) => {
         const key = pathKey(path)
@@ -1553,6 +1782,15 @@ export const useProjectStore = defineStore('project', {
       this.writeConfig()
     },
 
+    /** Turns each chosen group of equal files into one sound (see `~/utils/duplicates`). One undo step. */
+    mergeDuplicates(groups: readonly DuplicateGroup[]) {
+      if (!groups.some((g) => g.merge)) return
+      this.pushBeforeChange()
+      mergeDuplicates(this.configFile, groups)
+      this.normalizeIndexes()
+      this.writeConfig()
+    },
+
     reorderSounds(draggedIdx: number, targetIdx: number, tab: string) {
       const files = this.configFile.files
       const dragged = files.find((f) => f.tabs.includes(tab) && f.index === draggedIdx)
@@ -1585,36 +1823,17 @@ export const useProjectStore = defineStore('project', {
 
     removeTab(name: string) {
       this.pushBeforeChange()
-      this.configFile.tabList = this.configFile.tabList.filter((t) => t.name !== name)
-      this.configFile.separators = (this.configFile.separators ?? []).filter((s) => s.tab !== name)
-      // Sounds must drop the tab too. A leftover reference made the deleted
-      // tab reappear on the next open (tabs are rebuilt from what sounds use).
-      for (const f of this.configFile.files) {
-        if (f.tabs?.includes(name)) f.tabs = f.tabs.filter((t) => t !== name)
-        if (f.tabIndexes && name in f.tabIndexes) delete f.tabIndexes[name]
-      }
+      removeTabFrom(this.configFile, name)
       this.writeConfig()
     },
 
     renameTab(oldName: string, newName: string) {
-      const tab = this.configFile.tabList.find((t) => t.name === oldName)
-      if (!tab) return
       const trimmed = String(newName ?? '').trim()
       if (!trimmed || trimmed === oldName) return
+      if (!this.configFile.tabList.some((t) => t.name === oldName)) return
       if (this.configFile.tabList.some((t) => t.name === trimmed)) return
       this.pushBeforeChange()
-      tab.name = trimmed
-      this.configFile.files.forEach((f) => {
-        const idx = f.tabs.indexOf(oldName)
-        if (idx !== -1) f.tabs[idx] = trimmed
-        if (f.tabIndexes && oldName in f.tabIndexes) {
-          f.tabIndexes[trimmed] = f.tabIndexes[oldName] ?? 0
-          delete f.tabIndexes[oldName]
-        }
-      })
-      ;(this.configFile.separators ?? []).forEach((s) => {
-        if (s.tab === oldName) s.tab = trimmed
-      })
+      renameTabIn(this.configFile, oldName, trimmed)
       this.writeConfig()
     },
 
@@ -1800,16 +2019,23 @@ export const useProjectStore = defineStore('project', {
     },
 
     // ── Tags / filter / sort ─────────────────────────────────────────────────
-    syncFilterSessionFromSettings() {
-      const ids = this.configFile.settings?.selectedTagIds
-      this.configFile.settings.selectedTagIds = Array.isArray(ids) ? ids.filter(Boolean) : []
-      void import('./app').then(({ useAppStore }) => {
-        useAppStore().hydrateSelectedTagIds(this.configFile.settings.selectedTagIds ?? [])
-      })
+    /** The filter of a board that came from somewhere else may lack its lists. */
+    normalizeFilterSettings() {
+      const settings = this.configFile.settings
+      if (!settings) return
+      const clean = (list: unknown) => (Array.isArray(list) ? list.filter(Boolean) : [])
+      settings.selectedTagIds = clean(settings.selectedTagIds)
+      settings.selectedFileTypes = clean(settings.selectedFileTypes)
     },
 
     persistSelectedTagIds(ids: string[]) {
       this.configFile.settings.selectedTagIds = [...ids]
+      this.applyBoardFilter()
+      this.writeConfig()
+    },
+
+    persistSelectedFileTypes(types: string[]) {
+      this.configFile.settings.selectedFileTypes = [...types]
       this.applyBoardFilter()
       this.writeConfig()
     },
@@ -1879,41 +2105,15 @@ export const useProjectStore = defineStore('project', {
       this.writeConfig()
     },
 
-    /** Name search (existing rules) AND OR-match on selected tags. */
+    /** Works out `filteredFiles` from the search text, the tags and the file types (`utils/boardFilter`). */
     applyBoardFilter(searchTerm?: string) {
       if (searchTerm != null) this._searchTerm = searchTerm
-      const q = (this._searchTerm ?? '').trim()
-      const tagIds = this.configFile.settings?.selectedTagIds ?? []
-      let files = this.configFile.files ?? []
-      if (tagIds.length) {
-        const want = new Set(tagIds)
-        files = files.filter((file) => (file.tagIds ?? []).some((id) => want.has(id)))
-      }
-      if (!q) {
-        this.filteredFiles = files
-        return
-      }
-      const qLower = q.toLowerCase()
-      const qCompact = compactSearch(q)
-      const tokens = qLower.split(/\s+/).filter((t) => t.length >= 2)
-      this.filteredFiles = files.filter((file) => {
-        const nameLower = (file.name ?? '').toLowerCase()
-        const nameCompact = compactSearch(file.name ?? '')
-        if (nameLower.includes(qLower)) return true
-        if (qCompact.length > 0 && nameCompact.includes(qCompact)) return true
-        if (tokens.length > 1) {
-          return tokens.every((t) => {
-            const tCompact = compactSearch(t)
-            return nameLower.includes(t)
-              || (tCompact.length > 0 && nameCompact.includes(tCompact))
-          })
-        }
-        return false
+      const settings = this.configFile.settings
+      this.filteredFiles = filterBoard(this.configFile.files ?? [], {
+        text: this._searchTerm ?? '',
+        tagIds: settings?.selectedTagIds ?? [],
+        types: settings?.selectedFileTypes ?? [],
       })
-    },
-
-    filterSounds(searchTerm: string) {
-      this.applyBoardFilter(searchTerm)
     },
 
     async warmSoundMeta() {

@@ -302,7 +302,7 @@ function onRemoteMessage(msg: {
         if (key in settings) (appSettings as unknown as Record<string, unknown>)[key] = settings[key]
       }
       try { projectStore.applyBoardFilter() } catch { /* board not ready */ }
-      try { projectStore.syncFilterSessionFromSettings() } catch { /* tags optional */ }
+      try { projectStore.normalizeFilterSettings() } catch { /* filter optional */ }
       applying = false
       if (!sawSnapshot) {
         sawSnapshot = true
@@ -327,7 +327,7 @@ function onRemoteMessage(msg: {
     try {
       const projectStore = useProjectStore()
       projectStore.applyBoardFilter()
-      projectStore.syncFilterSessionFromSettings()
+      projectStore.normalizeFilterSettings()
     } catch { /* ignore */ }
     applying = false
   }

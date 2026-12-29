@@ -16,7 +16,8 @@ npm is the package manager of record: `package-lock.json` is the only lockfile, 
 |---|---|
 | `npm run tauri:serve` | The app with hot reload. On Linux: `npm run tauri:serve:linux`. |
 | `npm run tauri:serve:stems` | The same with stem separation compiled in. Needs a one-time model download, see [stems-model.md](./stems-model.md). |
-| `npm run dev` | The frontend alone in a browser, without the backend. Useful for layout work only: nothing that plays, saves or opens works there. |
+| `npm run tauri:serve:full` | With stem separation and voice search, like the releases. Needs a C++ compiler and [CMake](https://cmake.org/). |
+| `npm run dev` | The dev server that `tauri:serve` starts by itself. A browser shows only a notice there, see [below](#opened-in-a-browser). |
 | `npm run tauri:build` | A release build with installers. |
 | `npm run lint`, `npm run typecheck`, `npm test` | The frontend checks. |
 | `npm run generate` | Production build of the frontend, then a check that no chunk imports itself in a circle. |
@@ -44,6 +45,10 @@ src-tauri/src/            the backend
   lib.rs                  builds the app, lists every command the interface may call
   audio/                  decode, cache, play, record, edit, separate stems
   project.rs              the project file
+  foldersync.rs           the sounds folder of a folder project: scan, file operations, watcher
+  duplicates.rs           which sound files have the same content
+  speech.rs, modelfile.rs voice search, and the download of the models it and the stems need
+  midi.rs                 the MIDI device and its messages
   soundboard.rs, fsx.rs, paths.rs   export/import as ZIP, file access, where data lives
   remote/, webui/, lan.rs the two servers on the local network
   menu/, toolwin.rs, hotkeys.rs     native menu, secondary windows, global hotkeys
@@ -82,6 +87,51 @@ The rules, and where they are kept:
 What is happening to the project is shown from one place: `src/stores/projectActivity.ts` listens to the session and to the backend's `project_progress` events and decides what is worth showing (a save under 400 ms shows nothing, an open shows a dialog with its phase).
 
 App-wide settings are not in the project. They live in `app-config.db` in the system's app-data folder (`src/utils/appConfig.ts`, `src/stores/appSettings.ts`): language, audio devices, hotkeys, window chrome, the list of recent projects. Projects and themes are stored "portable first": next to the executable when that folder is writable, else in app-data (`src-tauri/src/paths.rs`).
+
+### Folder projects
+
+A project made with "New Project" is a folder the user picks. The board and the folder show the same thing:
+
+```
+<project>/
+  project.sninja          settings, tabs, groups, everything about a button
+  sounds/<Tab>/<Group>/   one folder per tab, one subfolder per group, the audio files inside
+  gifs/                   the GIF library of this project
+  .trash/                 what was deleted in the app, kept so that undo can bring it back
+```
+
+Older projects have no `folderSync` flag in their meta and behave as before. "Convert to Folder Project" in the File menu makes one a folder project: it is `saveAs` with `toFolder`, which starts the sync with an empty baseline, so every sound counts as new and is copied (or linked) into the folder of its tab. The project's own folder converts it where it is, another folder gets a converted copy. Sounds are never moved out of where they were, embedded audio and images are written out as files, and images from the app's library are copied to `gifs` (`folder_adopt_gifs`).
+
+- **Three states.** The board, a scan of the folder, and a baseline: what both agreed on after the last sync, kept in memory (`src/utils/folderSync.ts`). Board against baseline gives file operations; scan against baseline gives changes to the board. One state alone could not tell "deleted in the app" from "added in the folder".
+- **The board goes first.** A sync writes the board's changes to disk, then scans, then takes over what is new on disk. The other order would read an edit that has not reached the disk yet as a deletion made in the folder.
+- **What the folder changes is not an undo step.** It is applied to the board and to every kept copy of it (undo, redo, the snapshot from opening), so that an undo cannot bring back a button whose file is gone.
+- **A sound in several tabs has one file.** It lives in the folder of the tab that held it first; the other tabs get a link. A link is a small JSON file ending in `.snlink`, not a symbolic link: those need rights on Windows and do not survive exFAT sticks or cloud folders. Symbolic links and junctions made by hand are followed all the same.
+- **Linked folders.** A `.snlink` in `sounds/` that points to a folder is a tab whose files stay where they are, for instance on another disk. Removing such a tab removes the link only. When the target cannot be reached, the tab keeps its buttons.
+- **Nothing is overwritten and nothing is deleted.** A name that is taken gets a number (`name (2).wav`). What the app removes goes to `.trash`. The backend moves files only out of the sounds folder and the folders linked into it (`src-tauri/src/foldersync.rs`).
+- **The logic is pure.** `src/utils/folderLayout.ts` computes plans from plain data and has no file access; `folderSync.spec.ts` runs it against a disk held in memory.
+- **When a sync runs.** After edits on the board, before every save, when the window gets the focus, and when the watcher reports a change in the folder (`src/composables/useFolderSync.ts`).
+
+### Images of the buttons
+
+The web view loads them as files through the asset protocol, whose scope in `tauri.conf.json` holds the image cache only. The other two places an image can be in, the `gifs` folder of a folder project and the image library in the app data, are opened to it by `gifcache.rs` when a project asks for its images.
+
+### Duplicates
+
+`find_duplicate_files` compares files of equal size by their SHA-256. `mergeDuplicates` in `src/utils/duplicates.ts` turns a group into one sound: tabs, places, tags, hotkeys and MIDI keys of the others go to the one that stays. It never touches a file; in a folder project the ordinary sync then moves the copies to `.trash` and writes the links, and one undo brings everything back.
+
+## Search and filters
+
+`src/utils/boardFilter.ts` holds all of it, without a component: which sounds pass (`filterBoard`), the file types there are, the suggestions, and the repair of a misheard name (`spokenName`). The text belongs to the window (`appStore.Searchbar`), the chosen tags and file types to the project (`selectedTagIds`, `selectedFileTypes`). `SearchBar.vue` is a combobox for free text: nothing is highlighted until an arrow key does it, so Enter never picks something by surprise. `FilterPanel.vue` stands beside the board, or in a dialog when the window is narrower than 900 px (`narrowWindow.ts`).
+
+### Voice search
+
+Compiled in with `--features speech` (whisper.cpp through `whisper-rs`, CPU only). Without the feature the commands exist and `get_speech_status` answers `available: false`, which hides the microphone.
+
+- The model (`ggml-base-q5_1`, all languages, MIT) is never shipped. `modelfile.rs` downloads one pinned revision, checks size and SHA-256, and checks again whenever the model is loaded.
+- `speech_listen` records through the ordinary recorder, stops when the speaker pauses (`Pause`), and loads the model meanwhile. Nothing stays in memory between two searches.
+- The names of the sounds and tags go to the model as hints. Without them "air horn" comes back as "airborne".
+- `.cargo/config.toml` fixes the CPU features whisper.cpp is built for; left alone it uses whatever the build machine has, and the app would crash elsewhere. `cpu_can` in `speech.rs` asks for the same set. Change both together.
+- The test that runs the real model is ignored by default; its comment says how to start it.
 
 ## Audio
 
@@ -157,6 +207,12 @@ The arrow keys and a game controller move the focus through the window; both fee
 
 Touch: a long press (`useLongPress` in `src/utils/longPress.ts`) opens the context menu for touch and pen on every platform. Hover styles sit inside `@media (hover: hover)`, so a tapped button does not stay lit; targets grow to 44 px under `pointer: coarse`.
 
+## MIDI
+
+`src-tauri/src/midi.rs` knows one device by name, looks for it every two seconds, and sends each message as `midi_message`. `src/composables/useMidi.ts` decides in the main window what it does. Device and app actions are app settings (`midiInput`, `midiBindings`); the keys of sounds are the project setting `soundMidi`. While the settings page is listening, `midiInput.capture` takes the messages and nothing is triggered. Knobs and buttons that send control changes count as pressed when they pass the middle upwards (`createPressDetector`).
+
+A new action goes into `MIDI_ACTIONS` in `src/utils/midi.ts`; the compiler then asks for it in `useMidi`, and the locale test for its name.
+
 ## Tests
 
 - **Frontend:** [Vitest](https://vitest.dev/), specs next to the code (`src/**/*.spec.ts`). They run in Node without a browser, which is why logic lives in `src/utils/` and components stay thin.
@@ -164,3 +220,7 @@ Touch: a long press (`useLongPress` in `src/utils/longPress.ts`) opens the conte
 - **CI** (`.github/workflows/ci.yml`) runs lint, type check and both test suites on pull requests and on pushes to the main branches; `.github/workflows/audit.yml` checks dependencies for known vulnerabilities.
 
 There is no automated test that drives the windows. What a change does on screen has to be tried by hand, on each system it may behave differently on.
+
+## Screenshots
+
+The pictures of the website and the README come from the real app. `scripts/demo-project.mjs` builds a board to show (it needs ffmpeg and a connection, the images come from GifSnap), `scripts/screenshots.sh` runs the debug build on a virtual screen with settings of its own, clicks and takes the pictures. Linux only; how to use them is written at the top of each file.

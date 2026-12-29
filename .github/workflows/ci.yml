@@ -67,8 +67,8 @@ jobs:
       - name: Test
         run: cargo test --locked
 
-      - name: Test stems
-        run: cargo test --locked --features stems
+      - name: Test stems and speech
+        run: cargo test --locked --features stems,speech
 
   frontend:
     runs-on: ubuntu-24.04

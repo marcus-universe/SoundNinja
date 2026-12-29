@@ -1,7 +1,7 @@
 <template>
     <div
         class="Soundbtn flex_c_v flex_wrap"
-        :class="{ active: sound.active, loading, selected, 'has-gif': hasGif, 'gif-title-chip': showGifTitleChip, missing, 'is-moving': moving }"
+        :class="{ active: sound.active, 'has-badges': showBadges && badgeTags.length > 0, loading, selected, 'has-gif': hasGif, 'gif-title-chip': showGifTitleChip, missing, 'is-moving': moving }"
         :style="btnStyle"
         :data-sound-index="sound.index"
         :data-sound-path="sound.path"
@@ -38,8 +38,9 @@
             v-for="tag in badgeTags"
             :key="tag.id"
             class="tag-badge"
-            :style="{ '--tag-color': tag.color }"
+            :style="{ '--tag-color': tag.color, '--tag-text': readableTextColor(tag.color) }"
           >{{ tag.name }}</span>
+          <span v-if="badgesLeft > 0" class="tag-badge tag-badge--more">+{{ badgesLeft }}</span>
         </span>
         <span
           v-if="multiSelect && sound.id"
@@ -54,6 +55,7 @@
 <script setup>
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { copyText } from '~/utils/clipboard'
+import { readableTextColor } from '~/utils/contrast'
 import { BOARD_STATE_KEY } from '~/utils/boardState'
 import { BOARD_GIF_KEY, peekGifUrls } from '~/utils/gifCache'
 import { isRemote } from '~/utils/runtime'
@@ -182,18 +184,14 @@ function copyId() {
 const showBadges = computed(() => appSettings.showTagBadges !== false)
 const showGifTitleChip = computed(() => appSettings.gifTitleChip !== false)
 
-const badgeTags = computed(() => {
+/** All tags of the sound that exist, in its order. */
+const soundTags = computed(() => {
   const ids = props.sound.tagIds ?? []
   if (!ids.length) return []
   const byId = board?.tagsById.value
     ?? new Map((projectStore.configFile.tags ?? []).map((t) => [t.id, t]))
-  const cap = board?.badgeCap.value ?? 3
-  const out = []
-  for (const id of ids) {
-    const tag = byId.get(id)
-    if (tag) out.push(tag)
-    if (out.length >= cap) break
-  }
-  return out
+  return ids.flatMap((id) => byId.get(id) ?? [])
 })
+const badgeTags = computed(() => soundTags.value.slice(0, board?.badgeCap.value ?? 3))
+const badgesLeft = computed(() => soundTags.value.length - badgeTags.value.length)
 </script>

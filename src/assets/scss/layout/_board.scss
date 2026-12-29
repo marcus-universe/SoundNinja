@@ -2,7 +2,7 @@
 
 .main {
   box-sizing: border-box;
-  width: calc(100% - var(--navbar-offset));
+  width: calc(100% - var(--navbar-offset) - var(--filter-offset, 0px));
   height: calc(100vh - var(--topbar_height));
   background-color: var(--color-bg, #{$color-bg});
   margin-top: var(--topbar_height);
@@ -11,7 +11,7 @@
 
   // Shift the main content away from whichever side the navbar sits on.
   // Default is left; .navbar-right on <html> flips it (see rule below).
-  margin-left: var(--navbar-offset);
+  margin-left: calc(var(--navbar-offset) + var(--filter-offset, 0px));
   margin-right: 0;
 
   // Only animate horizontal navbar offset — never margin-top/height (avoids
@@ -849,7 +849,7 @@ body > .Soundbtn.sound-drag-stack__card {
 // Right-side navbar: content shifts to the left instead.
 .navbar-right .main {
   margin-left: 0;
-  margin-right: var(--navbar-offset);
+  margin-right: calc(var(--navbar-offset) + var(--filter-offset, 0px));
 }
 
 // Push tabs under open searchbar (+1rem top offset) + 1rem gap.
@@ -977,6 +977,31 @@ body > .Soundbtn.sound-drag-stack__card {
   outline: 0.32rem dashed var(--primary_color) !important;
   outline-offset: 0.3rem;
   filter: brightness(1.15);
+}
+
+// Search and filters leave nothing: in the middle of the board area.
+.board-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6rem;
+  padding: 2rem;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.board-empty__text {
+  margin: 0;
+  color: var(--color-text, #{$white});
+  font-family: $fontRegular;
+  font-size: var(--font-size-md);
+  text-align: center;
 }
 
 // What the keys do while a sound is picked up.

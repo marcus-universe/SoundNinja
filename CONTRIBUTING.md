@@ -35,7 +35,7 @@ Backend, from `src-tauri/`:
 cargo fmt --check
 cargo clippy --locked -- -D clippy::redundant_clone -D clippy::needless_collect
 cargo test --locked
-cargo test --locked --features stems
+cargo test --locked --features stems,speech
 ```
 
 A few Rust tests play through the real output device. They are skipped unless the environment variable `RUN_SLOW_TESTS` is set; set it when you change playback or device handling, on a machine where a short sound may play.

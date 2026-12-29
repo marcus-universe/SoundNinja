@@ -237,6 +237,8 @@ const menus: MenuGroup[] = [
       { id: 'sep1', sep: true },
       { id: 'save',           labelKey: 'menu.save',          event: 'menu_save' },
       { id: 'save_as',        labelKey: 'menu.saveAs',        event: 'menu_save_as' },
+      { id: 'convert_to_folder', labelKey: 'menu.convertToFolder', event: 'menu_convert_to_folder' },
+      { id: 'find_duplicates', labelKey: 'menu.findDuplicates', event: 'menu_find_duplicates' },
       { id: 'sep2', sep: true },
       { id: 'import_audio',   labelKey: 'menu.importAudio',   event: 'menu_import_audio' },
       { id: 'import_folders', labelKey: 'menu.importFolders', event: 'menu_import_folders' },

@@ -179,6 +179,14 @@
             <span class="context-menu__label">{{ $t('contextMenu.assignHotkey') }}</span>
           </button>
         </li>
+        <li v-if="isSound && !isRemote" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="assignMidi">
+            <span class="context-menu__icon">
+              <Icons icon="midi" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.assignMidi') }}</span>
+          </button>
+        </li>
         <li v-if="isSound && canMoveSound" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="moveSound">
             <span class="context-menu__icon">
@@ -459,7 +467,7 @@
               <span class="context-menu__check" aria-hidden="true">
                 <Icons v-if="soundTagIds.includes(tag.id)" icon="check" custom-class="context-menu__icon-svg" />
               </span>
-              <span class="filter-panel__swatch" :style="{ background: tag.color }" />
+              <span class="tag-swatch" :style="{ background: tag.color }" />
               <span class="context-menu__label">{{ tag.name }}</span>
             </button>
           </li>
@@ -808,7 +816,7 @@ function toggleSoundTag(tagId) {
 
 function openFilterForTags() {
   close()
-  appStore.setFilterPanelOpen(true)
+  appStore.openTagEditor()
 }
 
 function toggleTabAlign() {
@@ -1218,6 +1226,15 @@ function assignHotkey() {
   if (!sound?.id) return
   appStore.pendingHotkeySoundId = sound.id
   appStore.openSettingsTab('soundHotkeys')
+}
+
+/** Opens the MIDI settings, which then listen for the key or pad to use. */
+function assignMidi() {
+  const sound = currentSound()
+  close()
+  if (!sound?.id) return
+  appStore.pendingMidiSoundId = sound.id
+  appStore.openSettingsTab('midi')
 }
 
 function openGifPicker() {

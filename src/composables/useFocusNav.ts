@@ -17,7 +17,6 @@
  */
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 import { useAppStore } from '~/stores/app'
-import { useProjectStore } from '~/stores/project'
 import { requestStopAll } from '~/utils/boardCommands'
 import {
   createRepeater,
@@ -191,7 +190,6 @@ const SCROLL_SPEED = 22
  */
 export function useFocusNav(): void {
   const appStore = useAppStore()
-  const projectStore = useProjectStore()
   const twins = createTwinFilter()
   let column: number | null = null
 
@@ -343,13 +341,6 @@ export function useFocusNav(): void {
     }))
   }
 
-  function switchTab(step: 1 | -1): void {
-    const names = ['All', ...(projectStore.configFile?.tabList ?? []).map((t) => t.name)]
-    const at = names.indexOf(appStore.currentTab)
-    const next = names[(at + step + names.length) % names.length]
-    if (next && next !== appStore.currentTab) appStore.setCurrentTab(next)
-  }
-
   function scrollBy(dy: number, smooth: boolean): void {
     const root = topModal() ?? document.querySelector('[data-nav-region="board"]')
     const el = scrollerOf(document.activeElement && document.activeElement !== document.body ? document.activeElement : root)
@@ -392,7 +383,7 @@ export function useFocusNav(): void {
     if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'PageUp' || e.key === 'PageDown')) {
       if (topModal()) return
       e.preventDefault()
-      switchTab(e.key === 'PageUp' ? -1 : 1)
+      appStore.stepTab(e.key === 'PageUp' ? -1 : 1)
       return
     }
     const dir = KEY_DIR[e.key]
@@ -449,8 +440,8 @@ export function useFocusNav(): void {
     act(PAD.b, back)
     act(PAD.x, menu)
     act(PAD.y, requestStopAll)
-    act(PAD.lb, () => { if (!topModal()) switchTab(-1) })
-    act(PAD.rb, () => { if (!topModal()) switchTab(1) })
+    act(PAD.lb, () => { if (!topModal()) appStore.stepTab(-1) })
+    act(PAD.rb, () => { if (!topModal()) appStore.stepTab(1) })
     act(PAD.lt, () => page(-1))
     act(PAD.rt, () => page(1))
     act(PAD.view, () => appStore.toggleMultiSelectActive())

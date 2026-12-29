@@ -8,6 +8,14 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Added
 
+- Folder projects. "New Project" asks for a folder and puts the project file, a `sounds` folder and a `gifs` folder into it. Every folder in `sounds` is a tab, every folder inside a tab folder is a group, and audio files put there show up as buttons. It works both ways: creating, renaming and removing tabs and groups, and adding and moving sounds in the app, does the same to the folders and files. What is deleted in the app goes to a `.trash` folder in the project. Projects made before this stay as they are.
+- "Convert to Folder Project" in the File menu turns an existing project into a folder project, in its own folder or as a copy in another one. The sounds are copied into the project folder or linked there; the original files are not moved.
+- Search and filters are one thing now. The search field opens with the filters beside the board: tags, file types (MP3, WAV, OGG, …) with the number of sounds that have each, and the order of the board. In a narrow window the filters slide over the board. What is switched on shows as chips below the search field; a press takes a chip off. The filter button in the navbar is gone.
+- Suggestions while typing in the search field, taken from the project: words that several sounds share, sounds, tags and file types.
+- Search by voice. The microphone in the search field listens until you pause and searches for what you said. Recognition runs on this computer with a Whisper model, which is not part of the app: Settings › Performance & storage › Voice search downloads it (about 60 MB) and removes it again. Not in the Linux ARMv7 build.
+- MIDI controllers. Settings › Controls › MIDI picks the device and binds keys, pads, knobs and faders to play / pause, stop all, repeat, volume and the tabs. "Set MIDI…" in a sound's right-click menu waits for the key or pad that is to play it. The bindings of sounds belong to the project. A controller that is plugged in later is picked up by itself.
+- "Find Duplicate Sounds…" in the File menu finds files with the same content and merges their buttons into one, which appears in all tabs and groups the others were in. In a folder project the extra copies go to its `.trash` folder and links take their place.
+- A folder from elsewhere, for instance on another disk, can be linked into a folder project instead of copied. Importing into a folder project asks which of the two is wanted.
 - The navbar shows what is happening to the open project: unsaved changes, a save in progress with its step and percentage, "Saved", and a failed save with a way to try again. The window title carries a dot while there are unsaved changes.
 - Opening a project, Save As, and soundboard export and import show a dialog with the current step and a progress bar.
 - When a project file was changed by another program or a second Sound Ninja since it was opened, saving asks what to do: overwrite, save as a copy, or reload.
@@ -44,6 +52,11 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Fixed
 
+- A copy of a project folder opened while the original still existed kept using the sounds of the original.
+- A search found "Café" only with the accent, and names in Japanese and Chinese only now and then.
+- A tag that was deleted while it was used as a filter kept hiding sounds.
+- More tags on a button than fit were cut off without a sign; now a "+2" stands for the rest, and the text of a tag is dark or light, whichever can be read on its colour.
+- Button images of projects saved without embedded images did not show.
 - Drag and drop on the soundboard stopped working after a tab switch when the tab transition was "Fade" or "Buttons one by one".
 - A sound dragged into another group, or out of a group, only landed there when it was dropped near the edge of a button; over the middle of a button nothing happened. This also made moving several selected sounds look broken.
 - "Add group" on a sound put every sound after it into the new group as well. The new group now holds only the sound it was made from.

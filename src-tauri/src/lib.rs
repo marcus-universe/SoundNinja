@@ -2,6 +2,7 @@
 //!
 //! - `audio`: decoding, caching, playback, recording, editing, stem separation
 //! - `project`, `soundboard`, `fsx`, `paths`: project files, import/export, file access
+//! - `foldersync`: projects whose tabs and sounds are folders and files
 //! - `remote`, `webui`, `lan`: the Companion HTTP API and the web UI served on the local network
 //! - `menu`, `toolwin`, `hotkeys`: native menu, secondary windows, global hotkeys
 //! - `gifcache`, `httpx`, `perf`, `task`: GIF cache, HTTP client, timing, background work
@@ -12,17 +13,22 @@
 //! gives back the hotkeys and both servers.
 
 pub mod audio;
+pub mod duplicates;
+pub mod foldersync;
 pub mod fsx;
 pub mod gifcache;
 pub mod hotkeys;
 pub mod httpx;
 mod lan;
 pub mod menu;
+pub mod midi;
+pub mod modelfile;
 pub mod paths;
 pub mod perf;
 pub mod project;
 pub mod remote;
 pub mod soundboard;
+pub mod speech;
 pub mod task;
 pub mod toolwin;
 pub mod webui;
@@ -153,6 +159,7 @@ fn shutdown(app: &tauri::AppHandle) {
 
     let _ = audio::playback::stop_all();
     audio::record::abort_recording();
+    midi::close();
     let _ = audio::cache::clear_sound_cache();
 
     {
@@ -284,6 +291,16 @@ pub fn run() {
             audio::stems::dismiss_stems_intent,
             audio::stems::split_session,
             audio::stems::stems_busy,
+            duplicates::find_duplicate_files,
+            midi::midi_inputs,
+            midi::midi_open,
+            midi::midi_connected,
+            speech::get_speech_status,
+            speech::ensure_speech_model,
+            speech::cancel_speech_model_download,
+            speech::remove_speech_model,
+            speech::speech_listen,
+            speech::speech_stop,
             get_system_fonts,
             perf::perf_flags,
             perf::perf_log,
@@ -314,6 +331,13 @@ pub fn run() {
             fsx::delete_file_abs,
             fsx::delete_dir_abs,
             fsx::inspect_import_drop,
+            foldersync::folder_init,
+            foldersync::folder_scan,
+            foldersync::folder_apply,
+            foldersync::folder_copy_gifs,
+            foldersync::folder_adopt_gifs,
+            foldersync::folder_watch,
+            foldersync::folder_watched,
             httpx::download_url_bytes,
             httpx::http_get_text,
             gifcache::gif_cache_paths,

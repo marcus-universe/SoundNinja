@@ -478,6 +478,79 @@
   color: var(--primary_color);
 }
 
+.settings-midi__device {
+  display: flex;
+  gap: 0.8rem;
+  min-width: 0;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .settings-btn {
+    flex: none;
+    width: auto;
+  }
+}
+
+.settings-midi__last {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0.4rem 4rem;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 75%, transparent);
+  font-size: var(--font-size-sm);
+
+  strong {
+    color: var(--color-text, #{$white});
+    font-family: $fontSemiBold;
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.settings-midi__lamp {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text, #{$white}) 35%, transparent);
+
+  &.is-on {
+    background: #06d6a0;
+  }
+}
+
+.settings-midi__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.5rem 4rem;
+
+  .settings-hotkeys__capture {
+    min-width: 18rem;
+  }
+
+  .settings-hotkeys__remove:disabled {
+    visibility: hidden;
+  }
+}
+
+.settings-midi__name {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.is-missing {
+    font-style: italic;
+    opacity: 0.65;
+  }
+}
+
 .settings-section-divider {
   font-family: $fontBold;
   font-size: 1.15rem;

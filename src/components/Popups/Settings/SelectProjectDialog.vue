@@ -48,6 +48,7 @@
         <div class="project-dialog__footer" data-dialog-content>
           <div class="new-project-row">
             <button type="button" class="settings-btn" @click="openExisting">{{ $t('project.openExisting') }}</button>
+            <button type="button" class="settings-btn" @click="createInFolder">{{ $t('project.newInFolder') }}</button>
             <button
               v-if="projectStore.missingPaths?.length"
               type="button"
@@ -86,7 +87,7 @@ import {
   pickProjectFile,
   type ProjectInfo,
 } from '~/utils/projects'
-import { openProjectFlow } from '~/utils/projectOpen'
+import { newProjectInFolderFlow, openProjectFlow } from '~/utils/projectOpen'
 
 const { t } = useI18n()
 
@@ -151,6 +152,16 @@ async function openExisting() {
   }
 }
 
+/** A new project in a folder the user picks, which may hold sounds already. */
+async function createInFolder() {
+  try {
+    if (await newProjectInFolderFlow(appSettings.projectsPath)) closeDialog()
+  } catch (e) {
+    console.error('Failed to create project', e)
+    errorMessage.value = String(e)
+  }
+}
+
 async function createProject() {
   const name = newProjectName.value.trim()
   if (!name) return
@@ -162,7 +173,7 @@ async function createProject() {
       return
     }
     const createdPath = await createProjectFolder(appSettings.projectsPath, name)
-    if (!(await openProjectFlow(createdPath, { create: true }))) return
+    if (!(await openProjectFlow(createdPath, { create: true, folder: true }))) return
     errorMessage.value = ''
     newProjectName.value = ''
     closeDialog()

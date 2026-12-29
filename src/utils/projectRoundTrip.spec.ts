@@ -152,6 +152,7 @@ import {
   type ProjectConfig,
   type SoundFile,
 } from '~/utils/db'
+import { fileType } from '~/utils/boardFilter'
 import { applyBoardLayout, captureBoardLayout } from '~/utils/boardLayout'
 
 const PATH = '/board/project.sninja'
@@ -181,6 +182,7 @@ function board(): ProjectConfig {
   config.settings.theme = 'soundninja'
   config.settings.perSoundVolumeV1 = true
   config.settings.soundHotkeys = [{ id: 'h1', soundId: 'snare001', combo: 'Ctrl+1' }]
+  config.settings.soundMidi = [{ soundId: 'snare001', kind: 'note', channel: 10, number: 38 }]
   config.tabList = [{ name: 'Lolli', color: '#ff00aa', buttonAlign: 'center' }, { name: 'Empty' }]
   config.tags = [{ id: 'tagdrums', name: 'Drums', color: '#112233' }]
   config.files = [
@@ -262,6 +264,7 @@ describe.skipIf(!backend.available)('project file round trip', () => {
     expect(config.tabList).toEqual(before.tabList)
     expect(config.tags).toEqual(before.tags)
     expect(config.settings.soundHotkeys).toEqual(before.settings.soundHotkeys)
+    expect(config.settings.soundMidi).toEqual(before.settings.soundMidi)
     for (const tab of ['All', 'Lolli', 'Empty']) {
       expect(captureBoardLayout(config, tab)).toEqual(captureBoardLayout(before, tab))
     }
@@ -389,14 +392,22 @@ describe.skipIf(!backend.available)('project file round trip', () => {
     expect(loaded.files.every((f) => (f.tagIds ?? []).length === 0)).toBe(true)
   })
 
+  it('keeps the file type filter, but not for a type no sound has', async () => {
+    const config = board()
+    const type = fileType(config.files[0]!.path)
+    config.settings.selectedFileTypes = [type, 'xyz']
+    await save(config)
+    expect((await open(PATH)).config.settings.selectedFileTypes).toEqual([type])
+  })
+
   it('stores project options and keeps them when an older build rewrites the board', async () => {
     await commitProject(PATH, async (d) => {
       await saveConfig(d, board())
-      await saveMeta(d, { projectId: 'pid-1', embedAudio: true, embedGifs: false, saveOptionsSet: true })
+      await saveMeta(d, { projectId: 'pid-1', embedAudio: true, embedGifs: false, saveOptionsSet: true, folderSync: false })
     })
     exec('DELETE FROM settings')
     const meta = await withProjectDb(PATH, (d) => loadMeta(d))
-    expect(meta).toEqual({ projectId: 'pid-1', embedAudio: true, embedGifs: false, saveOptionsSet: true })
+    expect(meta).toEqual({ projectId: 'pid-1', embedAudio: true, embedGifs: false, saveOptionsSet: true, folderSync: false })
   })
 
   it('persists undo and redo stacks and only sends new entries again', async () => {
@@ -539,7 +550,7 @@ describe.skipIf(!backend.available)('project file: reading never writes', () => 
     const { config } = await open(PATH)
     await commitProject(PATH, async (d) => {
       await saveConfig(d, config, { appVersion: '9.9.9' })
-      await saveMeta(d, { projectId: 'pid-1', embedAudio: false, embedGifs: true, saveOptionsSet: true })
+      await saveMeta(d, { projectId: 'pid-1', embedAudio: false, embedGifs: true, saveOptionsSet: true, folderSync: false })
       await saveSnapshot(d, config, 'session', '9.9.9')
     })
     expect(backend.state.commits).toBe(1)

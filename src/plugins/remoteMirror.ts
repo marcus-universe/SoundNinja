@@ -10,7 +10,7 @@ const PROJECT_ACTIONS = new Set([
   'setStopOnRetrigger', 'setOverlapSounds', 'setCacheConfig', 'setOutputVolume', 'setOutputHost',
   'setAsioChannels', 'setUniformButtonHeight', 'setAllowReorder', 'setGifPlayOnHover',
   'setPreloadGifs', 'setSetting', 'setThemeColors', 'addTag', 'removeTag', 'updateTag',
-  'setSoundTags', 'toggleSoundTag', 'persistSelectedTagIds', 'setSortMode', 'setActiveSound',
+  'setSoundTags', 'toggleSoundTag', 'persistSelectedTagIds', 'persistSelectedFileTypes', 'setSortMode', 'setActiveSound',
   'ReturnStatusAll', 'undo', 'redo',
 ])
 

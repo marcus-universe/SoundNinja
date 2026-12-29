@@ -40,7 +40,7 @@ export function useProjectBoot() {
   async function createFreshProject(): Promise<void> {
     const name = await freeProjectName(t('common.newProject'))
     const dbPath = await createProjectFolder(appSettings.projectsPath, name)
-    await openProjectFlow(dbPath, { settleUnsaved: false, create: true })
+    await openProjectFlow(dbPath, { settleUnsaved: false, create: true, folder: true })
   }
 
   /**
@@ -111,7 +111,7 @@ export function useProjectBoot() {
     let defaultUnavailable = tried && !!last && sameFilePath(dbPath, last)
     if (!defaultUnavailable) {
       try {
-        if (await openProjectFlow(dbPath, { settleUnsaved: false, create: true })) return
+        if (await openProjectFlow(dbPath, { settleUnsaved: false, create: true, folder: true })) return
       } catch (e) {
         defaultUnavailable = true
         report(e)
@@ -122,7 +122,7 @@ export function useProjectBoot() {
     if (defaultUnavailable) {
       try {
         const standIn = await createProjectFolder(appSettings.projectsPath, t('common.newProject'))
-        if (await openProjectFlow(standIn, { settleUnsaved: false, create: true })) return
+        if (await openProjectFlow(standIn, { settleUnsaved: false, create: true, folder: true })) return
       } catch (e) {
         report(e)
       }

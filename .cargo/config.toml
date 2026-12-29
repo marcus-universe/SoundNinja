@@ -14,6 +14,17 @@
 
 [env]
 CPAL_ASIO_DIR = { value = "vendor/asiosdk", relative = true }
+# whisper.cpp (feature `speech`) builds for the CPU of the build machine unless
+# told otherwise, and would then crash on an older one. This is the level of
+# most x86-64 CPUs since about 2013; `cpu_can` in `speech.rs` asks for the same
+# set before it uses the engine. Other architectures ignore these.
+GGML_NATIVE = "OFF"
+GGML_SSE42 = "ON"
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_BMI2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"
 
 [target.x86_64-pc-windows-msvc]
 linker = "rust-lld.exe"

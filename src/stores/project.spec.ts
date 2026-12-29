@@ -73,7 +73,7 @@ function loaded(config: ProjectConfig = emptyConfig(), extra: Partial<LoadedProj
     config,
     formatVersion: 2,
     marker: config.files.length,
-    meta: { projectId: 'pid', embedAudio: false, embedGifs: true, saveOptionsSet: true },
+    meta: { projectId: 'pid', embedAudio: false, embedGifs: true, saveOptionsSet: true, folderSync: false },
     history: { undo: [], redo: [], sizes: new Map() },
     isNew: false,
     stamp: { size: 4096, mtimeMs: 1, changeCounter: 1, saveId: 1 },
@@ -393,12 +393,34 @@ describe('project store opening a project', () => {
     expect(store.missingPaths).toEqual(['C:\\Users\\me\\Music\\Board\\gone.wav'])
   })
 
+  it('uses the own files of a copied project while the original still exists', async () => {
+    const store = boot()
+    const config = emptyConfig()
+    config.files = [
+      sound('/music/Board/sounds/a.wav', { relPath: 'sounds/a.wav', name: 'Air Horn' }),
+      sound('/music/Board/sounds/b.wav', { id: 'bbbbbbbb', index: 1, relPath: 'sounds/b.wav' }),
+      sound('/other/c.wav', { id: 'cccccccc', index: 2 }),
+    ]
+    // The copy lacks b.wav: the original is better than a missing sound.
+    const onDisk = new Set(['/music/Board/sounds/a.wav', '/music/Board/sounds/b.wav', '/other/c.wav', '/backup/Board/sounds/a.wav'])
+    vi.mocked(loadProject).mockResolvedValue(loaded(config))
+    vi.mocked(invoke).mockImplementation(async (cmd, args) => {
+      if (cmd === 'paths_exist_abs') return (args as { paths: string[] }).paths.map((p) => onDisk.has(p))
+      return false
+    })
+    await store.openProject('/backup/Board/board.sninja')
+    expect(store.configFile.files.map((f) => f.path)).toEqual([
+      '/backup/Board/sounds/a.wav', '/music/Board/sounds/b.wav', '/other/c.wav',
+    ])
+    expect(store.configFile.files[0]?.name).toBe('Air Horn')
+  })
+
   it('unpacks audio stored in the project for sounds missing on this machine', async () => {
     const store = boot()
     const config = emptyConfig()
     config.files = [sound('C:\\far\\away\\kick.wav', { id: 'kick0001' })]
     vi.mocked(loadProject).mockResolvedValue(
-      loaded(config, { meta: { projectId: 'pid', embedAudio: true, embedGifs: true, saveOptionsSet: true } }),
+      loaded(config, { meta: { projectId: 'pid', embedAudio: true, embedGifs: true, saveOptionsSet: true, folderSync: false } }),
     )
     vi.mocked(invoke).mockImplementation(async (cmd) => (cmd === 'paths_exist_abs' ? [false] : false))
     vi.mocked(extractProjectMedia).mockResolvedValue([{ soundId: 'kick0001', path: '/data/project-media/pid/kick.wav' }])
@@ -516,7 +538,7 @@ describe('project store autosave', () => {
     await store.saveAs('D:/share/board.sninja', { embedAudio: true, embedGifs: false })
     expect(copyProject).toHaveBeenCalledWith('C:/board/project.sninja', 'D:/share/board.sninja')
     expect(store.currentProjectPath).toBe('D:/share/board.sninja')
-    expect(store.projectMeta).toMatchObject({ embedAudio: true, embedGifs: false, saveOptionsSet: true })
+    expect(store.projectMeta).toMatchObject({ embedAudio: true, embedGifs: false, saveOptionsSet: true, folderSync: false })
     const [path, , options] = vi.mocked(commitProject).mock.calls.at(-1)!
     expect(path).toBe('D:/share/board.sninja')
     expect(options).toMatchObject({ embedAudio: true, embedGifs: false })
@@ -1354,5 +1376,111 @@ describe('project store board edits', () => {
     expect(store.configFile.files[0]?.name).toBe('A')
     expect(store.dirty).toBe(false)
     expect(saveConfig).not.toHaveBeenCalled()
+  })
+})
+
+describe('project store convert to folder project', () => {
+  beforeEach(reset)
+
+  /**
+   * A project folder that holds what the store put there: answers the
+   * folder commands the way the backend does, as far as a conversion goes.
+   */
+  function fakeFolder() {
+    const scans = new Map<string, { dirs: unknown[]; files: unknown[] }>()
+    const ops: { root: string; op: string; from?: string; target?: string; dir?: string }[] = []
+    const calls: { cmd: string; args: Record<string, unknown> }[] = []
+    vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
+      const a = (args ?? {}) as Record<string, unknown>
+      calls.push({ cmd, args: a })
+      const root = String(a.root ?? '')
+      const disk = scans.get(root) ?? { dirs: [], files: [] }
+      scans.set(root, disk)
+      const sounds = `${root}/sounds`
+      if (cmd === 'folder_scan') return { soundsDir: sounds, dirs: [...disk.dirs], files: [...disk.files] }
+      if (cmd !== 'folder_apply') return false
+      return (a.ops as { op: string; from?: string; target?: string; dir?: string }[]).map((op) => {
+        ops.push({ root, ...op })
+        const dir = op.dir ? `${sounds}/${op.dir}` : sounds
+        if (op.op === 'makeDir') {
+          disk.dirs.push({ rel: op.dir, abs: dir, linked: false, missing: false })
+          return { ok: true, path: dir, error: null }
+        }
+        if (op.op === 'copyFile') {
+          const path = `${dir}/${op.from!.split('/').pop()}`
+          disk.files.push({ dir: op.dir, path, link: false, missing: false, size: 8, mtimeMs: 1 })
+          return { ok: true, path, error: null }
+        }
+        if (op.op === 'writeLink') {
+          disk.files.push({ dir: op.dir, path: op.target, link: true, missing: false, size: 8, mtimeMs: 1 })
+          return { ok: true, path: null, error: null }
+        }
+        return { ok: true, path: null, error: null }
+      }) as never
+    })
+    return { ops, calls }
+  }
+
+  function bootOld() {
+    const store = boot()
+    store.setAutosave(false)
+    store.projectMeta = { projectId: 'pid', embedAudio: true, embedGifs: true, saveOptionsSet: true, folderSync: false }
+    store.configFile.tabList = [{ name: 'Memes' }]
+    store.configFile.files = [sound('/music/a.wav', { name: 'A', tabs: ['All', 'Memes'], gifId: 'gif1' })]
+    return store
+  }
+
+  it('converts the project where it is: sounds copied in, nothing stored inside any more', async () => {
+    const disk = fakeFolder()
+    const store = bootOld()
+    await store.saveAs('C:/board/project.sninja', undefined, { toFolder: { link: false } })
+
+    expect(store.currentProjectPath).toBe('C:/board/project.sninja')
+    expect(store.folderRoot).toBe('C:/board')
+    expect(store.projectMeta).toMatchObject({ folderSync: true, embedAudio: false, embedGifs: false })
+    expect(copyProject).not.toHaveBeenCalled()
+    expect(disk.calls.find((c) => c.cmd === 'folder_adopt_gifs')?.args).toEqual({ root: 'C:/board', ids: ['gif1'] })
+    // A copy, never a move: the original stays where it is.
+    expect(disk.ops.filter((o) => o.from === '/music/a.wav').map((o) => o.op)).toEqual(['copyFile'])
+    expect(store.configFile.files[0]?.path).toBe('C:/board/sounds/Memes/a.wav')
+    expect(savedBoard().files[0]?.path).toBe('C:/board/sounds/Memes/a.wav')
+    expect(vi.mocked(commitProject).mock.calls.at(-1)?.[0]).toBe('C:/board/project.sninja')
+  })
+
+  it('converts a copy in another folder', async () => {
+    const disk = fakeFolder()
+    const store = bootOld()
+    await store.saveAs('D:/new/project.sninja', undefined, { toFolder: { link: false } })
+
+    expect(copyProject).toHaveBeenCalledWith('C:/board/project.sninja', 'D:/new/project.sninja')
+    expect(store.folderRoot).toBe('D:/new')
+    expect(disk.ops.every((o) => o.root === 'D:/new')).toBe(true)
+    expect(store.configFile.files[0]?.path).toBe('D:/new/sounds/Memes/a.wav')
+  })
+
+  it('links the sounds instead when asked to', async () => {
+    const disk = fakeFolder()
+    const store = bootOld()
+    await store.saveAs('C:/board/project.sninja', undefined, { toFolder: { link: true } })
+
+    expect(disk.ops.some((o) => o.op === 'copyFile')).toBe(false)
+    expect(disk.ops.some((o) => o.op === 'writeLink' && o.target === '/music/a.wav')).toBe(true)
+    expect(store.configFile.files[0]?.path).toBe('/music/a.wav')
+    expect(store.projectMeta.folderSync).toBe(true)
+  })
+
+  it('stays what it was when the converted project cannot be written', async () => {
+    fakeFolder()
+    const store = bootOld()
+    vi.mocked(commitProject).mockRejectedValueOnce(new Error('disk full'))
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(
+      store.saveAs('C:/board/project.sninja', undefined, { toFolder: { link: false } }),
+    ).rejects.toThrow('disk full')
+    quiet.mockRestore()
+
+    expect(store.folderRoot).toBeNull()
+    expect(store.projectMeta).toMatchObject({ folderSync: false, embedAudio: true, embedGifs: true })
+    expect(store.configFile.files[0]?.path).toBe('/music/a.wav')
   })
 })

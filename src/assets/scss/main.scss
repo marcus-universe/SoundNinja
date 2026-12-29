@@ -14,6 +14,7 @@
 @use 'pages/splash';
 @use 'components/filter-panel';
 @use 'components/tags';
+@use 'components/search-bar';
 @use 'remote/remote';
 @use 'base/lowfx';
 // Last, so that it wins over the resets in the files above.

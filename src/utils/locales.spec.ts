@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { APP_HOTKEY_ACTIONS } from './hotkeys'
+import { MIDI_ACTIONS } from './midi'
 import { OPEN_PHASES } from './projectStatus'
 import { SAVE_PHASES } from './saveProgress'
 
@@ -131,6 +132,7 @@ describe('locale keys and the code', () => {
   // The keys put together while the app runs, each from the list it is built from.
   const families = new Set([
     ...APP_HOTKEY_ACTIONS.map((action) => `settings.hotkeys.action.${action}`),
+    ...MIDI_ACTIONS.map((action) => `settings.midi.action.${action}`),
     ...SAVE_PHASES.map((phase) => `saveProgress.${phase}`),
     ...OPEN_PHASES.map((phase) => `openProgress.${phase}`),
   ])
@@ -143,7 +145,7 @@ describe('locale keys and the code', () => {
 
   it('knows the list behind every key that is put together', () => {
     // A new `` t(`some.prefix.${x}`) `` needs its list added to `families`.
-    expect([...prefixes].sort()).toEqual(['openProgress.', 'saveProgress.', 'settings.hotkeys.action.'])
+    expect([...prefixes].sort()).toEqual(['openProgress.', 'saveProgress.', 'settings.hotkeys.action.', 'settings.midi.action.'])
   })
 
   it('names no key the source lacks', () => {

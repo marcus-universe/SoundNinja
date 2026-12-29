@@ -270,3 +270,83 @@ export function moveToGroup(layout: BoardLayout, paths: string[], target: GroupT
   }
   return next
 }
+
+/**
+ * Fill missing tab/order keys, then densify each tab so group markers keep
+ * slots on the same number line as sounds. Sound-only compacting (0..n)
+ * steals those slots and shuffles group membership on load.
+ */
+export function normalizeBoardIndexes(config: ProjectConfig): void {
+  const files = config.files
+  if (!files) return
+
+  for (const f of files) {
+    if (!Array.isArray(f.tabs)) f.tabs = ['All']
+    if (!f.tabs.includes('All')) f.tabs.unshift('All')
+    if (!f.tabIndexes) f.tabIndexes = {}
+    for (const key of Object.keys(f.tabIndexes)) {
+      if (!f.tabs.includes(key)) delete f.tabIndexes[key]
+    }
+  }
+
+  for (const tab of boardTabNames(config)) {
+    const inTab = files.filter((f) => f.tabs?.includes(tab))
+    const seps = (config.separators ?? []).filter((s) => s.tab === tab)
+    let max = -1
+    const isSet = (v: unknown): v is number =>
+      typeof v === 'number' && Number.isFinite(v) && v < Number.MAX_SAFE_INTEGER
+    for (const f of inTab) {
+      const raw = tab === 'All' ? f.index : f.tabIndexes[tab]
+      if (isSet(raw)) max = Math.max(max, raw)
+    }
+    for (const s of seps) {
+      if (isSet(s.position)) max = Math.max(max, s.position)
+    }
+    // A sound new to this tab has no slot yet: it goes to the end.
+    for (const f of inTab) {
+      const raw = tab === 'All' ? f.index : f.tabIndexes[tab]
+      if (!isSet(raw)) setSoundOrderOnTab(f, tab, ++max)
+    }
+    applyBoardLayout(config, tab, captureBoardLayout(config, tab))
+  }
+}
+
+/**
+ * Takes a tab off the board: its entry, its groups, and its name on every
+ * sound. The sounds stay on `All`. A leftover reference on a sound would make
+ * the tab come back on the next open (tabs are rebuilt from what sounds use).
+ */
+export function removeTabFrom(config: ProjectConfig, name: string): void {
+  config.tabList = (config.tabList ?? []).filter((t) => t.name !== name)
+  config.separators = (config.separators ?? []).filter((s) => s.tab !== name)
+  for (const f of config.files ?? []) {
+    if (f.tabs?.includes(name)) f.tabs = f.tabs.filter((t) => t !== name)
+    if (f.tabIndexes && name in f.tabIndexes) delete f.tabIndexes[name]
+  }
+}
+
+/**
+ * Gives a tab another name, on the tab itself, on its sounds and on its
+ * groups. False, and nothing changed, when there is no such tab, the name is
+ * empty or the same, or another tab has it.
+ */
+export function renameTabIn(config: ProjectConfig, oldName: string, newName: string): boolean {
+  const tab = (config.tabList ?? []).find((t) => t.name === oldName)
+  if (!tab) return false
+  const trimmed = String(newName ?? '').trim()
+  if (!trimmed || trimmed === oldName) return false
+  if (config.tabList.some((t) => t.name === trimmed)) return false
+  tab.name = trimmed
+  for (const f of config.files ?? []) {
+    const idx = f.tabs?.indexOf(oldName) ?? -1
+    if (idx !== -1) f.tabs[idx] = trimmed
+    if (f.tabIndexes && oldName in f.tabIndexes) {
+      f.tabIndexes[trimmed] = f.tabIndexes[oldName] ?? 0
+      delete f.tabIndexes[oldName]
+    }
+  }
+  for (const s of config.separators ?? []) {
+    if (s.tab === oldName) s.tab = trimmed
+  }
+  return true
+}

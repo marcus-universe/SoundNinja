@@ -36,11 +36,14 @@
       </SettingsSection>
 
       <SettingsHotkeys v-if="!searching" />
+      <SettingsMidi v-if="!searching && !isRemote" />
     </SettingsSubtabs>
   </section>
 </template>
 
 <script setup lang="ts">
+import { isRemote } from '~/utils/runtime'
+
 const stopOnRetrigger = projectSetting('stopOnRetrigger', onUnlessOff)
 const overlapSounds = projectSetting('overlapSounds', offUnlessOn)
 const allowReorder = projectSetting('allowReorder', onUnlessOff)

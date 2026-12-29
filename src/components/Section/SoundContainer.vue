@@ -109,6 +109,15 @@
         </div>
         </div>
         </Transition>
+        <div v-if="nothingFound" class="board-empty" role="status">
+            <p class="board-empty__text">
+                {{ matchesElsewhere ? $t('filter.noneOnTab') : $t('filter.none') }}
+            </p>
+            <UIButton v-if="matchesElsewhere" @click="appStore.setCurrentTab('All')">
+                {{ $t('filter.showInAll', { count: matchesElsewhere }) }}
+            </UIButton>
+            <UIButton v-else @click="appStore.clearBoardFilters()">{{ $t('filter.reset') }}</UIButton>
+        </div>
         </div>
 
         <!-- Says what moving a sound with the keyboard does, and how it ended. -->
@@ -297,6 +306,11 @@ const JSONFile = computed(() => {
     return 0
   })
 })
+
+/** The search and the filters leave nothing on this tab. */
+const nothingFound = computed(() => appStore.boardFiltered && JSONFile.value.length === 0)
+/** Sounds that match but are on other tabs. */
+const matchesElsewhere = computed(() => (currentTab.value === 'All' ? 0 : (projectStore.visibleFiles ?? []).length))
 
 const Settings = computed(() => projectStore.configFile?.settings)
 

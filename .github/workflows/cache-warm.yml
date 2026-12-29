@@ -19,12 +19,12 @@ jobs:
             rust_targets: x86_64-unknown-linux-gnu
             cache_key: linux-x64
             extra: linux-native
-            cargo_args: "--target x86_64-unknown-linux-gnu --features stems"
+            cargo_args: "--target x86_64-unknown-linux-gnu --features stems,speech"
           - runner: ubuntu-24.04-arm
             rust_targets: aarch64-unknown-linux-gnu
             cache_key: linux-arm64
             extra: linux-native
-            cargo_args: "--target aarch64-unknown-linux-gnu --features stems"
+            cargo_args: "--target aarch64-unknown-linux-gnu --features stems,speech"
           - runner: ubuntu-24.04
             rust_targets: armv7-unknown-linux-gnueabihf
             cache_key: linux-armhf
@@ -34,17 +34,17 @@ jobs:
             rust_targets: x86_64-pc-windows-msvc
             cache_key: windows-x64
             extra: windows
-            cargo_args: "--target x86_64-pc-windows-msvc --features stems"
+            cargo_args: "--target x86_64-pc-windows-msvc --features stems,speech"
           - runner: macos-latest
             rust_targets: aarch64-apple-darwin
             cache_key: macos-arm64
             extra: none
-            cargo_args: "--target aarch64-apple-darwin --features stems"
+            cargo_args: "--target aarch64-apple-darwin --features stems,speech"
           - runner: macos-15-intel
             rust_targets: x86_64-apple-darwin
             cache_key: macos-x64
             extra: none
-            cargo_args: "--target x86_64-apple-darwin --features stems"
+            cargo_args: "--target x86_64-apple-darwin --features stems,speech"
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

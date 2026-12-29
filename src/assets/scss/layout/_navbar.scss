@@ -48,6 +48,7 @@ html {
     // The icon buttons. The button is only the hit area; the icon inside
     // shows hover, focus and the active state.
     .nav-btn {
+      position: relative;
       display: grid;
       place-items: center;
       padding: 0;
@@ -62,6 +63,18 @@ html {
         min-inline-size: 44px;
         min-block-size: 44px;
       }
+    }
+
+    // Filters are on although the search is closed.
+    .nav-btn__dot {
+      position: absolute;
+      top: -0.2rem;
+      right: -0.2rem;
+      width: 1.1rem;
+      height: 1.1rem;
+      border-radius: 50%;
+      background: var(--color-text, #{$white});
+      box-shadow: 0 0 0 0.24rem var(--color-bg, #{$color-bg});
     }
 
     // Only with a real hover: on a touch screen the last tapped icon would
@@ -104,93 +117,11 @@ html {
       background: var(--primary_color);
       cursor: pointer;
     }
-
-    .searchBar {
-      position: fixed;
-      top: calc(var(--topbar_height, 0px) + 1rem);
-      // Equal gutters inside the content area (navbar strip excluded).
-      left: calc(var(--navbar-offset) + #{$padding_1});
-      right: $padding_1;
-      height: auto;
-      min-height: var(--icon_size);
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      background: transparent;
-      z-index: 3;
-
-      &__field {
-        position: relative;
-        width: 100%;
-        height: var(--icon_size);
-        display: flex;
-        align-items: center;
-      }
-
-      input {
-        width: 100%;
-        height: 100%;
-        padding: $padding_1;
-        padding-right: calc(var(--icon_size) + 0.4rem);
-        background: var(--color-bg, #{$color-bg});
-        color: var(--primary_color);
-        border: 0.32rem solid var(--primary_color);
-        border-radius: 0.8rem;
-        font-family: $fontRegular;
-        font-size: var(--font-size-sm);
-        transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-        box-sizing: border-box;
-
-        &:focus {
-          background: color-mix(in srgb, var(--color-text, #{$white}) 6%, var(--color-bg, #{$color-bg}));
-        }
-      }
-
-      &__clear {
-        all: unset;
-        position: absolute;
-        right: 0.6rem;
-        top: 50%;
-        transform: translateY(-50%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: calc(var(--icon_size) - 0.8rem);
-        height: calc(var(--icon_size) - 0.8rem);
-        cursor: pointer;
-        border-radius: 0.4rem;
-        transition: background 0.15s;
-
-        &:hover {
-          background: color-mix(in srgb, var(--primary_color) 18%, transparent);
-          transform: translateY(-50%);
-        }
-      }
-
-      &__clear-icon {
-        width: 2rem !important;
-        height: 2rem !important;
-        min-width: 2rem !important;
-        min-height: 2rem !important;
-        fill: var(--primary_color);
-        pointer-events: none;
-        transition: fill 0.15s;
-      }
-
-      &__clear:hover .searchBar__clear-icon {
-        fill: var(--primary-hover, var(--primary_color));
-        transform: none;
-      }
-    }
   }
 }
 
 // ── Right-side navbar: mirror the search bar to the opposite edge ───────────────
-// Must beat `.navbar .iconContainer .searchBar` specificity.
-.navbar-right .navbar .iconContainer .searchBar {
+.navbar-right .searchBar {
   left: $padding_1;
-  right: calc(var(--navbar-offset) + #{$padding_1});
+  right: calc(var(--navbar-offset) + var(--filter-offset, 0px) + #{$padding_1});
 }
-
-
-

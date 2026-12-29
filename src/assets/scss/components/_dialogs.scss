@@ -175,6 +175,76 @@
   font-size: 0.9em;
 }
 
+.duplicates {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: $fontRegular;
+  font-size: var(--font-size-sm);
+  color: var(--color-text, #{$white});
+
+  input {
+    flex: none;
+    margin: 0;
+    color-scheme: dark;
+    accent-color: var(--primary_color);
+  }
+}
+
+.duplicates__group {
+  padding: 0.8rem 1.2rem;
+  border: 0.12rem solid color-mix(in srgb, var(--color-text, #{$white}) 14%, transparent);
+  border-radius: 0.6rem;
+
+  &.is-off .duplicates__sounds {
+    opacity: 0.5;
+  }
+}
+
+.duplicates__head,
+.duplicates__sound {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 3rem;
+  cursor: pointer;
+}
+
+.duplicates__head {
+  font-family: $fontSemiBold;
+}
+
+.duplicates__sounds {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 2rem;
+  border: 0;
+}
+
+.duplicates__name {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+.duplicates__path {
+  flex: 1 1 0;
+  min-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 62%, transparent);
+  font-size: 1.3rem;
+}
+
+.duplicates__stays {
+  flex: none;
+  color: var(--primary_color);
+  font-size: 1.3rem;
+}
+
 .dialog-actions {
   margin-top: $padding_1;
 }

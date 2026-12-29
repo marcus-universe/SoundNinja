@@ -41,9 +41,11 @@ html[data-input='pad'] .Soundbtn:focus {
 // Not controls: boxes that take the focus so that keys and a screen reader
 // start in the right place. A ring around a whole pane says nothing.
 //
+// The search input draws its ring around the whole field (_search-bar.scss).
+//
 // A menu item shows the focus by filling its whole row, and the menu itself
 // holds the focus only until an arrow key moves it onto an item.
-$no-ring: '.modal-base, .settings-content, .context-menu, .context-menu__flyout, .context-menu__item, .menubar__dropdown, .menubar__subdropdown, .menubar__entry';
+$no-ring: '.searchBar__input, .modal-base, .settings-content, .context-menu, .context-menu__flyout, .context-menu__item, .menubar__dropdown, .menubar__subdropdown, .menubar__entry';
 
 :is(#{$no-ring}):focus-visible,
 html[data-input='pad'] :is(#{$no-ring}):focus {

@@ -161,6 +161,7 @@ const ELSEWHERE: { tab: string; sub?: string; label?: string; terms: string[] }[
   { tab: 'audio', terms: ['settings.audio.audioDriver', 'settings.audio.outputDevice', 'settings.audio.inputDevice', 'settings.audio.outputVolume', 'settings.audio.inputVolume', 'settings.audio.asioOutputMatrix', 'settings.audio.asioInputMatrix'] },
   { tab: 'controls', sub: 'hotkeys', label: 'settings.hotkeys.actions', terms: ['settings.hotkeys.actionsHint', 'settings.hotkeys.pressKey'] },
   { tab: 'controls', sub: 'soundHotkeys', label: 'settings.hotkeys.triggers', terms: ['settings.hotkeys.globalTriggers', 'settings.hotkeys.addTrigger'] },
+  { tab: 'controls', sub: 'midi', label: 'settings.midi.title', terms: ['settings.midi.device', 'settings.midi.actions', 'settings.midi.sounds'] },
   { tab: 'about', terms: ['settings.about.releaseNotes', 'settings.about.licenseLink', 'settings.about.githubLink'] },
 ]
 const elsewhere = computed(() => {
@@ -168,7 +169,7 @@ const elsewhere = computed(() => {
   if (!words.length) return []
   return ELSEWHERE.flatMap((place) => {
     const tab = tabs.value.find((x) => x.id === place.tab)
-    if (!tab) return []
+    if (!tab || (place.sub && !subtabsOf(place.tab, isRemote).some((s) => s.id === place.sub))) return []
     const label = place.label ? t(place.label) : tab.label
     // "Hotkeys" finds both hotkey lists even where their names do not say it.
     const names = [label, ...place.terms.map((key) => t(key)), ...(place.sub ? [t('settings.hotkeys.title'), tab.label] : [])]

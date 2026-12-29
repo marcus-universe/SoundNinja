@@ -26,6 +26,8 @@
     "tauri:serve:stems": "tauri dev -- --features stems",
     "tauri:serve:stems:linux": "GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1 tauri dev -- --features stems",
     "tauri:build:stems": "tauri build -- --features stems",
+    "tauri:serve:full": "tauri dev -- --features stems,speech",
+    "tauri:build:full": "tauri build -- --features stems,speech",
     "setup:asio": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-asio-sdk.ps1",
     "tauri": "tauri",
     "prettier-rust": "prettier --write \"src-tauri/src/**/*.rs\"",

@@ -837,6 +837,11 @@ pub struct CommitOptions {
     /// empty board over it.
     #[serde(default)]
     pub expect_new: bool,
+    /// A folder project: images that are not kept inside the file go to the
+    /// `gifs` folder next to it instead of the app's image library, so the
+    /// project folder is complete on its own.
+    #[serde(default)]
+    pub gifs_beside: bool,
 }
 
 // ── Save progress ─────────────────────────────────────────────────────────────
@@ -1120,11 +1125,16 @@ pub async fn project_commit(
     statements: Vec<Statement>,
     options: Option<CommitOptions>,
 ) -> Result<CommitReport, String> {
+    let options = options.unwrap_or_default();
+    let beside = options
+        .gifs_beside
+        .then(|| crate::foldersync::gifs_dir_of(&path))
+        .flatten()
+        .filter(|dir| std::fs::create_dir_all(dir).is_ok());
     let dirs = GifDirs {
-        library: gifcache::library_dir(&app).ok(),
+        library: beside.or_else(|| gifcache::library_dir(&app).ok()),
         cache: gifcache::cache_dir(&app).ok(),
     };
-    let options = options.unwrap_or_default();
     let _guard = PROJECT_LOCK.lock().await;
     if !options.progress {
         return commit(&path, &statements, &options, &dirs).await;

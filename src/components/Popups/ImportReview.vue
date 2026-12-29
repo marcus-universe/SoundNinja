@@ -52,6 +52,22 @@
       />
     </div>
 
+    <div v-if="projectStore.folderRoot" class="import-review-apply">
+      <label class="import-review-apply__label" for="import-review-place">
+        {{ $t('importReview.placeLabel') }}
+      </label>
+      <UISelect
+        v-model="place"
+        input-id="import-review-place"
+        select-class="import-review-select"
+        :aria-label="$t('importReview.placeLabel')"
+        :options="placeOptions"
+      />
+    </div>
+    <p v-if="projectStore.folderRoot" class="dialog-text import-review-hint">
+      {{ place === 'link' ? $t('importReview.placeLinkHint') : $t('importReview.placeCopyHint') }}
+    </p>
+
     <div class="flex_c_h gap1 dialog-actions import-review-actions">
       <UIButton @click="addFolder">{{ $t('importReview.addFolder') }}</UIButton>
       <UIButton @click="close">{{ $t('dialog.cancel') }}</UIButton>
@@ -61,7 +77,7 @@
 </template>
 
 <script setup>
-import { NEW_TAB_DEST, audioDisplayName, folderAudioCount, folderGroups } from '~/utils/importReview'
+import { NEW_TAB_DEST, audioDisplayName, folderAudioCount, folderGroups, importPlace } from '~/utils/importReview'
 import { pickFoldersAndPresent } from '~/utils/importDrop'
 
 const { t } = useI18n()
@@ -76,6 +92,14 @@ const showApplyAll = computed(() =>
 )
 
 const applyAllTab = ref(appStore.currentTab || 'All')
+
+// Folder project: whether what is imported is copied into the project
+// folder or linked there. Asked at every import; starts with the last answer.
+const place = importPlace
+const placeOptions = computed(() => [
+  { value: 'copy', label: t('importReview.placeCopy') },
+  { value: 'link', label: t('importReview.placeLink') },
+])
 
 const skippedMessage = computed(() => {
   const n = review.value?.skipped ?? 0
@@ -126,7 +150,9 @@ function close() {
 
 function commit() {
   if (!review.value) return
-  projectStore.commitImportReview(review.value)
+  projectStore.commitImportReview(review.value, {
+    link: !!projectStore.folderRoot && place.value === 'link',
+  })
   close()
 }
 </script>

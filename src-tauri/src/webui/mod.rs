@@ -718,6 +718,7 @@ pub(crate) fn action_allowed(store: &str, name: &str) -> bool {
                 | "setSoundTags"
                 | "toggleSoundTag"
                 | "persistSelectedTagIds"
+                | "persistSelectedFileTypes"
                 | "setSortMode"
                 | "setActiveSound"
                 | "ReturnStatusAll"

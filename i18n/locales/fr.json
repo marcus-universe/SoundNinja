@@ -21,7 +21,9 @@
     "openThemesFolder": "Ouvrir le dossier des thèmes",
     "openProjectsFolder": "Ouvrir le dossier des projets",
     "checkUpdates": "Rechercher des mises à jour",
-    "about": "À propos de Sound Ninja"
+    "about": "À propos de Sound Ninja",
+    "convertToFolder": "Convertir en projet dossier…",
+    "findDuplicates": "Rechercher les sons en double…"
   },
   "dialog": {
     "unsavedTitle": "Modifications non enregistrées",
@@ -191,7 +193,16 @@
       "stemsInstalledHint": "{model} ({size}) est prêt pour l’éditeur d’enregistrement.",
       "stemsUnavailableHint": "Cette version de Sound Ninja n’inclut pas la séparation de stems.",
       "cache": "Cache de performances",
-      "stems": "Séparation de stems"
+      "stems": "Séparation de stems",
+      "speech": "Recherche vocale",
+      "speechModel": "Modèle vocal",
+      "speechDownloading": "Téléchargement du modèle vocal…",
+      "speechRemove": "Supprimer le modèle",
+      "speechSource": "Page du modèle",
+      "speechUnavailableHint": "Cette version de Sound Ninja n’inclut pas la recherche vocale, ou ce processeur est trop ancien.",
+      "speechInstallHint": "Téléchargez {model} ({size}) pour rechercher avec le micro. Il ne fait pas partie de Sound Ninja. Tout ce que vous dites reste sur cet ordinateur.",
+      "speechInstalledHint": "{model} ({size}) est prêt. Appuyez sur le micro dans le champ de recherche et dites ce que vous cherchez. Tout reste sur cet ordinateur.",
+      "speechFailed": "Échec du téléchargement : {error}"
     },
     "audio": {
       "title": "Audio",
@@ -357,6 +368,42 @@
       "ipAddress": "Adresse IP",
       "copy": "Copier",
       "copied": "Copié"
+    },
+    "midi": {
+      "title": "MIDI",
+      "device": "Appareil MIDI",
+      "deviceHint": "Choisissez un contrôleur pour jouer des sons et piloter le lecteur.",
+      "refresh": "Actualiser",
+      "off": "Désactivé",
+      "missing": "{name} (non connecté)",
+      "noDevices": "Aucun appareil MIDI trouvé. Branchez-en un et cliquez sur « Actualiser ».",
+      "unavailable": "Cet ordinateur ne propose aucun appareil MIDI.",
+      "connected": "Connecté.",
+      "waiting": "Non connecté. Il sera utilisé dès qu’il sera branché.",
+      "last": "Dernier message :",
+      "actions": "Lecteur et onglets",
+      "actionsHint": "Cliquez sur une affectation, puis appuyez sur une touche ou bougez un fader du contrôleur. Échap annule.",
+      "sounds": "Sons",
+      "soundsHint": "Ces affectations appartiennent au projet. Vous pouvez aussi faire un clic droit sur un son et choisir « Affecter MIDI ».",
+      "addSound": "Ajouter un son…",
+      "listening": "J’écoute… appuyez sur une touche ou un pad",
+      "moveFader": "J’écoute… bougez un fader ou un bouton rotatif",
+      "pickDevice": "Choisissez d’abord un appareil MIDI, puis appuyez sur la touche pour ce son.",
+      "taken": "Cette touche a été retirée de : {name}",
+      "eventNote": "Canal {channel} · Note {note} ({number})",
+      "eventCc": "Canal {channel} · CC {number}",
+      "eventProgram": "Canal {channel} · Programme {number}",
+      "eventPitch": "Canal {channel} · Pitch bend",
+      "action": {
+        "playPause": "Lecture / pause",
+        "stopAll": "Arrêter tous les sons",
+        "loopToggle": "Répétition oui / non",
+        "masterVolume": "Volume (fader ou bouton rotatif)",
+        "volumeUp": "Augmenter le volume",
+        "volumeDown": "Baisser le volume",
+        "nextTab": "Onglet suivant",
+        "prevTab": "Onglet précédent"
+      }
     }
   },
   "project": {
@@ -404,7 +451,16 @@
     "conflictOverwrite": "Écraser",
     "conflictOverwriteHint": "Remplace le fichier sur le disque par cette version.",
     "conflictReload": "Recharger",
-    "conflictReloadHint": "Abandonne les modifications de cette fenêtre et charge le fichier du disque."
+    "conflictReloadHint": "Abandonne les modifications de cette fenêtre et charge le fichier du disque.",
+    "newInFolder": "📁 Nouveau dans un dossier…",
+    "convertTitle": "Convertir en projet dossier",
+    "convertMessage": "Le projet reçoit un dossier sounds avec un dossier par onglet, et un dossier gifs pour ses images. Vous choisissez ensuite le dossier du projet. Dans un autre dossier que le sien, le projet est converti en tant que copie et celui-ci reste tel quel.",
+    "convertCopy": "Copier les sons",
+    "convertCopyHint": "Chaque fichier son est copié dans le dossier du projet. Les originaux restent où ils sont.",
+    "convertLink": "Lier les sons",
+    "convertLinkHint": "Les fichiers son restent où ils sont. Le dossier du projet reçoit des liens vers eux.",
+    "convertAlready": "Ce projet est déjà un projet dossier.",
+    "convertTaken": "Ce dossier contient déjà un autre projet. Choisissez-en un autre."
   },
   "common": {
     "moreAbout": "En savoir plus sur {name}",
@@ -418,7 +474,8 @@
     "newProject": "Nouveau projet",
     "unknownError": "Erreur inconnue",
     "importAudioFiles": "Importer des fichiers audio",
-    "audioFiles": "Fichiers audio"
+    "audioFiles": "Fichiers audio",
+    "failedConvertProject": "Impossible de convertir le projet"
   },
   "tabs": {
     "all": "Tous",
@@ -445,7 +502,12 @@
     "fileCount": "{count} fichiers",
     "groupCount": "{count} groupes",
     "skipped": "{count} éléments ignorés",
-    "nothingToImport": "Aucun nouveau fichier audio à importer."
+    "nothingToImport": "Aucun nouveau fichier audio à importer.",
+    "placeLabel": "Ajouter au dossier du projet en tant que",
+    "placeCopy": "Copies",
+    "placeLink": "Liens",
+    "placeCopyHint": "Les fichiers sont copiés dans le dossier du projet. Les originaux restent où ils sont.",
+    "placeLinkHint": "Les fichiers restent où ils sont et le dossier du projet reçoit des liens vers eux. Un dossier qui devient un nouvel onglet est lié en entier : ce qui y est ajouté plus tard apparaît aussi."
   },
   "colorPicker": {
     "area": "Saturation et luminosité",
@@ -526,7 +588,7 @@
     "assignHotkey": "Assigner un raccourci",
     "move": "Déplacer",
     "tags": "Tags",
-    "manageTags": "Créer des tags dans le panneau de filtres",
+    "manageTags": "Créer des tags…",
     "showInFolder": "Afficher dans le dossier",
     "copyPath": "Copier le chemin du fichier",
     "replaceAudio": "Remplacer l’audio",
@@ -534,7 +596,8 @@
     "replaceAudioFailed": "Impossible de remplacer le fichier audio",
     "replaceAudioDuplicate": "Ce fichier est déjà utilisé par un autre son.",
     "volume": "Volume",
-    "loop": "Boucle"
+    "loop": "Boucle",
+    "assignMidi": "Affecter MIDI…"
   },
   "gifPicker": {
     "title": "Image de fond",
@@ -594,7 +657,9 @@
     "filterArchive": "Archive ZIP",
     "addFolder": "Ajouter un dossier",
     "chooseImage": "Choisir une image / un GIF",
-    "replaceAudio": "Remplacer l’audio"
+    "replaceAudio": "Remplacer l’audio",
+    "newProjectFolder": "Choisir un dossier pour le nouveau projet",
+    "convertProjectFolder": "Choisir le dossier du projet"
   },
   "windows": {
     "recordEditor": "Éditeur d’enregistrement",
@@ -605,7 +670,6 @@
   "navbar": {
     "search": "Rechercher",
     "clearSearch": "Effacer la recherche",
-    "filter": "Filtre",
     "import": "Importer",
     "importFolders": "Importer des dossiers",
     "selectProject": "Sélectionner un projet",
@@ -614,7 +678,7 @@
     "multiSelect": "Sélection multiple"
   },
   "filter": {
-    "title": "Filtre",
+    "title": "Filtres de recherche",
     "tags": "Tags",
     "sort": "Tri",
     "sortUser": "Ordre personnalisé",
@@ -626,7 +690,21 @@
     "tagName": "Nom du tag",
     "tagColor": "Couleur",
     "deleteTag": "Supprimer le tag",
-    "noTags": "Aucun tag"
+    "noTags": "Aucun tag",
+    "reset": "Réinitialiser",
+    "editTags": "Modifier les tags",
+    "doneEditing": "Terminé",
+    "fileTypes": "Types de fichier",
+    "suggestions": "Suggestions",
+    "active": "Filtres actifs",
+    "remove": "Retirer le filtre {name}",
+    "kindWord": "Mot",
+    "kindSound": "Son",
+    "kindTag": "Tag",
+    "kindType": "Type de fichier",
+    "none": "Aucun son ne correspond à la recherche et aux filtres.",
+    "noneOnTab": "Aucun résultat dans cet onglet.",
+    "showInAll": "Afficher tous les résultats ({count})"
   },
   "updater": {
     "titleChecking": "Recherche de mises à jour",
@@ -774,5 +852,31 @@
     "audio": "Stockage des fichiers audio…",
     "images": "Stockage des images…",
     "finalizing": "Finalisation…"
+  },
+  "folderProject": {
+    "unreadable": "Le dossier des sons de ce projet est illisible. Le tableau reste tel quel et sera de nouveau synchronisé dès que le dossier sera revenu.",
+    "failed": "Tout n’a pas pu être effectué dans le dossier du projet."
+  },
+  "speech": {
+    "start": "Rechercher à la voix",
+    "stop": "Arrêter l’écoute",
+    "listening": "J’écoute…",
+    "thinking": "Reconnaissance…",
+    "nothing": "Rien entendu",
+    "failed": "Échec de la recherche vocale : {error}"
+  },
+  "duplicates": {
+    "title": "Sons en double",
+    "searching": "Comparaison des fichiers…",
+    "none": "Aucun son n’est en double dans ce projet.",
+    "intro": "Ces fichiers sont identiques. Choisissez le bouton à garder. Il apparaîtra dans tous les onglets et groupes des autres et reprendra leurs tags et raccourcis.",
+    "group": "{count} fichiers identiques, {size} chacun",
+    "keep": "Bouton à garder",
+    "stays": "gardé",
+    "result": "Boutons en moins : {count}. Espace gagné : {size}.",
+    "toTrash": "Les fichiers en trop vont dans la corbeille du dossier du projet.",
+    "onDisk": "Les fichiers en trop restent sur le disque ; seuls le tableau et le fichier du projet sont allégés.",
+    "merge": "Fusionner",
+    "failed": "Impossible de comparer les fichiers : {error}"
   }
 }

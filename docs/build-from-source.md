@@ -15,6 +15,8 @@ npm run tauri:serve  # hot-reload desktop app
 npm run tauri:build
 ```
 
+`tauri:serve` and `tauri:build` leave out stem separation and voice search. The releases have both: `npm run tauri:serve:full` and `npm run tauri:build:full`. Voice search compiles [whisper.cpp](https://github.com/ggml-org/whisper.cpp), which needs [CMake](https://cmake.org/), a C++ compiler and libclang (Linux: `cmake g++ libclang-dev`; macOS: `brew install cmake`; Windows: CMake comes with the Visual Studio C++ tools, libclang with `setup:asio`). Neither model is part of the build; the app downloads them on request.
+
 Linux and macOS stop there. They use PipeWire/PulseAudio (Linux) or Core Audio (macOS). **Do not run `setup:asio` on those platforms** — ASIO is a Windows host API.
 
 ## Linux

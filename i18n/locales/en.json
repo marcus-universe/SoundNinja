@@ -21,7 +21,9 @@
     "openThemesFolder": "Open Themes Folder",
     "openProjectsFolder": "Open Projects Folder",
     "checkUpdates": "Check for Updates",
-    "about": "About Sound Ninja"
+    "about": "About Sound Ninja",
+    "convertToFolder": "Convert to Folder Project…",
+    "findDuplicates": "Find Duplicate Sounds…"
   },
   "dialog": {
     "unsavedTitle": "Unsaved changes",
@@ -191,7 +193,16 @@
       "stemsInstalledHint": "{model} ({size}) is ready for the Record Editor.",
       "stemsUnavailableHint": "This version of Sound Ninja does not include stem separation.",
       "cache": "Performance cache",
-      "stems": "Stem separation"
+      "stems": "Stem separation",
+      "speech": "Voice search",
+      "speechModel": "Speech model",
+      "speechDownloading": "Downloading speech model…",
+      "speechRemove": "Remove model",
+      "speechSource": "Model page",
+      "speechUnavailableHint": "This version of Sound Ninja does not include voice search, or this processor is too old for it.",
+      "speechInstallHint": "Download {model} ({size}) to search with the microphone. It is not part of Sound Ninja. Everything you say stays on this computer.",
+      "speechInstalledHint": "{model} ({size}) is ready. Press the microphone in the search field and say what you are looking for. Everything stays on this computer.",
+      "speechFailed": "The download failed: {error}"
     },
     "audio": {
       "title": "Audio",
@@ -357,6 +368,42 @@
       "ipAddress": "IP address",
       "copy": "Copy",
       "copied": "Copied"
+    },
+    "midi": {
+      "title": "MIDI",
+      "device": "MIDI device",
+      "deviceHint": "Choose a controller to play sounds and work the player with it.",
+      "refresh": "Refresh",
+      "off": "Off",
+      "missing": "{name} (not connected)",
+      "noDevices": "No MIDI device found. Connect one and press Refresh.",
+      "unavailable": "This computer offers no MIDI devices.",
+      "connected": "Connected.",
+      "waiting": "Not connected. It is used as soon as it is plugged in.",
+      "last": "Last message:",
+      "actions": "Player and tabs",
+      "actionsHint": "Click a binding, then press a key or move a fader on the controller. Escape cancels.",
+      "sounds": "Sounds",
+      "soundsHint": "These bindings belong to the project. You can also right-click a sound and choose Set MIDI.",
+      "addSound": "Add a sound…",
+      "listening": "Listening… press a key or pad",
+      "moveFader": "Listening… move a fader or knob",
+      "pickDevice": "Choose a MIDI device first, then press the key for this sound.",
+      "taken": "This key was taken away from: {name}",
+      "eventNote": "Ch. {channel} · Note {note} ({number})",
+      "eventCc": "Ch. {channel} · CC {number}",
+      "eventProgram": "Ch. {channel} · Program {number}",
+      "eventPitch": "Ch. {channel} · Pitch bend",
+      "action": {
+        "playPause": "Play / pause",
+        "stopAll": "Stop all sounds",
+        "loopToggle": "Repeat on / off",
+        "masterVolume": "Volume (fader or knob)",
+        "volumeUp": "Volume up",
+        "volumeDown": "Volume down",
+        "nextTab": "Next tab",
+        "prevTab": "Previous tab"
+      }
     }
   },
   "project": {
@@ -404,7 +451,16 @@
     "conflictOverwrite": "Overwrite",
     "conflictOverwriteHint": "Replaces the file on disk with this version.",
     "conflictReload": "Reload",
-    "conflictReloadHint": "Drops the changes in this window and loads the file from disk."
+    "conflictReloadHint": "Drops the changes in this window and loads the file from disk.",
+    "newInFolder": "📁 New in folder…",
+    "convertTitle": "Convert to folder project",
+    "convertMessage": "The project gets a sounds folder with one folder per tab, and a gifs folder for its images. Next you choose the project folder. In a folder other than its own the project is converted as a copy, and this one stays as it is.",
+    "convertCopy": "Copy the sounds",
+    "convertCopyHint": "Every sound file is copied into the project folder. The originals stay where they are.",
+    "convertLink": "Link the sounds",
+    "convertLinkHint": "The sound files stay where they are. The project folder gets links to them.",
+    "convertAlready": "This project is a folder project already.",
+    "convertTaken": "This folder already holds another project. Choose a different one."
   },
   "common": {
     "moreAbout": "More about {name}",
@@ -418,7 +474,8 @@
     "newProject": "New Project",
     "unknownError": "Unknown error",
     "importAudioFiles": "Import Audio Files",
-    "audioFiles": "Audio Files"
+    "audioFiles": "Audio Files",
+    "failedConvertProject": "Failed to convert the project"
   },
   "tabs": {
     "all": "All",
@@ -445,7 +502,12 @@
     "fileCount": "{count} files",
     "groupCount": "{count} groups",
     "skipped": "{count} items skipped",
-    "nothingToImport": "No new audio files to import."
+    "nothingToImport": "No new audio files to import.",
+    "placeLabel": "Add to the project folder as",
+    "placeCopy": "Copies",
+    "placeLink": "Links",
+    "placeCopyHint": "The files are copied into the project folder. The originals stay where they are.",
+    "placeLinkHint": "The files stay where they are, and the project folder gets links to them. A folder that becomes a new tab is linked as a whole: what is added to it later shows up too."
   },
   "colorPicker": {
     "area": "Saturation and brightness",
@@ -526,7 +588,7 @@
     "assignHotkey": "Assign hotkey",
     "move": "Move",
     "tags": "Tags",
-    "manageTags": "Create tags in the filter panel",
+    "manageTags": "Create tags…",
     "showInFolder": "Show in folder",
     "copyPath": "Copy file path",
     "replaceAudio": "Replace audio",
@@ -534,7 +596,8 @@
     "replaceAudioFailed": "Could not replace the audio file",
     "replaceAudioDuplicate": "That file is already used by another sound.",
     "volume": "Volume",
-    "loop": "Loop"
+    "loop": "Loop",
+    "assignMidi": "Set MIDI…"
   },
   "gifPicker": {
     "title": "Background image",
@@ -594,7 +657,9 @@
     "filterArchive": "ZIP archive",
     "addFolder": "Add Folder",
     "chooseImage": "Choose Image or GIF",
-    "replaceAudio": "Replace Audio"
+    "replaceAudio": "Replace Audio",
+    "newProjectFolder": "Choose a Folder for the New Project",
+    "convertProjectFolder": "Choose the Project Folder"
   },
   "windows": {
     "recordEditor": "Record Editor",
@@ -605,7 +670,6 @@
   "navbar": {
     "search": "Search",
     "clearSearch": "Clear search",
-    "filter": "Filter",
     "import": "Import",
     "importFolders": "Import folders",
     "selectProject": "Select project",
@@ -614,7 +678,7 @@
     "multiSelect": "Multi-select"
   },
   "filter": {
-    "title": "Filter",
+    "title": "Search filters",
     "tags": "Tags",
     "sort": "Sort",
     "sortUser": "Custom order",
@@ -626,7 +690,21 @@
     "tagName": "Tag name",
     "tagColor": "Color",
     "deleteTag": "Delete tag",
-    "noTags": "No tags yet"
+    "noTags": "No tags yet",
+    "reset": "Reset",
+    "editTags": "Edit tags",
+    "doneEditing": "Done",
+    "fileTypes": "File types",
+    "suggestions": "Suggestions",
+    "active": "Active filters",
+    "remove": "Remove filter {name}",
+    "kindWord": "Word",
+    "kindSound": "Sound",
+    "kindTag": "Tag",
+    "kindType": "File type",
+    "none": "No sound matches the search and the filters.",
+    "noneOnTab": "No match on this tab.",
+    "showInAll": "Show all matches ({count})"
   },
   "updater": {
     "titleChecking": "Checking for updates",
@@ -774,5 +852,31 @@
     "audio": "Storing sound files…",
     "images": "Storing images…",
     "finalizing": "Finishing…"
+  },
+  "folderProject": {
+    "unreadable": "The sounds folder of this project cannot be read. The board stays as it is and is synced again once the folder is back.",
+    "failed": "Not everything could be carried out in the project folder."
+  },
+  "speech": {
+    "start": "Search by voice",
+    "stop": "Stop listening",
+    "listening": "Listening…",
+    "thinking": "Recognizing…",
+    "nothing": "Nothing heard",
+    "failed": "Voice search failed: {error}"
+  },
+  "duplicates": {
+    "title": "Duplicate sounds",
+    "searching": "Comparing files…",
+    "none": "No sound is in this project twice.",
+    "intro": "These files are identical. Choose which button stays. It appears in every tab and group of the others and takes over their tags and shortcuts.",
+    "group": "{count} identical files, {size} each",
+    "keep": "Button that stays",
+    "stays": "stays",
+    "result": "Buttons removed: {count}. Space saved: {size}.",
+    "toTrash": "The extra files go to the trash of the project folder.",
+    "onDisk": "The extra files stay on the disk, so this only tidies the board and the project file.",
+    "merge": "Merge",
+    "failed": "The files could not be compared: {error}"
   }
 }

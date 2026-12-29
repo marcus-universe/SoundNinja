@@ -30,10 +30,12 @@ export const SETTINGS_SUBTABS: Readonly<Record<string, readonly SettingsSubtab[]
     { id: 'behavior', label: 'settings.controls.behavior' },
     { id: 'hotkeys', label: 'settings.hotkeys.actions' },
     { id: 'soundHotkeys', label: 'settings.hotkeys.triggers' },
+    { id: 'midi', label: 'settings.midi.title', desktopOnly: true },
   ],
   performance: [
     { id: 'cache', label: 'settings.performance.cache' },
     { id: 'stems', label: 'settings.performance.stems', desktopOnly: true },
+    { id: 'speech', label: 'settings.performance.speech', desktopOnly: true },
   ],
 }
 

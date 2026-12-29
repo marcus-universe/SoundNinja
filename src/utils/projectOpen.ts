@@ -284,6 +284,8 @@ export interface OpenFlowOptions {
   discardEdits?: boolean
   /** The path is that of a new project: no file there is expected, not an error. */
   create?: boolean
+  /** With `create`: the new project keeps its tabs and sounds as folders and files next to it. */
+  folder?: boolean
 }
 
 /**
@@ -367,7 +369,11 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
       return false
     }
     try {
-      await projectStore.openProject(target, { create: !!opts.create, discardEdits: discard })
+      await projectStore.openProject(target, {
+        create: !!opts.create,
+        discardEdits: discard,
+        ...(opts.folder ? { folder: true } : {}),
+      })
       break
     } catch (e) {
       if (isEditedDuringOpen(e) && attempt < OPEN_ATTEMPTS) continue
@@ -419,4 +425,71 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
   await projectStore.validateSoundPaths()
   if (projectStore.missingPaths.length) appStore.setRelinkActive(true)
   return true
+}
+
+/**
+ * "New project": asks for a folder and makes it a folder project, with the
+ * project file, `sounds` and `gifs` in it. Sounds that are in its `sounds`
+ * folder already show up on the board. A folder that holds a project is
+ * opened as that project; nothing in it is replaced.
+ *
+ * Returns false when the user cancelled. Throws like `openProjectFlow`.
+ */
+export async function newProjectInFolderFlow(startIn?: string): Promise<boolean> {
+  const { pickProjectFolder, projectFilesIn } = await import('~/utils/projects')
+  const folder = await pickProjectFolder(startIn)
+  if (!folder) return false
+  const candidates = projectFilesIn(folder)
+  for (const file of candidates) {
+    const found = await inspectProject(file)
+    if (found.exists && !found.isNew) return openProjectFlow(file)
+  }
+  return openProjectFlow(candidates[0]!, { create: true, folder: true })
+}
+
+/**
+ * "Convert to folder project": asks how the sounds get into the project
+ * folder (copied or linked) and which folder that is, starting at the one
+ * the project is in. That folder converts the project where it is; any other
+ * gets a converted copy and leaves this project alone.
+ *
+ * Returns what to pass to `saveAs`, or null when there is nothing to do: the
+ * user cancelled, or was told why it cannot be done.
+ */
+export async function askConvertToFolder(): Promise<{ target: string; link: boolean } | null> {
+  const projectStore = useProjectStore()
+  const appStore = useAppStore()
+  const src = projectStore.currentProjectPath
+  if (!src) return null
+  if (projectStore.projectMeta.folderSync) {
+    appStore.setErrorActive(tt('project.convertAlready'))
+    return null
+  }
+  const choice = await appStore.askChoice({
+    title: tt('project.convertTitle'),
+    message: tt('project.convertMessage'),
+    cancelId: 'cancel',
+    choices: [
+      { id: 'copy', label: tt('project.convertCopy'), hint: tt('project.convertCopyHint') },
+      { id: 'link', label: tt('project.convertLink'), hint: tt('project.convertLinkHint') },
+      { id: 'cancel', label: tt('dialog.cancel') },
+    ],
+  })
+  if (choice !== 'copy' && choice !== 'link') return null
+  const { pickProjectFolder, projectFilesIn } = await import('~/utils/projects')
+  const folder = await pickProjectFolder(dirOf(src), tt('native.convertProjectFolder'))
+  if (!folder) return null
+  // The dialog may hand the folder back with a separator at its end.
+  const own = sameFilePath(folder.replace(/[\\/]+$/, ''), dirOf(src).replace(/[\\/]+$/, ''))
+  if (own) return { target: src, link: choice === 'link' }
+  const candidates = projectFilesIn(folder)
+  for (const file of candidates) {
+    const found = await inspectProject(file)
+    // Never over someone else's project: Save As is there for that.
+    if (found.exists && !found.isNew) {
+      appStore.setErrorActive(tt('project.convertTaken'))
+      return null
+    }
+  }
+  return { target: candidates[0]!, link: choice === 'link' }
 }

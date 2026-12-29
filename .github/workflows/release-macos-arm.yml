@@ -39,6 +39,6 @@ jobs:
       runner: macos-latest
       rust_targets: aarch64-apple-darwin
       cache_key: macos-arm64
-      args: "--target aarch64-apple-darwin --bundles dmg -- --features stems"
+      args: "--target aarch64-apple-darwin --bundles dmg -- --features stems,speech"
       kind: macos-arm
     secrets: inherit

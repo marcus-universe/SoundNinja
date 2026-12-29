@@ -19,9 +19,10 @@
  * What a queued operation does to the project. The queue treats all kinds
  * alike; the name is for listeners (`onProjectOp`), which show a save
  * differently from an open. `media` stores a button image in the project
- * file; `restore` puts a backup in place of a damaged file.
+ * file; `restore` puts a backup in place of a damaged file; `sync` brings a
+ * folder project and its folder together.
  */
-export type ProjectOpKind = 'open' | 'save' | 'saveAs' | 'discard' | 'import' | 'restore' | 'media'
+export type ProjectOpKind = 'open' | 'save' | 'saveAs' | 'discard' | 'import' | 'restore' | 'media' | 'sync'
 
 let tail: Promise<unknown> = Promise.resolve()
 let queued = 0

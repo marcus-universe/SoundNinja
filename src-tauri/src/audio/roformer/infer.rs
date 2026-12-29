@@ -28,7 +28,7 @@ fn emit_progress(app: &AppHandle, stage: &str, percent: f32, message: &str) {
 }
 
 /// Builds the session from the model's bytes, which the caller has checked.
-/// Not from the file: see [`super::read_verified_model`].
+/// Not from the file: see [`crate::modelfile::ModelFile::read_verified`].
 fn load_session(model: &[u8]) -> Result<Session, String> {
     Session::builder()
         .map_err(|e| e.to_string())?
@@ -47,7 +47,7 @@ fn get_or_load_session(app: &AppHandle) -> Result<(), String> {
     }
     emit_progress(app, "load", 0.0, "Loading ONNX model…");
     // Nothing but the published file goes into the runtime.
-    let model = super::read_verified_model(&path)?;
+    let model = super::MODEL.read_verified(&path)?;
     *guard = Some(load_session(&model)?);
     emit_progress(app, "load", 100.0, "Model loaded");
     Ok(())

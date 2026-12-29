@@ -222,10 +222,18 @@ fn resolve_paths(
     }
 
     let library = library_dir(app).ok();
+    // A folder project keeps its images in `gifs` next to the project file.
+    let beside = crate::foldersync::gifs_dir_of(project_db).filter(|dir| dir.is_dir());
+    // `tauri.conf.json` opens only the cache to the webview. A folder that is
+    // not opened here gives a button with a broken picture and no error.
+    for dir in [&library, &beside].into_iter().flatten() {
+        let _ = app.asset_protocol_scope().allow_directory(dir, false);
+    }
     let mut out = Vec::with_capacity(wanted.len());
     let mut missing: Vec<&str> = Vec::new();
     for id in &wanted {
         let hit = hit_on_disk(&dir, id)
+            .or_else(|| beside.as_deref().and_then(|lib| hit_on_disk(lib, id)))
             .or_else(|| library.as_deref().and_then(|lib| hit_on_disk(lib, id)));
         match hit {
             Some(entry) => out.push(entry),

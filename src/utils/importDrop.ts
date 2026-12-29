@@ -134,8 +134,9 @@ function addLooseFilesToAll(files: ScannedAudioFile[]) {
  * board.
  *
  * Loose files go straight onto "All" when there are no folders among them,
- * the project has no tabs and no review is open. Otherwise the import review
- * opens; a review already open gets the new rows added.
+ * the project has no tabs and no review is open. Otherwise, and always in a
+ * folder project, the import review opens; a review already open gets the
+ * new rows added.
  *
  * Does not throw. A failed scan, or one that found nothing to import, sets
  * the app's error message.
@@ -161,7 +162,9 @@ export async function presentImportPaths(paths: string[]) {
 
   const namedTabs = projectStore.configFile.tabList ?? []
   const reviewOpen = !!appStore.importReview
-  if (!scan.folders.length && namedTabs.length === 0 && !reviewOpen) {
+  // A folder project asks every time whether the files are copied into its
+  // folder or linked, and that question is in the review.
+  if (!scan.folders.length && namedTabs.length === 0 && !reviewOpen && !projectStore.folderRoot) {
     addLooseFilesToAll(scan.files)
     return
   }
