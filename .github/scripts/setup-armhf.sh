@@ -31,10 +31,13 @@ if [[ -f /etc/apt/sources.list ]]; then
   sudo sed -i -E 's/^deb-src /# deb-src /' /etc/apt/sources.list
 fi
 
+# No -security suite here: ports can carry a newer security build than the amd64
+# archive, and multiarch libraries (libsqlite3-0) must have the same version on
+# both architectures. Security fixes reach -updates as well.
 sudo tee /etc/apt/sources.list.d/armhf-ports.sources >/dev/null <<EOF
 Types: deb
 URIs: http://ports.ubuntu.com/ubuntu-ports
-Suites: ${codename} ${codename}-updates ${codename}-security
+Suites: ${codename} ${codename}-updates
 Components: main universe restricted multiverse
 Architectures: armhf
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
