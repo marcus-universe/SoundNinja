@@ -25,23 +25,33 @@
     "items": {
       "tabs": {
         "title": "Sounds organisieren",
-        "description": "Riesenbibliothek? Tabs färben, benannte Gruppen nesten, Tags drauf, Filter zack."
+        "description": "Riesenbibliothek? Tabs färben, Gruppen nebeneinander stellen, zuklappen, was gerade stört, Tags drauf, Filter zack."
       },
       "search": {
         "title": "Tippen oder einfach sagen",
         "description": "Vorschläge aus deiner eigenen Sammlung beim Tippen, Filter für Tags und Dateitypen und eine Sprachsuche, die auf deinem Computer läuft."
       },
-      "midi": {
-        "title": "Zum Anfassen: MIDI",
-        "description": "Sounds auf Pads, Lautstärke auf den Fader. Rechtsklick auf den Sound, Taste drücken, fertig."
+      "remote": {
+        "title": "Steuern, von wo du willst",
+        "description": "Dein Handy als zweites Board, ein Stream Deck mit Namen und Farben in Echtzeit, Pads und Fader oder dein eigenes Skript.",
+        "ways": {
+          "browser": "Handy oder Tablet im Browser",
+          "companion": "Stream Deck mit Bitfocus Companion",
+          "midi": "MIDI-Pads, -Tasten und -Fader",
+          "hotkeys": "Globale Hotkeys",
+          "api": "HTTP- und WebSocket-API"
+        },
+        "setup": "Fernsteuerung einrichten",
+        "setupMidi": "MIDI einrichten",
+        "alt": "Ein Sound-Ninja-Board am Computer und dasselbe Board im Browser eines Handys"
       },
       "folders": {
         "title": "Dein Board ist ein Ordner",
-        "description": "Dateien in einen Ordner legen, und sie sind auf dem Board. Tabs sind Ordner, Gruppen sind Unterordner. Leicht zu sichern, leicht zu teilen."
+        "description": "Jedes Projekt ist ein Ordner. Dateien hineinlegen, und sie sind auf dem Board. Tabs sind Ordner, Gruppen sind Unterordner. Leicht zu sichern, leicht zu teilen."
       },
       "themes": {
-        "title": "Eigene Themes",
-        "description": "Im Theme Creator ein Look bauen — Farben, Layouts und Profile für Desktop, Stream oder VR."
+        "title": "Zieh es an, wie du magst",
+        "description": "Acht Themes sind dabei. Oder bau dir im Theme Creator dein eigenes, mit Farben, Layouts und Profilen für Desktop, Stream oder VR."
       },
       "recording": {
         "title": "Neue Sounds aufnehmen",
@@ -56,6 +66,16 @@
         "description": "GPL-3.0. Forken, remixen, raushauen. Kein Paywall. Keine Telemetrie. Der Ninja bleibt in deiner Hand.",
         "licenseLink": "LICENSE ansehen"
       }
+    },
+    "themeCarousel": {
+      "carousel": "Karussell",
+      "slideRole": "Folie",
+      "label": "Eingebaute Themes",
+      "track": "Themes, seitlich scrollen",
+      "previous": "Vorheriges Theme",
+      "next": "Nächstes Theme",
+      "slide": "{name}, {index} von {total}",
+      "alt": "Dasselbe Board im Theme {name}"
     }
   },
   "cta": {

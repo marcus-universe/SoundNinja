@@ -25,23 +25,33 @@
     "items": {
       "tabs": {
         "title": "Organise tes sons",
-        "description": "Énorme bibliothèque ? Colorie les onglets, nidifie des groupes nommés, plaque des tags, filtre en un clin d’œil."
+        "description": "Énorme bibliothèque ? Colorie les onglets, aligne les groupes côte à côte, replie ce qui gêne, plaque des tags, filtre en un clin d’œil."
       },
       "search": {
         "title": "Tape-le. Ou dis-le.",
         "description": "Des suggestions de ta propre bibliothèque pendant la saisie, des filtres par tag et type de fichier, et une recherche vocale qui tourne sur ton ordinateur."
       },
-      "midi": {
-        "title": "Du concret : MIDI",
-        "description": "Des sons sur les pads, le volume sur un fader. Clic droit sur un son, une touche, c’est fait."
+      "remote": {
+        "title": "Pilote-le d’où tu veux",
+        "description": "Ton téléphone en deuxième board, un Stream Deck avec noms et couleurs en direct, des pads et des faders, ou ton propre script.",
+        "ways": {
+          "browser": "Téléphone ou tablette dans le navigateur",
+          "companion": "Stream Deck avec Bitfocus Companion",
+          "midi": "Pads, touches et faders MIDI",
+          "hotkeys": "Raccourcis globaux",
+          "api": "API HTTP et WebSocket"
+        },
+        "setup": "Configurer le contrôle à distance",
+        "setupMidi": "Configurer le MIDI",
+        "alt": "Un board Sound Ninja sur l’ordinateur et le même board dans le navigateur d’un téléphone"
       },
       "folders": {
         "title": "Ton board est un dossier",
-        "description": "Dépose des fichiers dans un dossier, ils sont sur le board. Les onglets sont des dossiers, les groupes des sous-dossiers. Facile à sauvegarder, facile à partager."
+        "description": "Chaque projet est un dossier. Dépose des fichiers dedans, ils sont sur le board. Les onglets sont des dossiers, les groupes des sous-dossiers. Facile à sauvegarder, facile à partager."
       },
       "themes": {
-        "title": "Thèmes perso",
-        "description": "Crée un look dans le Theme Creator — couleurs, layouts et profils pour bureau, stream ou VR."
+        "title": "Change-lui de look",
+        "description": "Huit thèmes sont intégrés. Ou crée le tien dans le Theme Creator, avec couleurs, layouts et profils pour bureau, stream ou VR."
       },
       "recording": {
         "title": "Enregistrer des sons",
@@ -56,6 +66,16 @@
         "description": "GPL-3.0. Forke, remix, envoie. Pas de paywall. Pas de télémétrie. Le ninja reste dans tes mains.",
         "licenseLink": "Voir la LICENSE"
       }
+    },
+    "themeCarousel": {
+      "carousel": "carrousel",
+      "slideRole": "diapositive",
+      "label": "Thèmes intégrés",
+      "track": "Thèmes, à faire défiler sur le côté",
+      "previous": "Thème précédent",
+      "next": "Thème suivant",
+      "slide": "{name}, {index} sur {total}",
+      "alt": "Le même board avec le thème {name}"
     }
   },
   "cta": {

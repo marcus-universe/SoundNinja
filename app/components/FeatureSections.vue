@@ -1,16 +1,25 @@
 <script setup lang="ts">
 const { t } = useI18n()
+const localePath = useLocalePath()
 
-// Each with a picture in `public/screenshots`.
+// Each with a picture in `public/screenshots`; the themes have a carousel.
 const FEATURES = {
   tabs: 'tabs.webp',
   search: 'search.webp',
-  midi: 'midi.webp',
+  remote: 'remote.webp',
   folders: 'folders.webp',
-  themes: 'themes.webp',
+  themes: null,
   recording: 'recording.webp',
   performance: 'performance.webp',
   opensource: 'opensource.svg',
+}
+
+const REMOTE_WAYS = {
+  browser: 'ri:smartphone-line',
+  companion: 'ri:layout-grid-fill',
+  midi: 'ri:sound-module-line',
+  hotkeys: 'ri:keyboard-box-line',
+  api: 'ri:code-s-slash-line',
 }
 
 const LICENSE_URL =
@@ -21,7 +30,8 @@ const features = computed(() =>
     key,
     title: t(`features.items.${key}.title`),
     description: t(`features.items.${key}.description`),
-    image: `/screenshots/${file}`,
+    image: file && `/screenshots/${file}`,
+    alt: t(key === 'remote' ? 'features.items.remote.alt' : `features.items.${key}.title`),
     imageRight: index % 2 === 0,
     licenseLink:
       key === 'opensource' ? t('features.items.opensource.licenseLink') : null,
@@ -40,7 +50,19 @@ const features = computed(() =>
       :key="feature.key"
       class="px-4 py-16 first:pt-8 sm:px-6 sm:py-20 sm:first:pt-10"
     >
+      <div v-if="!feature.image" class="mx-auto max-w-6xl">
+        <div class="mx-auto max-w-2xl text-center">
+          <h3 class="text-2xl font-extrabold text-primary sm:text-3xl">
+            {{ feature.title }}
+          </h3>
+          <p class="mt-3 text-base text-ink/80 sm:text-lg">
+            {{ feature.description }}
+          </p>
+        </div>
+        <ThemeCarousel class="-mx-4 mt-8 sm:mx-0" />
+      </div>
       <div
+        v-else
         class="mx-auto grid max-w-6xl items-center gap-8 md:grid-cols-2 md:gap-12 lg:gap-16"
       >
         <div
@@ -53,6 +75,29 @@ const features = computed(() =>
           <p class="mt-3 text-base text-ink/80 sm:text-lg">
             {{ feature.description }}
           </p>
+          <template v-if="feature.key === 'remote'">
+            <ul class="mt-5 space-y-2.5">
+              <li
+                v-for="(icon, way) in REMOTE_WAYS"
+                :key="way"
+                class="flex items-center gap-3 font-semibold text-ink/90"
+              >
+                <Icon :name="icon" class="shrink-0 text-xl text-primary" aria-hidden="true" />
+                {{ t(`features.items.remote.ways.${way}`) }}
+              </li>
+            </ul>
+            <p class="mt-6 flex flex-wrap gap-x-6 gap-y-2">
+              <NuxtLink
+                v-for="(label, page) in { 'remote-control': 'setup', midi: 'setupMidi' }"
+                :key="page"
+                :to="localePath(`/docs/${page}`)"
+                class="inline-flex items-center gap-1 font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                {{ t(`features.items.remote.${label}`) }}
+                <span aria-hidden="true">→</span>
+              </NuxtLink>
+            </p>
+          </template>
           <a
             v-if="feature.licenseLink"
             :href="LICENSE_URL"
@@ -71,7 +116,7 @@ const features = computed(() =>
         >
           <AppShot
             :src="feature.image"
-            :alt="feature.title"
+            :alt="feature.alt"
             :width="1280"
             :height="720"
           />

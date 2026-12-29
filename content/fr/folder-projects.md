@@ -23,13 +23,19 @@ Copie un fichier audio dans le dossier d’un onglet, et son bouton apparaît. R
 
 **Fichier → Nouveau projet** demande un dossier et le prépare.
 
-## Convertir un projet existant
+## Projets d’anciennes versions
 
-1. Ouvre le projet et choisis **Fichier → Convertir en projet dossier**.
-2. Copie les sons dans le projet, ou crée des liens. Dans les deux cas, tes fichiers d’origine ne sont pas déplacés.
-3. Choisis le dossier. Si ce n’est pas celui du projet, tu obtiens une copie et l’ancien projet reste tel quel.
+Chaque projet a maintenant son propre dossier. Quand tu ouvres un projet d’une ancienne version, l’app demande une seule fois :
 
-![La fenêtre demande s’il faut copier ou lier les sons](/docs/convert.webp)
+1. Choisis le nom et l’emplacement du dossier.
+2. Copie les sons dedans (**Copier**), ou laisse-les où ils sont avec des liens (**Lier**). La fenêtre indique la place que prend une copie.
+3. Appuie sur **Créer le dossier**.
+
+L’ancien fichier de projet et tes sons d’origine restent tels quels. Si tu rouvres l’ancien fichier, l’app propose le dossier qui existe déjà.
+
+![La fenêtre demande le nom du dossier et s’il faut copier ou lier les sons](/docs/convert.webp)
+
+**Fichier → Enregistrer sous** crée aussi un dossier, avec tous les sons et toutes les images. **Édition → Ouvrir le dossier du projet** montre le dossier du projet ouvert.
 
 ## Liens
 

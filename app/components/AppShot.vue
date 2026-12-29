@@ -14,8 +14,12 @@ const props = withDefaults(
     height?: number
     /** For the picture at the top of the page. */
     eager?: boolean
+    /** False for a picture that waits its turn, as in `ThemeCarousel`: it shows its first frame. */
+    active?: boolean
+    /** Whether it has a pause button of its own. */
+    control?: boolean
   }>(),
-  { width: 1600, height: 900, eager: false },
+  { width: 1600, height: 900, eager: false, active: true, control: true },
 )
 
 const { t } = useI18n()
@@ -28,35 +32,23 @@ const loop = computed(() => SHOT_LOOPS[props.src])
 const root = useTemplateRef<HTMLElement>('root')
 const video = useTemplateRef<HTMLVideoElement>('video')
 
-/** What was chosen with a button. Counts for all pictures of the site. */
-const chosen = useState<boolean | null>('shot-loops-chosen', () => null)
+const { chosen, wanted } = useMotionChoice()
 const supported = ref(false)
-const calm = ref(false)
 const inView = ref(false)
 /** The browser did not let the loop start by itself (iOS in low power mode). */
 const refused = ref(false)
 /** The first frame is there, the loop can cover the picture. */
 const shown = ref(false)
 
-const wanted = computed(() => chosen.value ?? !calm.value)
 const moving = computed(() => wanted.value && !refused.value)
 // Stays loaded after the first time, so that it goes on where it stopped.
 const loaded = ref(false)
 
 let observer: IntersectionObserver | undefined
-let motion: MediaQueryList | undefined
-
-function readMotion() {
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-  calm.value = Boolean(motion?.matches || connection?.saveData)
-}
 
 onMounted(() => {
   if (!loop.value || !root.value) return
   if (!document.createElement('video').canPlayType('video/webm; codecs="vp9"')) return
-  motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  readMotion()
-  motion.addEventListener('change', readMotion)
   supported.value = true
   observer = new IntersectionObserver(
     (entries) => {
@@ -69,16 +61,19 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   observer?.disconnect()
-  motion?.removeEventListener('change', readMotion)
 })
 
 watch(
-  [inView, moving, video],
+  [inView, moving, video, () => props.active],
   async () => {
-    if (inView.value && moving.value) loaded.value = true
+    const plays = inView.value && moving.value && props.active
+    if (plays) loaded.value = true
     const el = video.value
     if (!el) return
-    if (!inView.value || !moving.value) return el.pause()
+    if (!props.active) shown.value = false
+    if (!plays) return el.pause()
+    // Back in turn: from the first frame, which is the picture underneath.
+    if (!shown.value) el.currentTime = 0
     el.muted = true
     try {
       await el.play()
@@ -115,7 +110,7 @@ function toggle() {
       :src="url(loop)"
       :width="width"
       :height="height"
-      class="absolute inset-0 h-full w-full"
+      class="absolute inset-0 h-full w-full transition-opacity duration-200"
       :class="shown ? 'opacity-100' : 'opacity-0'"
       muted
       loop
@@ -125,11 +120,11 @@ function toggle() {
       preload="auto"
       aria-hidden="true"
       tabindex="-1"
-      @playing="shown = true"
+      @playing="shown = active"
       @error="supported = false"
     />
     <button
-      v-if="supported"
+      v-if="supported && control"
       type="button"
       class="shot-toggle"
       :aria-label="t(moving ? 'common.pauseMotion' : 'common.playMotion')"

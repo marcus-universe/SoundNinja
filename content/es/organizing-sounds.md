@@ -20,16 +20,19 @@ Las transiciones de pestaña están en **Ajustes → Apariencia → Interfaz**: 
 
 ## Grupos
 
-Desde la v0.5.3, los separadores pueden convertirse en grupos con nombre:
+Un grupo es un marco con nombre para los sonidos que van juntos.
 
-- Añadir, renombrar o quitar un grupo desde el menú contextual
-- Arrastra la cabecera del grupo — los hijos se mueven con ella
-- Suelta sonidos dentro o fuera de un grupo
-- Define color de borde, color del nombre y alineación de botones (o usa el valor por defecto de la pestaña)
+- Clic derecho en el espacio vacío del tablero para **Añadir grupo**. Clic derecho en su nombre para renombrarlo, colorearlo o quitarlo.
+- Arrastra un grupo por su nombre y sus sonidos se mueven con él. Suelta sonidos dentro o sácalos.
+- Define el color del borde, del nombre y del fondo y la alineación de los botones, o usa el valor por defecto de la pestaña.
 
-Sigue pudiendo añadir un **Separador** simple si solo necesitas un corte visual.
+### Uno al lado del otro
 
-Clic derecho en el espacio vacío del tablero para **Añadir grupo**.
+Tira del borde derecho de un grupo para estrecharlo. Los demás grupos llenan el espacio de al lado sin huecos. Un doble clic en el borde vuelve a automático. Lo mismo está en el menú del clic derecho, en **Ancho**. En una ventana estrecha o en el móvil, los grupos van uno debajo del otro.
+
+### Contraer
+
+Haz clic en el nombre de un grupo para contraerlo y otra vez para abrirlo. Contraído sigue mostrando cuántos sonidos tiene y si alguno está sonando. Arrastra un sonido encima y se abre. **Contraer todos los grupos** y **Expandir todos los grupos** están en el menú del clic derecho. El proyecto recuerda lo que está contraído.
 
 ## Etiquetas
 

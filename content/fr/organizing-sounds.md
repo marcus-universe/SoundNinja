@@ -20,16 +20,19 @@ Les transitions d’onglets sont dans **Paramètres → Apparence → Interface*
 
 ## Groupes
 
-Depuis la v0.5.3, les séparateurs peuvent devenir des groupes nommés :
+Un groupe est un cadre avec un nom pour les sons qui vont ensemble.
 
-- Ajouter, renommer ou supprimer un groupe depuis le menu contextuel
-- Glisser l’en-tête du groupe — les enfants suivent
-- Déposer des sons dans un groupe ou les en sortir
-- Régler la couleur de bordure, la couleur du nom et l’alignement des boutons (ou utiliser le défaut de l’onglet)
+- Clic droit sur l’espace vide du board pour **Ajouter un groupe**. Clic droit sur son nom pour le renommer, le colorer ou le retirer.
+- Glisse un groupe par son nom, ses sons suivent. Dépose des sons dedans ou sors-les.
+- Règle la couleur de bordure, du nom et de fond, ainsi que l’alignement des boutons, ou garde le défaut de l’onglet.
 
-Tu peux toujours ajouter un **Séparateur** simple si tu as seulement besoin d’une coupure visuelle.
+### Côte à côte
 
-Clic droit sur l’espace vide du board pour **Ajouter un groupe**.
+Tire le bord droit d’un groupe pour le rétrécir. Les autres groupes remplissent la place à côté, sans trous. Un double-clic sur le bord revient à l’automatique. Le même réglage se trouve dans le menu du clic droit, sous **Largeur**. Dans une fenêtre étroite ou sur un téléphone, les groupes sont l’un sous l’autre.
+
+### Replier
+
+Clique sur le nom d’un groupe pour le replier, et encore une fois pour le déplier. Replié, il montre toujours combien de sons il contient et si l’un d’eux joue. Glisse un son dessus, et il s’ouvre. **Replier tous les groupes** et **Déplier tous les groupes** sont dans le menu du clic droit. Le projet retient ce qui est replié.
 
 ## Tags
 

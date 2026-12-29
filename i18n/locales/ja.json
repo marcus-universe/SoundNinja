@@ -25,23 +25,33 @@
     "items": {
       "tabs": {
         "title": "サウンドを整理",
-        "description": "巨大ライブラリ？タブに色、名前付きグループを入れ子、タグを貼って、一瞬で絞る。"
+        "description": "巨大ライブラリ？タブに色、グループは横に並べて、いらないものは折りたたみ、タグを貼って、一瞬で絞る。"
       },
       "search": {
         "title": "打って探す。言って探す。",
         "description": "入力中に自分のライブラリから候補を表示。タグとファイル形式で絞り込み、音声検索もコンピューター上で動きます。"
       },
-      "midi": {
-        "title": "手で鳴らす、MIDI",
-        "description": "サウンドはパッドに、音量はフェーダーに。サウンドを右クリックして、キーを押すだけ。"
+      "remote": {
+        "title": "どこからでも操作",
+        "description": "スマホを2枚目のボードに。名前と色がその場で変わるStream Deck、パッドとフェーダー、自作のスクリプトからも。",
+        "ways": {
+          "browser": "ブラウザーでスマホやタブレットから",
+          "companion": "Bitfocus CompanionでStream Deckから",
+          "midi": "MIDIのパッド、キー、フェーダー",
+          "hotkeys": "グローバルホットキー",
+          "api": "HTTPとWebSocketのAPI"
+        },
+        "setup": "リモート操作を設定",
+        "setupMidi": "MIDIを設定",
+        "alt": "パソコンのSound Ninjaのボードと、スマホのブラウザーに表示した同じボード"
       },
       "folders": {
         "title": "ボードは1つのフォルダー",
-        "description": "フォルダーにファイルを入れれば、もうボードの上に。タブはフォルダー、グループはサブフォルダー。バックアップも共有も簡単です。"
+        "description": "プロジェクトは1つのフォルダー。ファイルを入れれば、もうボードの上に。タブはフォルダー、グループはサブフォルダー。バックアップも共有も簡単です。"
       },
       "themes": {
-        "title": "カスタムテーマ",
-        "description": "Theme Creatorでルックを作る — デスクトップ、配信、VR向けの色・レイアウト・プロファイル。"
+        "title": "好きな色に着替える",
+        "description": "8つのテーマを内蔵。Theme Creatorで自分のテーマも作れます。デスクトップ、配信、VR向けの色・レイアウト・プロファイル。"
       },
       "recording": {
         "title": "新しいサウンドを録音",
@@ -56,6 +66,16 @@
         "description": "GPL-3.0。フォークして、リミックスして、出せ。ペイウォールなし。テレメトリなし。忍者はあなたの手元に残る。",
         "licenseLink": "LICENSEを見る"
       }
+    },
+    "themeCarousel": {
+      "carousel": "カルーセル",
+      "slideRole": "スライド",
+      "label": "内蔵テーマ",
+      "track": "テーマ、横にスクロール",
+      "previous": "前のテーマ",
+      "next": "次のテーマ",
+      "slide": "{name}、{total}件中{index}件目",
+      "alt": "テーマ「{name}」での同じボード"
     }
   },
   "cta": {

@@ -23,13 +23,19 @@ Kopiere eine Audiodatei in den Ordner eines Tabs, und ihr Button erscheint. Bene
 
 **Datei → Neues Projekt** fragt nach einem Ordner und richtet ihn ein.
 
-## Vorhandenes Projekt umwandeln
+## Projekte aus älteren Versionen
 
-1. Projekt öffnen und **Datei → In Ordner-Projekt umwandeln** wählen.
-2. Sounds ins Projekt kopieren oder verlinken. Deine Originaldateien werden in keinem Fall verschoben.
-3. Ordner wählen. Ist es nicht der Ordner des Projekts selbst, entsteht eine Kopie, und das alte Projekt bleibt, wie es ist.
+Jedes Projekt hat jetzt einen eigenen Ordner. Öffnest du ein Projekt aus einer älteren Version, fragt die App einmal:
 
-![Der Dialog fragt, ob die Sounds kopiert oder verlinkt werden](/docs/convert.webp)
+1. Name und Ort des Ordners wählen.
+2. Sounds hinein **kopieren** oder dort **verlinken**, wo sie liegen. Der Dialog zeigt, wie viel Platz eine Kopie braucht.
+3. **Ordner anlegen** drücken.
+
+Die alte Projektdatei und deine Original-Sounds bleiben, wie sie sind. Öffnest du die alte Datei noch einmal, bietet die App den vorhandenen Ordner an.
+
+![Der Dialog fragt nach dem Namen des Ordners und ob die Sounds kopiert oder verlinkt werden](/docs/convert.webp)
+
+**Datei → Speichern unter** legt ebenfalls einen Ordner an, mit allen Sounds und Bildern. **Bearbeiten → Projektordner öffnen** zeigt den Ordner des geöffneten Projekts.
 
 ## Links
 

@@ -25,23 +25,33 @@
     "items": {
       "tabs": {
         "title": "Organiza tus sonidos",
-        "description": "¿Librería enorme? Colorea pestañas, anida grupos con nombre, pega etiquetas, filtra al toque."
+        "description": "¿Librería enorme? Colorea pestañas, pon los grupos uno al lado del otro, pliega lo que estorbe, pega etiquetas, filtra al toque."
       },
       "search": {
         "title": "Escríbelo. O dilo.",
         "description": "Sugerencias de tu propia biblioteca al escribir, filtros por etiqueta y tipo de archivo, y una búsqueda por voz que funciona en tu ordenador."
       },
-      "midi": {
-        "title": "Con las manos: MIDI",
-        "description": "Sonidos en los pads y el volumen en un fader. Clic derecho en un sonido, pulsa una tecla y listo."
+      "remote": {
+        "title": "Contrólalo desde donde quieras",
+        "description": "Tu móvil como segundo tablero, un Stream Deck con nombres y colores en vivo, pads y faders, o tu propio script.",
+        "ways": {
+          "browser": "Móvil o tableta en el navegador",
+          "companion": "Stream Deck con Bitfocus Companion",
+          "midi": "Pads, teclas y faders MIDI",
+          "hotkeys": "Atajos globales",
+          "api": "API HTTP y WebSocket"
+        },
+        "setup": "Configurar el control remoto",
+        "setupMidi": "Configurar MIDI",
+        "alt": "Un tablero de Sound Ninja en el ordenador y el mismo tablero en el navegador de un móvil"
       },
       "folders": {
         "title": "Tu tablero es una carpeta",
-        "description": "Suelta archivos en una carpeta y ya están en el tablero. Las pestañas son carpetas y los grupos, subcarpetas. Fácil de respaldar, fácil de compartir."
+        "description": "Cada proyecto es una carpeta. Suelta archivos dentro y ya están en el tablero. Las pestañas son carpetas y los grupos, subcarpetas. Fácil de respaldar, fácil de compartir."
       },
       "themes": {
-        "title": "Temas personalizados",
-        "description": "Crea un look en el Theme Creator — colores, layouts y perfiles para escritorio, stream o VR."
+        "title": "Vístelo a tu gusto",
+        "description": "Trae ocho temas. O crea el tuyo en el Theme Creator, con colores, layouts y perfiles para escritorio, stream o VR."
       },
       "recording": {
         "title": "Grabar sonidos nuevos",
@@ -56,6 +66,16 @@
         "description": "GPL-3.0. Haz fork, remézclalo, suéltalo. Sin paywall. Sin telemetría. El ninja se queda en tus manos.",
         "licenseLink": "Ver LICENSE"
       }
+    },
+    "themeCarousel": {
+      "carousel": "carrusel",
+      "slideRole": "diapositiva",
+      "label": "Temas incluidos",
+      "track": "Temas, desplázate de lado",
+      "previous": "Tema anterior",
+      "next": "Tema siguiente",
+      "slide": "{name}, {index} de {total}",
+      "alt": "El mismo tablero con el tema {name}"
     }
   },
   "cta": {

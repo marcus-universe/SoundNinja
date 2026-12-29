@@ -20,16 +20,19 @@ Tab transitions live in **Settings → Appearance → Interface**: Slide, Fade, 
 
 ## Groups
 
-Since v0.5.3, separators can become named groups:
+A group is a frame with a name for sounds that belong together.
 
-- Add, rename, or remove a group from the context menu
-- Drag the group header — children move with it
-- Drop sounds in or out of a group
-- Set group border color, name color, and button alignment (or use the tab default)
+- Right-click empty board space to **Add group**. Right-click its name to rename, color or remove it.
+- Drag a group by its name; its sounds move with it. Drop sounds in or out of it.
+- Set the border color, name color, background color and button alignment, or use the tab's default.
 
-You can still add a plain **Separator** if you only need a visual break.
+### Side by side
 
-Right-click empty board space to **Add Group**.
+Pull the right edge of a group to make it narrower. The other groups fill the space beside it without gaps. A double click on the edge goes back to automatic. The same is in the right-click menu under **Width**. On a narrow window or a phone, groups stand below each other.
+
+### Fold
+
+Click the name of a group to fold it, and click again to open it. A folded group still shows how many sounds it holds and whether one of them is playing. Drag a sound over it, and it opens. **Collapse all groups** and **Expand all groups** are in the right-click menu. The project remembers what is folded.
 
 ## Tags
 

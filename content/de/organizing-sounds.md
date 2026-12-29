@@ -20,16 +20,19 @@ Tab-Übergänge: **Einstellungen → Darstellung → Oberfläche** — Slide, Fa
 
 ## Gruppen
 
-Seit v0.5.3 können Trenner zu benannten Gruppen werden:
+Eine Gruppe ist ein Rahmen mit Namen für Sounds, die zusammengehören.
 
-- Gruppe über das Kontextmenü hinzufügen, umbenennen oder entfernen
-- Gruppenkopf ziehen — Kinder kommen mit
-- Sounds in eine Gruppe legen oder herausnehmen
-- Rahmenfarbe, Namensfarbe und Button-Ausrichtung setzen (oder Tab-Standard nutzen)
+- Rechtsklick auf leeren Board-Bereich: **Gruppe hinzufügen**. Rechtsklick auf ihren Namen: umbenennen, färben, entfernen.
+- Zieh eine Gruppe an ihrem Namen, ihre Sounds kommen mit. Sounds lassen sich hinein- und herausziehen.
+- Rahmenfarbe, Namensfarbe, Hintergrundfarbe und Button-Ausrichtung setzen, oder den Standard des Tabs nutzen.
 
-Ein einfacher **Trenner** geht weiter, wenn du nur einen visuellen Bruch brauchst.
+### Nebeneinander
 
-Rechtsklick auf leeren Board-Bereich: **Gruppe hinzufügen**.
+Zieh am rechten Rand einer Gruppe, um sie schmaler zu machen. Die anderen Gruppen füllen den Platz daneben ohne Lücken. Ein Doppelklick auf den Rand stellt wieder auf automatisch. Dasselbe gibt es per Rechtsklick unter **Breite**. In einem schmalen Fenster und am Handy stehen die Gruppen untereinander.
+
+### Zuklappen
+
+Klick auf den Namen einer Gruppe klappt sie zu, noch ein Klick klappt sie auf. Zugeklappt zeigt sie weiter, wie viele Sounds sie enthält und ob einer davon läuft. Zieh einen Sound darüber, und sie öffnet sich. **Alle Gruppen zuklappen** und **Alle Gruppen aufklappen** stehen im Rechtsklick-Menü. Das Projekt merkt sich, was zugeklappt ist.
 
 ## Tags
 

@@ -23,13 +23,19 @@ Copy an audio file into a tab's folder, and its button appears. Rename a tab, an
 
 **File → New Project** asks for a folder and sets it up.
 
-## Convert an existing project
+## Projects from older versions
 
-1. Open the project and choose **File → Convert to Folder Project**.
-2. Copy the sounds into the project, or link them. Your original files are not moved either way.
-3. Choose the folder. If it is not the folder of the project itself, you get a copy and the old project stays as it is.
+Every project has a folder of its own now. When you open a project from an older version, the app asks once:
 
-![The dialog asks whether to copy or link the sounds](/docs/convert.webp)
+1. Choose the name and place of the folder.
+2. **Copy** the sounds into it, or **Link** them where they are. The dialog says how much room a copy takes.
+3. Press **Create folder**.
+
+The old project file and your original sounds stay as they are. Open the old file again, and the app offers the folder you already have.
+
+![The dialog asks for the name of the folder and whether to copy or link the sounds](/docs/convert.webp)
+
+**File → Save As** makes a folder too, with all sounds and images in it. **Edit → Open Project Folder** shows the folder of the project that is open.
 
 ## Links
 

@@ -23,13 +23,19 @@ Copia un archivo de audio en la carpeta de una pestaña y aparece su botón. Ren
 
 **Archivo → Nuevo proyecto** pide una carpeta y la prepara.
 
-## Convertir un proyecto existente
+## Proyectos de versiones anteriores
 
-1. Abre el proyecto y elige **Archivo → Convertir en proyecto de carpeta**.
-2. Copia los sonidos al proyecto o enlázalos. En ningún caso se mueven tus archivos originales.
-3. Elige la carpeta. Si no es la del propio proyecto, obtienes una copia y el proyecto antiguo se queda como está.
+Cada proyecto tiene ahora su propia carpeta. Cuando abres un proyecto de una versión anterior, la app pregunta una sola vez:
 
-![El diálogo pregunta si copiar o enlazar los sonidos](/docs/convert.webp)
+1. Elige el nombre y el lugar de la carpeta.
+2. Copia los sonidos en ella (**Copiar**) o enlázalos donde están (**Enlazar**). El diálogo dice cuánto espacio ocupa una copia.
+3. Pulsa **Crear carpeta**.
+
+El archivo del proyecto antiguo y tus sonidos originales se quedan como están. Si vuelves a abrir el archivo antiguo, la app te ofrece la carpeta que ya tienes.
+
+![El diálogo pide el nombre de la carpeta y si copiar o enlazar los sonidos](/docs/convert.webp)
+
+**Archivo → Guardar como** también crea una carpeta, con todos los sonidos y las imágenes. **Editar → Abrir carpeta del proyecto** muestra la carpeta del proyecto abierto.
 
 ## Enlaces
 

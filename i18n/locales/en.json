@@ -25,23 +25,33 @@
     "items": {
       "tabs": {
         "title": "Organize your Sounds",
-        "description": "Huge library? Color the tabs, nest named groups, slap on tags, filter in a blink."
+        "description": "Huge library? Color the tabs, line up groups side by side, fold what you don't need, slap on tags, filter in a blink."
       },
       "search": {
         "title": "Find it. Or just say it.",
         "description": "Suggestions from your own library while you type, filters for tags and file types, and voice search that runs on your computer."
       },
-      "midi": {
-        "title": "Hands on: MIDI",
-        "description": "Put sounds on pads and the volume on a fader. Right-click a sound, press a key, done."
+      "remote": {
+        "title": "Control it from anywhere",
+        "description": "Your phone as a second board, a Stream Deck with live names and colors, pads and faders, or a script of your own.",
+        "ways": {
+          "browser": "Phone or tablet in the browser",
+          "companion": "Stream Deck with Bitfocus Companion",
+          "midi": "MIDI pads, keys and faders",
+          "hotkeys": "Global hotkeys",
+          "api": "HTTP and WebSocket API"
+        },
+        "setup": "Set up remote control",
+        "setupMidi": "Set up MIDI",
+        "alt": "A Sound Ninja board on the computer and the same board in a phone's browser"
       },
       "folders": {
         "title": "Your board is a folder",
-        "description": "Drop files into a folder, and they are on the board. Tabs are folders, groups are subfolders. Easy to back up, easy to share."
+        "description": "Every project is a folder. Drop files in, and they are on the board. Tabs are folders, groups are subfolders. Easy to back up, easy to share."
       },
       "themes": {
-        "title": "Custom Themes",
-        "description": "Build a look in the Theme Creator — colors, layouts, and profiles for desktop, stream, or VR."
+        "title": "Dress it up",
+        "description": "Eight themes are built in. Or build your own in the Theme Creator, with colors, layouts and profiles for desktop, stream or VR."
       },
       "recording": {
         "title": "Record new Sounds",
@@ -56,6 +66,16 @@
         "description": "GPL-3.0. Fork it, remix it, ship it. No paywall. No telemetry. The ninja stays in your hands.",
         "licenseLink": "View LICENSE"
       }
+    },
+    "themeCarousel": {
+      "carousel": "carousel",
+      "slideRole": "slide",
+      "label": "Built-in themes",
+      "track": "Themes, scroll sideways",
+      "previous": "Previous theme",
+      "next": "Next theme",
+      "slide": "{name}, {index} of {total}",
+      "alt": "The same board in the theme {name}"
     }
   },
   "cta": {
