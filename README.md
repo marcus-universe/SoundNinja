@@ -18,6 +18,8 @@
 <b>Sound Ninja</b> is an <b>Open Source Soundboard App</b> with maximal customizability option to create your best Soundboard. Perfect for **live streaming, chatting with friends or podcast recording**. 😉👍
 
 
+![Sound Ninja with GIFs on the buttons, colored tabs and a sound playing](./designs/screenshot.webp)
+
 ## 🥷 Why SoundNinja?
 The core pillars of SoundNinja are high performance and deep customizability.
 
@@ -44,8 +46,8 @@ The core mission was to build a soundboard that empowers you to organize massive
 | **Soundboard Sharing**       | Share your Soundboard with your friends                   | ✅     |
 | **Soundboard Import/Export** | Import and Export your Soundboard                         | ✅     |
 | **Tag System**               | Tag your favorite sounds in to cathegories                | ✅     |
-| **Midi Support**             | Control your Soundboard via Midi                          | ⛔     |
-| **Speech Search**            | Find sounds with the power of your voice                  | ⛔     |
+| **Midi Support**             | Control your Soundboard via Midi                          | ✅     |
+| **Speech Search**            | Find sounds with the power of your voice                  | ✅     |
 | **Twitch Chat Control**      | Let your community decide what to play                    | ⛔     |
 | **AI Assistant**             | Recommends you sounds that works in the current situation | ⛔     |
 
