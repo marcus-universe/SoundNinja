@@ -61,6 +61,8 @@ export const useAppSettingsStore = defineStore('appSettings', {
     appConfigDbPath: '',
     navbarSide: 'left' as 'left' | 'right',
     lastProjectPath: null as string | null,
+    /** Projects that got a folder of their own: old project file → the one in the folder. */
+    convertedProjects: {} as Record<string, string>,
     locale: null as string | null,
     recentProjects: [] as RecentProject[],
     recentLimit: DEFAULT_RECENT_LIMIT,
@@ -157,6 +159,12 @@ export const useAppSettingsStore = defineStore('appSettings', {
       this.themesPath = s.themesPath || defaults.themesPath
       this.navbarSide = s.navbarSide === 'right' ? 'right' : 'left'
       this.lastProjectPath = s.lastProjectPath || null
+      try {
+        const known: unknown = JSON.parse(s.convertedProjects || '{}')
+        this.convertedProjects = known && typeof known === 'object' ? known as Record<string, string> : {}
+      } catch {
+        this.convertedProjects = {}
+      }
       this.locale = s.locale || null
       this.recentLimit = s.recentLimit ? Number(s.recentLimit) || DEFAULT_RECENT_LIMIT : DEFAULT_RECENT_LIMIT
       this.titlebarMode = s.titlebarMode === 'system' ? 'system' : 'styled'
@@ -302,6 +310,17 @@ export const useAppSettingsStore = defineStore('appSettings', {
       const d = await this._db()
       await removeRecent(d, dbPath)
       await this.refreshRecents()
+    },
+
+    /**
+     * The project at `from` got a folder of its own, with its file at `to`.
+     * The list of recent projects names that one from now on.
+     */
+    async rememberConverted(from: string, to: string) {
+      this.convertedProjects = { ...this.convertedProjects, [from]: to }
+      const d = await this._db()
+      await saveSetting(d, 'convertedProjects', JSON.stringify(this.convertedProjects))
+      await this.removeRecentProject(from)
     },
 
     async setRecentLimit(limit: number) {

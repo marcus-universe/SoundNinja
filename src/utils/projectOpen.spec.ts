@@ -26,10 +26,15 @@ const fake = vi.hoisted(() => {
   }
   const app = {
     askChoice: vi.fn(async (_prompt: { title: string; message: string; cancelId: string }) => 'cancel'),
+    askProjectFolder: vi.fn(async (_prompt: unknown) => null as { target: string; link: boolean } | null),
     setErrorActive: vi.fn(),
     setRelinkActive: vi.fn(),
   }
-  const settings = { touchRecent: vi.fn(async () => {}) }
+  const settings = {
+    touchRecent: vi.fn(async (_path: string, _name: string) => {}),
+    rememberConverted: vi.fn(async (_from: string, _to: string) => {}),
+    convertedProjects: {} as Record<string, string>,
+  }
   return { json, app, settings }
 })
 
@@ -58,11 +63,16 @@ vi.mock('~/utils/db', async (importOriginal) => ({
   restoreProjectBackup: vi.fn(),
   copyProject: vi.fn(async () => {}),
 }))
+vi.mock('~/utils/projectFolder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/utils/projectFolder')>()),
+  folderNeeds: vi.fn(async () => ({ paths: ['/a.wav'], embedded: 0, extraBytes: 5 })),
+}))
 
 import {
-  inspectProject, restoreProjectBackup, PROJECT_FORMAT_VERSION, type ProjectInspect,
+  copyProject, inspectProject, restoreProjectBackup, PROJECT_FORMAT_VERSION, type ProjectInspect,
 } from '~/utils/db'
 import { EDITED_DURING_OPEN } from '~/stores/project'
+import { invoke } from '@tauri-apps/api/core'
 import { openProjectFlow, resolveSaveConflict } from '~/utils/projectOpen'
 
 const OTHER = 'C:/other/project.sninja'
@@ -81,6 +91,7 @@ function inspected(extra: Partial<ProjectInspect> = {}): ProjectInspect {
     appVersion: '9.9.9',
     soundCount: 3,
     hasBackup: true,
+    folderSync: true,
     ...extra,
   }
 }
@@ -108,6 +119,9 @@ beforeEach(() => {
   fake.json.missingPaths = []
   fake.json.openProject.mockImplementation(async () => {})
   fake.app.askChoice.mockImplementation(async () => 'cancel')
+  fake.app.askProjectFolder.mockImplementation(async () => null)
+  fake.settings.convertedProjects = {}
+  vi.mocked(invoke).mockImplementation(async () => false)
   vi.mocked(inspectProject).mockResolvedValue(inspected())
 })
 
@@ -218,22 +232,20 @@ describe('opening a damaged project', () => {
     expect(messages()).toEqual(['project.damagedMessage', 'project.restoredBackup'])
   })
 
-  it('says that the backup was restored when the user declines to convert it', async () => {
+  it('says that the backup was restored when the user declines to give it a folder', async () => {
     vi.mocked(inspectProject)
       .mockResolvedValueOnce(inspected({ status: 'damaged', ok: false }))
       // The backup was written by an older build.
-      .mockResolvedValueOnce(inspected({ formatVersion: 1 }))
+      .mockResolvedValueOnce(inspected({ formatVersion: 1, folderSync: false }))
     vi.mocked(restoreProjectBackup).mockResolvedValue({ damagedPath: `${OTHER}.damaged-1`, stamp: null })
     fake.app.askChoice.mockImplementation(async (prompt) => {
       if (keyOf(prompt.message) === 'project.damagedMessage') return 'restore'
-      if (keyOf(prompt.message) === 'project.upgradeMessage') return 'cancel'
       return 'ok'
     })
     expect(await openProjectFlow(OTHER)).toBe(false)
     expect(fake.json.openProject).not.toHaveBeenCalled()
-    expect(messages()).toEqual([
-      'project.damagedMessage', 'project.upgradeMessage', 'project.restoredBackup',
-    ])
+    expect(fake.app.askProjectFolder).toHaveBeenCalledTimes(1)
+    expect(messages()).toEqual(['project.damagedMessage', 'project.restoredBackup'])
   })
 
   it('says where the damaged file went when the restored file cannot even be looked at', async () => {
@@ -340,6 +352,119 @@ describe('opening a damaged project', () => {
     expect(await openProjectFlow(OTHER)).toBe(false)
     expect(fake.json.openProject).not.toHaveBeenCalled()
     expect(messages().at(-1)).toBe('project.restoredBackup')
+  })
+})
+
+describe('opening a project that has no folder of its own', () => {
+  const OLD = 'C:/boards/Party.sninja'
+  const NEW = 'C:/boards/Party/project.sninja'
+  const single = (extra: Partial<ProjectInspect> = {}) =>
+    vi.mocked(inspectProject).mockResolvedValue(inspected({ folderSync: false, ...extra }))
+  /** Paths that are there. */
+  const onDisk = (...paths: string[]) => vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) =>
+    cmd === 'path_exists_abs' && paths.includes((args as { path: string }).path))
+
+  it('asks once where the folder goes and opens the project there', async () => {
+    single()
+    fake.app.askProjectFolder.mockResolvedValueOnce({ target: NEW, link: false })
+    expect(await openProjectFlow(OLD)).toBe(true)
+    expect(fake.app.askProjectFolder).toHaveBeenCalledWith({
+      src: OLD, dir: 'C:/boards', name: 'Party', needs: { paths: ['/a.wav'], embedded: 0, extraBytes: 5 },
+    })
+    expect(fake.json.openProject).toHaveBeenCalledWith(
+      OLD, { create: false, discardEdits: false, saveTo: { target: NEW, link: false } },
+    )
+    // The list of recent projects names the folder, not the old file.
+    expect(fake.settings.touchRecent).toHaveBeenCalledWith(NEW, 'Party')
+    expect(fake.settings.rememberConverted).toHaveBeenCalledWith(OLD, NEW)
+    // The old file is read by the store, never copied over or backed up here.
+    expect(copyProject).not.toHaveBeenCalled()
+  })
+
+  it('suggests a folder beside the one an old project already has', async () => {
+    single()
+    onDisk('C:/boards/Party')
+    await openProjectFlow('C:/boards/Party/project.sninja')
+    expect(fake.app.askProjectFolder.mock.calls[0]?.[0]).toMatchObject({ dir: 'C:/boards', name: 'Party 2' })
+  })
+
+  it('leaves everything as it is when the question is cancelled', async () => {
+    single()
+    expect(await openProjectFlow(OLD)).toBe(false)
+    expect(fake.json.openProject).not.toHaveBeenCalled()
+    expect(fake.settings.touchRecent).not.toHaveBeenCalled()
+  })
+
+  it('counts copying that was cancelled as a cancelled open', async () => {
+    single()
+    fake.app.askProjectFolder.mockResolvedValueOnce({ target: NEW, link: false })
+    fake.json.openProject.mockRejectedValueOnce(new Error('COPY_CANCELLED'))
+    expect(await openProjectFlow(OLD)).toBe(false)
+    expect(fake.settings.touchRecent).not.toHaveBeenCalled()
+    expect(fake.settings.rememberConverted).not.toHaveBeenCalled()
+  })
+
+  it('offers the folder made before when the old file is picked again', async () => {
+    single()
+    fake.settings.convertedProjects = { [OLD]: NEW }
+    onDisk(NEW)
+    fake.app.askChoice.mockImplementation(async () => 'open')
+    expect(await openProjectFlow(OLD)).toBe(true)
+    expect(messages()).toEqual(['projectFolder.againMessage'])
+    expect(fake.app.askProjectFolder).not.toHaveBeenCalled()
+    expect(fake.json.openProject).toHaveBeenCalledWith(NEW, { create: false, discardEdits: false })
+
+    // Or a new one, in a folder nobody has yet.
+    onDisk(NEW, 'C:/boards/Party')
+    fake.app.askChoice.mockImplementation(async () => 'new')
+    await openProjectFlow(OLD)
+    expect(fake.app.askProjectFolder.mock.calls[0]?.[0]).toMatchObject({ name: 'Party 2' })
+  })
+
+  it('does not mention a folder that is gone', async () => {
+    single()
+    fake.settings.convertedProjects = { [OLD]: NEW }
+    await openProjectFlow(OLD)
+    expect(fake.app.askChoice).not.toHaveBeenCalled()
+    expect(fake.app.askProjectFolder).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks nothing for an empty project', async () => {
+    single({ soundCount: 0 })
+    expect(await openProjectFlow('C:/boards/Empty/project.sninja')).toBe(true)
+    expect(fake.json.openProject).toHaveBeenLastCalledWith(
+      'C:/boards/Empty/project.sninja', { create: false, discardEdits: false, folder: true },
+    )
+    // A lone file does not make a project folder of the folder it lies in.
+    expect(await openProjectFlow(OLD)).toBe(true)
+    expect(fake.json.openProject).toHaveBeenLastCalledWith(
+      OLD, { create: false, discardEdits: false, saveTo: { target: NEW, link: false } },
+    )
+    expect(fake.app.askProjectFolder).not.toHaveBeenCalled()
+  })
+
+  it('does not ask at all when told not to', async () => {
+    single()
+    expect(await openProjectFlow(OLD, { ask: false })).toBe(false)
+    expect(fake.app.askProjectFolder).not.toHaveBeenCalled()
+  })
+
+  it('puts an unpacked archive where it is told, without remembering it as a project', async () => {
+    single()
+    const saveTo = { target: NEW, link: false }
+    expect(await openProjectFlow('C:/boards/.import-1/project.sninja', { saveTo })).toBe(true)
+    expect(fake.app.askProjectFolder).not.toHaveBeenCalled()
+    expect(fake.settings.touchRecent).toHaveBeenCalledWith(NEW, 'Party')
+    expect(fake.settings.rememberConverted).not.toHaveBeenCalled()
+  })
+
+  it('opens a project from a newer version as a folder of its own', async () => {
+    vi.mocked(inspectProject).mockResolvedValue(inspected({ formatVersion: PROJECT_FORMAT_VERSION + 1 }))
+    fake.app.askChoice.mockImplementation(async () => 'copy')
+    expect(await openProjectFlow(OTHER)).toBe(true)
+    expect(fake.json.openProject).toHaveBeenCalledWith(OTHER, {
+      create: false, discardEdits: false, saveTo: { target: 'C:/other_copy/project.sninja', link: false },
+    })
   })
 })
 

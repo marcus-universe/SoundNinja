@@ -10,8 +10,10 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Added
 
-- Folder projects. "New Project" asks for a folder and puts the project file, a `sounds` folder and a `gifs` folder into it. Every folder in `sounds` is a tab, every folder inside a tab folder is a group, and audio files put there show up as buttons. It works both ways: creating, renaming and removing tabs and groups, and adding and moving sounds in the app, does the same to the folders and files. What is deleted in the app goes to a `.trash` folder in the project. Projects made before this stay as they are.
-- "Convert to Folder Project" in the File menu turns an existing project into a folder project, in its own folder or as a copy in another one. The sounds are copied into the project folder or linked there; the original files are not moved.
+- Every project is a folder now. "New Project" asks for a folder and puts the project file, a `sounds` folder and a `gifs` folder into it. Every folder in `sounds` is a tab, every folder inside a tab folder is a group, and audio files put there show up as buttons. It works both ways: creating, renaming and removing tabs and groups, and adding and moving sounds in the app, does the same to the folders and files. What is deleted in the app goes to a `.trash` folder in the project.
+- A project from an older version gets a folder of its own when it is opened. The app asks once where it goes and whether the sounds are copied into it or linked there, and says how much room they take. The old project file and the original sounds stay as they are, and copying can be cancelled. Picking the old file again offers the folder made before.
+- Groups can stand side by side. Pull the right edge of a group, or pick a width in its right-click menu; the other groups fill the space that is left without gaps. A double click on the edge sets the width back to automatic.
+- Groups can be folded with a click on their name, one by one or all at once from the right-click menu. A folded group shows how many sounds it holds and whether one of them is playing, opens when a sound is dragged over it, and shows what a search finds in it. The project remembers what is folded.
 - Search and filters are one thing now. The search field opens with the filters beside the board: tags, file types (MP3, WAV, OGG, …) with the number of sounds that have each, and the order of the board. In a narrow window the filters slide over the board. What is switched on shows as chips below the search field; a press takes a chip off. The filter button in the navbar is gone.
 - Suggestions while typing in the search field, taken from the project: words that several sounds share, sounds, tags and file types.
 - Search by voice. The microphone in the search field listens until you pause and searches for what you said. Recognition runs on this computer with a Whisper model, which is not part of the app: Settings › Performance & storage › Voice search downloads it (about 60 MB) and removes it again. Not in the Linux ARMv7 build.
@@ -31,7 +33,10 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Changed
 
-- Opening a project no longer writes to it. A project from an older version is brought up to date by the first save, in one step, with a backup of the file as it was.
+- "Save As" makes a project folder under the name you type, with every sound and image in it. Saving as a copy, importing a soundboard ZIP and opening a project from a newer version do the same. A single project file without its sounds is not made any more, so the question what goes into the file is gone too.
+- "Open Project Folder" in the Edit menu opens the folder of the project that is open. It used to open the folder all projects are in.
+- Groups look lighter: a thin border, a hint of their colour, a header with the number of sounds, and more room to the scrollbar.
+- Opening a project no longer writes to it.
 - A backup takes the place of a project file only when the file is damaged, and only after asking. A file that is in use by another program is reported and left as it is.
 - Quit from the menu and installing an update now go through the same path as closing the window: unsaved changes are saved or asked about first, and a save that is running finishes.
 - The web UI and the Companion server check their access tokens in constant time, and the web UI's token comes from the operating system's random source. The web UI can read files only inside the folders the desktop shares with it. A server that is switched off ends the connections it had.
@@ -54,6 +59,8 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Fixed
 
+- The names in the list of missing sounds were black on the dark theme.
+- A sound that was to be linked into a project folder disappeared from the board when the link could not be written. It is copied in instead.
 - A copy of a project folder opened while the original still existed kept using the sounds of the original.
 - A search found "Café" only with the accent, and names in Japanese and Chinese only now and then.
 - A tag that was deleted while it was used as a filter kept hiding sounds.

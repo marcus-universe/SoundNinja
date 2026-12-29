@@ -121,25 +121,21 @@ export function projectFilesIn(folder: string): string[] {
   return [join(folder, PROJECT_BASENAME_SNINJA), join(folder, PROJECT_BASENAME_DB)]
 }
 
-/** Native "Save Project As" dialog. Always returns a `.sninja` path or null. */
-export async function pickSaveProjectFile(): Promise<string | null> {
-  const path = await saveDialog({
-    title: tt('native.saveProjectAs'),
-    filters: [projectFilter([PROJECT_EXT])],
-    defaultPath: `project.${PROJECT_EXT}`,
-  })
+/**
+ * Native "Save Project As" dialog. What is typed there is the name of the
+ * project folder; returns the project file in it, or null.
+ */
+export async function pickSaveProjectFolder(defaultPath: string): Promise<string | null> {
+  const path = await saveDialog({ title: tt('native.saveProjectAs'), defaultPath })
   if (!path) return null
-  return ensureSaveProjectPath(path)
+  // Some systems put an empty file where the user pointed at.
+  await removeInvalidProjectPlaceholder(path)
+  return join(savedFolderPath(path), PROJECT_BASENAME_SNINJA)
 }
 
-/**
- * Normalises a user-picked save path to end with `.sninja`.
- * Legacy `.db` is rewritten to `.sninja` for new saves.
- */
-export function ensureSaveProjectPath(path: string): string {
-  if (/\.sninja$/i.test(path)) return path
-  if (/\.db$/i.test(path)) return path.replace(/\.db$/i, `.${PROJECT_EXT}`)
-  return `${path}.${PROJECT_EXT}`
+/** The folder a name typed in the save dialog stands for: `Board.sninja` is `Board`. */
+export function savedFolderPath(path: string): string {
+  return path.replace(/[\\/]+$/, '').replace(/([^\\/])\.(sninja|db)$/i, '$1')
 }
 
 /** Parent directory of a file path. */

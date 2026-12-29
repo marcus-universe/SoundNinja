@@ -98,6 +98,67 @@ export function onProjectPhase(listener: (phase: string) => void): () => void {
   return () => { phaseListeners.delete(listener) }
 }
 
+/** How far the copying of a project's sounds is. */
+export interface CopyProgress {
+  done: number
+  total: number
+}
+
+const COPY_CANCELLED = 'COPY_CANCELLED'
+
+/** True for the error an operation ends with after `cancelCopy`. */
+export function isCopyCancelled(e: unknown): boolean {
+  return e instanceof Error && e.message === COPY_CANCELLED
+}
+
+const copyListeners = new Set<(progress: CopyProgress | null) => void>()
+let copying: { cancelled: boolean } | null = null
+
+function tellCopy(progress: CopyProgress | null): void {
+  for (const listener of copyListeners) {
+    try { listener(progress) } catch (e) { console.error('Copy listener failed', e) }
+  }
+}
+
+/** Calls `listener` while `runCopy` copies files, and with null when it is over. */
+export function onCopyProgress(listener: (progress: CopyProgress | null) => void): () => void {
+  copyListeners.add(listener)
+  return () => { copyListeners.delete(listener) }
+}
+
+/**
+ * Runs `work`, which fills a new project folder. Meanwhile `copyStep` tells
+ * how far it is and `cancelCopy` ends it. Outside of this a sync cannot be
+ * cancelled: it would leave the folder halfway.
+ */
+export async function runCopy<T>(work: () => Promise<T>): Promise<T> {
+  const own = { cancelled: false }
+  copying = own
+  try {
+    return await work()
+  } finally {
+    if (copying === own) copying = null
+    tellCopy(null)
+  }
+}
+
+/** True while `runCopy` runs. */
+export function copyRunning(): boolean {
+  return copying != null
+}
+
+/** Reports `done` of `total` files copied. Throws when the user has cancelled. */
+export function copyStep(done: number, total: number): void {
+  if (!copying) return
+  if (copying.cancelled) throw new Error(COPY_CANCELLED)
+  tellCopy({ done, total })
+}
+
+/** Ends the running copy after the file it is at. */
+export function cancelCopy(): void {
+  if (copying) copying.cancelled = true
+}
+
 /**
  * Single-flight wrapper for saving.
  *

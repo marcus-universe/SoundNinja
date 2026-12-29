@@ -554,6 +554,8 @@ export interface ProjectInspect {
   appVersion: string | null
   soundCount: number
   hasBackup: boolean
+  /** Its sounds and images are files next to it (`ProjectMeta.folderSync`). */
+  folderSync: boolean
 }
 
 /** What the backend knows about a path without opening it as a database. */

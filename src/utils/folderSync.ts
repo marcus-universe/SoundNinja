@@ -24,6 +24,7 @@ import {
 } from '~/utils/folderLayout'
 import type { ProjectConfig, SoundFile } from '~/utils/db'
 import { AUDIO_EXTENSIONS, pathKey } from '~/utils/importReview'
+import { copyRunning, copyStep, isCopyCancelled } from '~/utils/projectSession'
 
 /** What a pass needs from whoever owns the board. */
 export interface SyncHost {
@@ -58,6 +59,8 @@ interface Session {
   scan: FolderScan | null
   /** Sounds being imported that are to be linked, not copied in (by `pathKey`). */
   linked: Set<string>
+  /** Sounds (by id) whose link could not be written in this pass. */
+  unlinked: Set<string>
 }
 
 let session: Session | null = null
@@ -68,6 +71,9 @@ export interface FolderBackend {
   apply(root: string, ops: FolderOp[]): Promise<FolderOpResult[]>
 }
 
+/** Operations sent to the backend at once while the user watches a copy. */
+const COPY_PART = 4
+
 const tauriBackend: FolderBackend = {
   async scan(root) {
     const { invoke } = await import('@tauri-apps/api/core')
@@ -75,7 +81,20 @@ const tauriBackend: FolderBackend = {
   },
   async apply(root, ops) {
     const { invoke } = await import('@tauri-apps/api/core')
-    return invoke<FolderOpResult[]>('folder_apply', { root, ops })
+    const send = (part: FolderOp[]) => invoke<FolderOpResult[]>('folder_apply', { root, ops: part })
+    const total = ops.filter((op) => op.op === 'copyFile').length
+    if (!total || !copyRunning()) return send(ops)
+    // In small parts, so that there is something to show and a moment to cancel.
+    const results: FolderOpResult[] = []
+    let done = 0
+    for (let at = 0; at < ops.length; at += COPY_PART) {
+      copyStep(done, total)
+      const part = ops.slice(at, at + COPY_PART)
+      results.push(...await send(part))
+      done += part.filter((op) => op.op === 'copyFile').length
+    }
+    copyStep(done, total)
+    return results
   },
 }
 
@@ -86,7 +105,7 @@ const tauriBackend: FolderBackend = {
  * at the last save, and the first pass takes over what changed since.
  */
 export function beginFolderSession(root: string, opts: { fresh?: boolean } = {}): void {
-  session = { root, base: opts.fresh ? emptyLayout() : null, scan: null, linked: new Set() }
+  session = { root, base: opts.fresh ? emptyLayout() : null, scan: null, linked: new Set(), unlinked: new Set() }
 }
 
 /** Forgets the folder. The next pass starts over. */
@@ -184,7 +203,17 @@ async function push(s: Session, host: SyncHost, report: SyncReport, backend: Fol
   const finish = planFinish(prev, settled.applied, settled.replaced)
   if (finish.length) {
     ran = true
-    note(await backend.apply(s.root, finish))
+    const results = await backend.apply(s.root, finish)
+    note(results)
+    // Without its link the sound would look like one taken out of the folder.
+    const failed = new Set(finish.flatMap((op, i) => (
+      op.op === 'writeLink' && !results[i]?.ok ? [pathKey(op.target)] : []
+    )))
+    if (failed.size) {
+      for (const sound of settled.applied.sounds.values()) {
+        if (!sound.managed && failed.has(pathKey(sound.path))) s.unlinked.add(sound.id)
+      }
+    }
   }
   s.base = settled.applied
   s.linked.clear()
@@ -195,6 +224,15 @@ async function push(s: Session, host: SyncHost, report: SyncReport, backend: Fol
 function pull(s: Session, host: SyncHost): boolean {
   if (!s.scan || !s.base) return false
   const { delta, layout } = planIngest(s.base, host.board(), s.scan)
+  // A sound that could not be linked stays on the board as it is, and counts
+  // as one the folder knows nothing of: the next pass copies it in.
+  if (s.unlinked.size) {
+    const kept = <T>(list: T[], id: (item: T) => string) => list.filter((item) => !s.unlinked.has(id(item)))
+    delta.removes = kept(delta.removes, (id) => id)
+    delta.changes = kept(delta.changes, (c) => c.id)
+    for (const id of s.unlinked) layout.sounds.delete(id)
+    s.unlinked.clear()
+  }
   let changed = false
   if (!isEmptyDelta(delta)) {
     changed = applyDelta(host.board(), delta)
@@ -245,6 +283,11 @@ export async function syncFolder(
       fresh = false
     }
   } catch (e) {
+    // The user cancelled filling a new folder, which is thrown away.
+    if (isCopyCancelled(e)) {
+      if (session === s) session = null
+      throw e
+    }
     // The sounds folder is away (a stick pulled, a share offline). Nothing
     // is known about it then, and nothing must be concluded: the next pass
     // scans again and compares with the same baseline.

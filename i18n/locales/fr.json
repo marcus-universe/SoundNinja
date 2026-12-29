@@ -19,10 +19,9 @@
     "redo": "Rétablir",
     "settings": "Paramètres",
     "openThemesFolder": "Ouvrir le dossier des thèmes",
-    "openProjectsFolder": "Ouvrir le dossier des projets",
+    "openProjectFolder": "Ouvrir le dossier du projet",
     "checkUpdates": "Rechercher des mises à jour",
     "about": "À propos de Sound Ninja",
-    "convertToFolder": "Convertir en projet dossier…",
     "findDuplicates": "Rechercher les sons en double…"
   },
   "dialog": {
@@ -414,12 +413,6 @@
     "removeRecent": "Retirer de la liste",
     "create": "Créer",
     "newPlaceholder": "Nom du nouveau projet…",
-    "upgradeTitle": "Ancien format de projet",
-    "upgradeMessage": "Ce projet a été enregistré avec une version antérieure de Sound Ninja. Il doit être converti avant de pouvoir être ouvert dans cette version.",
-    "upgradeCopy": "Convertir une copie",
-    "upgradeCopyHint": "Le fichier d’origine reste intact. Recommandé.",
-    "upgradeInPlace": "Convertir ce fichier",
-    "upgradeInPlaceHint": "Une sauvegarde de l’original est conservée à côté.",
     "newerTitle": "Projet d’une version plus récente",
     "newerMessage": "Ce projet a été enregistré avec une version plus récente de Sound Ninja ({version}). Certaines parties peuvent ne pas s’afficher ici. Pour protéger l’original, il ne peut être ouvert que sous forme de copie.",
     "newerCopy": "Ouvrir une copie",
@@ -452,15 +445,34 @@
     "conflictOverwriteHint": "Remplace le fichier sur le disque par cette version.",
     "conflictReload": "Recharger",
     "conflictReloadHint": "Abandonne les modifications de cette fenêtre et charge le fichier du disque.",
-    "newInFolder": "📁 Nouveau dans un dossier…",
-    "convertTitle": "Convertir en projet dossier",
-    "convertMessage": "Le projet reçoit un dossier sounds avec un dossier par onglet, et un dossier gifs pour ses images. Vous choisissez ensuite le dossier du projet. Dans un autre dossier que le sien, le projet est converti en tant que copie et celui-ci reste tel quel.",
-    "convertCopy": "Copier les sons",
-    "convertCopyHint": "Chaque fichier son est copié dans le dossier du projet. Les originaux restent où ils sont.",
-    "convertLink": "Lier les sons",
-    "convertLinkHint": "Les fichiers son restent où ils sont. Le dossier du projet reçoit des liens vers eux.",
-    "convertAlready": "Ce projet est déjà un projet dossier.",
-    "convertTaken": "Ce dossier contient déjà un autre projet. Choisissez-en un autre."
+    "newInFolder": "📁 Nouveau dans un dossier…"
+  },
+  "projectFolder": {
+    "title": "Créer le dossier du projet",
+    "message": "Chaque projet a son propre dossier : le fichier du projet, avec ses sons et ses images à côté. L’ancien fichier du projet reste tel quel.",
+    "name": "Nom du dossier",
+    "change": "Changer d’emplacement…",
+    "sounds": "Sons",
+    "copy": "Copier",
+    "copyHint": "Les fichiers son sont copiés dans le dossier du projet. Les originaux restent où ils sont.",
+    "copyHintSize": "{count} fichiers, {size}. Les originaux restent où ils sont.",
+    "link": "Lier",
+    "linkHint": "Les fichiers son restent où ils sont. Le dossier du projet reçoit des liens vers eux.",
+    "missing": "Sons introuvables : {count}. Vous pourrez les rechercher ensuite.",
+    "nameEmpty": "Saisissez un nom pour le dossier.",
+    "taken": "Ce dossier contient déjà quelque chose. Choisissez un autre nom.",
+    "notWritable": "Rien ne peut être enregistré à cet endroit. Choisissez un autre emplacement.",
+    "noSpace": "Espace insuffisant : {needed} nécessaires, {free} libres.",
+    "incomplete": "Tous les sons n’ont pas pu être placés dans le dossier du projet. Rien n’a été modifié.",
+    "create": "Créer le dossier",
+    "copying": "Copie des sons",
+    "copied": "{count} fichiers sur {total}",
+    "againTitle": "Le dossier du projet existe",
+    "againMessage": "Ce projet a déjà son propre dossier :\n{path}",
+    "againOpen": "Ouvrir ce dossier",
+    "againOpenHint": "Reprend ce qui y a été modifié. Recommandé.",
+    "againNew": "En créer un autre",
+    "againNewHint": "Repart de l’ancien fichier du projet."
   },
   "common": {
     "moreAbout": "En savoir plus sur {name}",
@@ -474,8 +486,7 @@
     "newProject": "Nouveau projet",
     "unknownError": "Erreur inconnue",
     "importAudioFiles": "Importer des fichiers audio",
-    "audioFiles": "Fichiers audio",
-    "failedConvertProject": "Impossible de convertir le projet"
+    "audioFiles": "Fichiers audio"
   },
   "tabs": {
     "all": "Tous",
@@ -672,7 +683,7 @@
     "chooseImage": "Choisir une image / un GIF",
     "replaceAudio": "Remplacer l’audio",
     "newProjectFolder": "Choisir un dossier pour le nouveau projet",
-    "convertProjectFolder": "Choisir le dossier du projet"
+    "projectFolderPlace": "Choisir l’emplacement du dossier du projet"
   },
   "windows": {
     "recordEditor": "Éditeur d’enregistrement",
@@ -828,16 +839,6 @@
     "keepAwake": "Garder l’écran allumé",
     "keepAwakeHint": "Empêche le téléphone de se mettre en veille tant que cette page est ouverte.",
     "settingsBack": "Paramètres"
-  },
-  "saveOptions": {
-    "title": "Options d’enregistrement du projet",
-    "firstSaveHint": "Choisissez ce qui est stocké dans le fichier du projet. Vous pourrez le modifier plus tard avec « Enregistrer sous… ».",
-    "hint": "Choisissez ce qui est stocké dans le fichier du projet.",
-    "embedAudio": "Stocker les fichiers audio dans le projet",
-    "embedAudioHint": "Le fichier du projet contient tout l’audio et peut être partagé en un seul fichier. Le fichier devient plus volumineux.",
-    "embedGifs": "Stocker les GIF et les images dans le projet",
-    "embedGifsHint": "Les arrière-plans des boutons suivent le fichier du projet. Si désactivé, ils restent uniquement sur cet ordinateur.",
-    "embedMissing": "{count} fichiers audio n’ont pas pu être stockés dans le projet car ils sont introuvables :"
   },
   "projectStatus": {
     "upToDate": "Enregistrer le projet",

@@ -19,10 +19,9 @@
     "redo": "Rehacer",
     "settings": "Ajustes",
     "openThemesFolder": "Abrir carpeta de temas",
-    "openProjectsFolder": "Abrir carpeta de proyectos",
+    "openProjectFolder": "Abrir carpeta del proyecto",
     "checkUpdates": "Buscar actualizaciones",
     "about": "Acerca de Sound Ninja",
-    "convertToFolder": "Convertir en proyecto de carpeta…",
     "findDuplicates": "Buscar sonidos duplicados…"
   },
   "dialog": {
@@ -414,12 +413,6 @@
     "removeRecent": "Quitar de la lista",
     "create": "Crear",
     "newPlaceholder": "Nombre del nuevo proyecto…",
-    "upgradeTitle": "Formato de proyecto antiguo",
-    "upgradeMessage": "Este proyecto se guardó con una versión anterior de Sound Ninja. Hay que convertirlo antes de poder abrirlo en esta versión.",
-    "upgradeCopy": "Convertir una copia",
-    "upgradeCopyHint": "El archivo original no se modifica. Recomendado.",
-    "upgradeInPlace": "Convertir este archivo",
-    "upgradeInPlaceHint": "Se guarda una copia de seguridad del original junto a él.",
     "newerTitle": "Proyecto de una versión más reciente",
     "newerMessage": "Este proyecto se guardó con una versión más reciente de Sound Ninja ({version}). Puede que algunas partes no se muestren aquí. Para proteger el original, solo se puede abrir como copia.",
     "newerCopy": "Abrir una copia",
@@ -452,15 +445,34 @@
     "conflictOverwriteHint": "Sustituye el archivo del disco por esta versión.",
     "conflictReload": "Volver a cargar",
     "conflictReloadHint": "Descarta los cambios de esta ventana y carga el archivo del disco.",
-    "newInFolder": "📁 Nuevo en carpeta…",
-    "convertTitle": "Convertir en proyecto de carpeta",
-    "convertMessage": "El proyecto recibe una carpeta sounds con una carpeta por pestaña y una carpeta gifs para sus imágenes. A continuación eliges la carpeta del proyecto. En una carpeta distinta de la suya, el proyecto se convierte como copia y este queda como está.",
-    "convertCopy": "Copiar los sonidos",
-    "convertCopyHint": "Cada archivo de sonido se copia en la carpeta del proyecto. Los originales se quedan donde están.",
-    "convertLink": "Enlazar los sonidos",
-    "convertLinkHint": "Los archivos de sonido se quedan donde están. La carpeta del proyecto recibe enlaces a ellos.",
-    "convertAlready": "Este proyecto ya es un proyecto de carpeta.",
-    "convertTaken": "Esta carpeta ya contiene otro proyecto. Elige otra."
+    "newInFolder": "📁 Nuevo en carpeta…"
+  },
+  "projectFolder": {
+    "title": "Crear carpeta del proyecto",
+    "message": "Cada proyecto tiene su propia carpeta: el archivo del proyecto y, junto a él, sus sonidos e imágenes. El archivo antiguo queda como está.",
+    "name": "Nombre de la carpeta",
+    "change": "Cambiar ubicación…",
+    "sounds": "Sonidos",
+    "copy": "Copiar",
+    "copyHint": "Los archivos de sonido se copian en la carpeta del proyecto. Los originales se quedan donde están.",
+    "copyHintSize": "{count} archivos, {size}. Los originales se quedan donde están.",
+    "link": "Enlazar",
+    "linkHint": "Los archivos de sonido se quedan donde están. La carpeta del proyecto recibe enlaces a ellos.",
+    "missing": "Sonidos no encontrados: {count}. Puedes buscarlos después.",
+    "nameEmpty": "Escribe un nombre para la carpeta.",
+    "taken": "Ya hay algo en esta carpeta. Elige otro nombre.",
+    "notWritable": "No se puede guardar nada ahí. Elige otra ubicación.",
+    "noSpace": "No hay suficiente espacio: se necesitan {needed} y hay {free} libres.",
+    "incomplete": "No todos los sonidos se pudieron llevar a la carpeta del proyecto. No se cambió nada.",
+    "create": "Crear carpeta",
+    "copying": "Copiando sonidos",
+    "copied": "{count} de {total} archivos",
+    "againTitle": "La carpeta del proyecto ya existe",
+    "againMessage": "Este proyecto ya tiene su propia carpeta:\n{path}",
+    "againOpen": "Abrir esa carpeta",
+    "againOpenHint": "Continúa con lo que se cambió allí. Recomendado.",
+    "againNew": "Crear otra",
+    "againNewHint": "Empieza de nuevo desde el archivo antiguo."
   },
   "common": {
     "moreAbout": "Más sobre {name}",
@@ -474,8 +486,7 @@
     "newProject": "Nuevo proyecto",
     "unknownError": "Error desconocido",
     "importAudioFiles": "Importar archivos de audio",
-    "audioFiles": "Archivos de audio",
-    "failedConvertProject": "No se pudo convertir el proyecto"
+    "audioFiles": "Archivos de audio"
   },
   "tabs": {
     "all": "Todos",
@@ -672,7 +683,7 @@
     "chooseImage": "Elegir imagen / GIF",
     "replaceAudio": "Reemplazar audio",
     "newProjectFolder": "Elegir una carpeta para el nuevo proyecto",
-    "convertProjectFolder": "Elegir la carpeta del proyecto"
+    "projectFolderPlace": "Elegir dónde va la carpeta del proyecto"
   },
   "windows": {
     "recordEditor": "Editor de grabación",
@@ -828,16 +839,6 @@
     "keepAwake": "Mantener pantalla encendida",
     "keepAwakeHint": "Evita que el teléfono entre en reposo mientras esta página esté abierta.",
     "settingsBack": "Ajustes"
-  },
-  "saveOptions": {
-    "title": "Opciones de guardado",
-    "firstSaveHint": "Elige qué se guarda dentro del archivo del proyecto. Puedes cambiarlo más tarde con Guardar como.",
-    "hint": "Elige qué se guarda dentro del archivo del proyecto.",
-    "embedAudio": "Guardar los archivos de sonido en el proyecto",
-    "embedAudioHint": "El archivo del proyecto contiene todo el audio y se puede compartir como un solo archivo. El archivo será más grande.",
-    "embedGifs": "Guardar GIF e imágenes en el proyecto",
-    "embedGifsHint": "Los fondos de los botones viajan con el archivo del proyecto. Si está desactivado, se quedan solo en este equipo.",
-    "embedMissing": "Archivos de sonido que no se han podido guardar en el proyecto porque no se han encontrado ({count}):"
   },
   "projectStatus": {
     "upToDate": "Guardar proyecto",

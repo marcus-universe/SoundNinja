@@ -27,12 +27,14 @@ pub struct RecentProject {
     pub name: String,
 }
 
-/// Global menu state: current language + the recent-projects list. Kept here so
-/// both `rebuild_menu` and `set_recent_projects` can rebuild the whole menu
+/// Global menu state: what the menu is built from. Kept here so
+/// every command that changes a part of it can rebuild the whole menu
 /// without the frontend having to re-send everything each time.
 struct MenuState {
     lang: String,
     recents: Vec<RecentProject>,
+    /// A project is open, so there is a project folder to show.
+    project_open: bool,
     /// When false (styled/hidden chrome on Win/Linux), skip installing the native menu.
     native_menu_enabled: bool,
 }
@@ -40,12 +42,13 @@ struct MenuState {
 static MENU_STATE: Mutex<MenuState> = Mutex::new(MenuState {
     lang: String::new(),
     recents: Vec::new(),
+    project_open: false,
     // Default matches tauri.conf decorations:false + custom HTML titlebar.
     native_menu_enabled: false,
 });
 
 /// The menu state, also after a panic elsewhere poisoned the lock: the state
-/// is three plain values that are valid after any partial update, and a menu
+/// is a few plain values that are valid after any partial update, and a menu
 /// that stops responding would be worse than one built from them.
 fn menu_state() -> MutexGuard<'static, MenuState> {
     MENU_STATE.lock().unwrap_or_else(PoisonError::into_inner)
@@ -53,7 +56,7 @@ fn menu_state() -> MutexGuard<'static, MenuState> {
 
 /// Installs or removes the app menu based on `MENU_STATE.native_menu_enabled`.
 fn apply_menu_from_state(app: &tauri::AppHandle) -> Result<(), String> {
-    let (lang, recents, enabled) = {
+    let (lang, recents, project_open, enabled) = {
         let state = menu_state();
         (
             if state.lang.is_empty() {
@@ -62,6 +65,7 @@ fn apply_menu_from_state(app: &tauri::AppHandle) -> Result<(), String> {
                 state.lang.clone()
             },
             state.recents.clone(),
+            state.project_open,
             state.native_menu_enabled,
         )
     };
@@ -69,7 +73,7 @@ fn apply_menu_from_state(app: &tauri::AppHandle) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let _ = enabled; // macOS always keeps the menu bar
-        let menu = build_menu(app, &lang, &recents).map_err(|e| e.to_string())?;
+        let menu = build_menu(app, &lang, &recents, project_open).map_err(|e| e.to_string())?;
         app.set_menu(menu).map_err(|e| e.to_string())?;
         let _ = app.show_menu();
         return Ok(());
@@ -78,7 +82,7 @@ fn apply_menu_from_state(app: &tauri::AppHandle) -> Result<(), String> {
     #[cfg(not(target_os = "macos"))]
     {
         if enabled {
-            let menu = build_menu(app, &lang, &recents).map_err(|e| e.to_string())?;
+            let menu = build_menu(app, &lang, &recents, project_open).map_err(|e| e.to_string())?;
             app.set_menu(menu).map_err(|e| e.to_string())?;
             let _ = app.show_menu();
         } else {
@@ -100,7 +104,6 @@ struct MenuLabels {
     select_project: &'static str,
     save: &'static str,
     save_as: &'static str,
-    convert_to_folder: &'static str,
     find_duplicates: &'static str,
     import_audio: &'static str,
     import_folders: &'static str,
@@ -112,7 +115,7 @@ struct MenuLabels {
     redo: &'static str,
     settings: &'static str,
     open_themes_folder: &'static str,
-    open_projects_folder: &'static str,
+    open_project_folder: &'static str,
     help: &'static str,
     check_updates: &'static str,
     about: &'static str,
@@ -129,7 +132,6 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "Projekt auswählen",
             save: "Speichern",
             save_as: "Speichern unter…",
-            convert_to_folder: "In Ordner-Projekt umwandeln…",
             find_duplicates: "Doppelte Sounds suchen…",
             import_audio: "Audiodateien importieren",
             import_folders: "Ordner importieren",
@@ -141,7 +143,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             redo: "Wiederholen",
             settings: "Einstellungen",
             open_themes_folder: "Themes-Ordner öffnen",
-            open_projects_folder: "Projektordner öffnen",
+            open_project_folder: "Projektordner öffnen",
             help: "Hilfe",
             check_updates: "Nach Updates suchen",
             about: "Über Sound Ninja",
@@ -155,7 +157,6 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "Seleccionar proyecto",
             save: "Guardar",
             save_as: "Guardar como…",
-            convert_to_folder: "Convertir en proyecto de carpeta…",
             find_duplicates: "Buscar sonidos duplicados…",
             import_audio: "Importar archivos de audio",
             import_folders: "Importar carpetas",
@@ -167,7 +168,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             redo: "Rehacer",
             settings: "Ajustes",
             open_themes_folder: "Abrir carpeta de temas",
-            open_projects_folder: "Abrir carpeta de proyectos",
+            open_project_folder: "Abrir carpeta del proyecto",
             help: "Ayuda",
             check_updates: "Buscar actualizaciones",
             about: "Acerca de Sound Ninja",
@@ -181,7 +182,6 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "Sélectionner un projet",
             save: "Enregistrer",
             save_as: "Enregistrer sous…",
-            convert_to_folder: "Convertir en projet dossier…",
             find_duplicates: "Rechercher les sons en double…",
             import_audio: "Importer des fichiers audio",
             import_folders: "Importer des dossiers",
@@ -193,7 +193,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             redo: "Rétablir",
             settings: "Paramètres",
             open_themes_folder: "Ouvrir le dossier des thèmes",
-            open_projects_folder: "Ouvrir le dossier des projets",
+            open_project_folder: "Ouvrir le dossier du projet",
             help: "Aide",
             check_updates: "Rechercher des mises à jour",
             about: "À propos de Sound Ninja",
@@ -207,7 +207,6 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "プロジェクトを選択",
             save: "保存",
             save_as: "名前を付けて保存…",
-            convert_to_folder: "フォルダープロジェクトに変換…",
             find_duplicates: "重複サウンドを検索…",
             import_audio: "音声ファイルを読み込む",
             import_folders: "フォルダーを読み込む",
@@ -219,7 +218,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             redo: "やり直し",
             settings: "設定",
             open_themes_folder: "テーマフォルダーを開く",
-            open_projects_folder: "プロジェクトフォルダーを開く",
+            open_project_folder: "プロジェクトフォルダーを開く",
             help: "ヘルプ",
             check_updates: "更新を確認",
             about: "Sound Ninja について",
@@ -233,7 +232,6 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "选择项目",
             save: "保存",
             save_as: "另存为…",
-            convert_to_folder: "转换为文件夹项目…",
             find_duplicates: "查找重复声音…",
             import_audio: "导入音频文件",
             import_folders: "导入文件夹",
@@ -245,7 +243,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             redo: "重做",
             settings: "设置",
             open_themes_folder: "打开主题文件夹",
-            open_projects_folder: "打开项目文件夹",
+            open_project_folder: "打开项目文件夹",
             help: "帮助",
             check_updates: "检查更新",
             about: "关于 Sound Ninja",
@@ -259,7 +257,6 @@ fn labels_for(lang: &str) -> MenuLabels {
             select_project: "Select Project",
             save: "Save",
             save_as: "Save As…",
-            convert_to_folder: "Convert to Folder Project…",
             find_duplicates: "Find Duplicate Sounds…",
             import_audio: "Import Audio Files",
             import_folders: "Import Folders",
@@ -271,7 +268,7 @@ fn labels_for(lang: &str) -> MenuLabels {
             redo: "Redo",
             settings: "Settings",
             open_themes_folder: "Open Themes Folder",
-            open_projects_folder: "Open Projects Folder",
+            open_project_folder: "Open Project Folder",
             help: "Help",
             check_updates: "Check for Updates",
             about: "About Sound Ninja",
@@ -283,6 +280,7 @@ fn build_menu(
     app: &tauri::AppHandle,
     lang: &str,
     recents: &[RecentProject],
+    project_open: bool,
 ) -> tauri::Result<Menu<tauri::Wry>> {
     let l = labels_for(lang);
 
@@ -321,7 +319,6 @@ fn build_menu(
                 .accelerator("CmdOrCtrl+Shift+S")
                 .build(app)?,
         )
-        .item(&MenuItemBuilder::with_id("convert_to_folder", l.convert_to_folder).build(app)?)
         .item(&MenuItemBuilder::with_id("find_duplicates", l.find_duplicates).build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("import_audio", l.import_audio).build(app)?)
@@ -332,7 +329,7 @@ fn build_menu(
         .item(&quit.build(app)?)
         .build()?;
 
-    let settings_menu = SubmenuBuilder::new(app, l.edit)
+    let mut settings_menu = SubmenuBuilder::new(app, l.edit)
         .item(
             &MenuItemBuilder::with_id("undo", l.undo)
                 .accelerator("CmdOrCtrl+Z")
@@ -346,9 +343,13 @@ fn build_menu(
         .separator()
         .item(&MenuItemBuilder::with_id("open_settings", l.settings).build(app)?)
         .separator()
-        .item(&MenuItemBuilder::with_id("open_themes_folder", l.open_themes_folder).build(app)?)
-        .item(&MenuItemBuilder::with_id("open_projects_folder", l.open_projects_folder).build(app)?)
-        .build()?;
+        .item(&MenuItemBuilder::with_id("open_themes_folder", l.open_themes_folder).build(app)?);
+    if project_open {
+        settings_menu = settings_menu.item(
+            &MenuItemBuilder::with_id("open_project_folder", l.open_project_folder).build(app)?,
+        );
+    }
+    let settings_menu = settings_menu.build()?;
 
     let help_menu = SubmenuBuilder::new(app, l.help)
         .item(&MenuItemBuilder::with_id("check_updates", l.check_updates).build(app)?)
@@ -428,9 +429,6 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
             "save_as" => {
                 app.emit("menu_save_as", ()).unwrap_or_default();
             }
-            "convert_to_folder" => {
-                app.emit("menu_convert_to_folder", ()).unwrap_or_default();
-            }
             "find_duplicates" => {
                 app.emit("menu_find_duplicates", ()).unwrap_or_default();
             }
@@ -461,9 +459,8 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
             "open_themes_folder" => {
                 app.emit("menu_open_themes_folder", ()).unwrap_or_default();
             }
-            "open_projects_folder" => {
-                app.emit("menu_open_projects_folder", ())
-                    .unwrap_or_default();
+            "open_project_folder" => {
+                app.emit("menu_open_project_folder", ()).unwrap_or_default();
             }
             "about" => {
                 app.emit("menu_open_about", ()).unwrap_or_default();
@@ -508,6 +505,20 @@ pub async fn set_recent_projects(
         if state.lang.is_empty() {
             state.lang = "en".to_string();
         }
+    }
+    apply_menu_from_state(&app)
+}
+
+/// Tells the menu whether a project is open and rebuilds it when that changed:
+/// "Open Project Folder" is only there while there is one.
+#[tauri::command]
+pub async fn set_menu_project_open(app: tauri::AppHandle, open: bool) -> Result<(), String> {
+    {
+        let mut state = menu_state();
+        if state.project_open == open {
+            return Ok(());
+        }
+        state.project_open = open;
     }
     apply_menu_from_state(&app)
 }
@@ -638,7 +649,6 @@ mod tests {
                 select_project,
                 save,
                 save_as,
-                convert_to_folder,
                 find_duplicates,
                 import_audio,
                 import_folders,
@@ -650,7 +660,7 @@ mod tests {
                 redo,
                 settings,
                 open_themes_folder,
-                open_projects_folder,
+                open_project_folder,
                 help,
                 check_updates,
                 about,
@@ -664,7 +674,6 @@ mod tests {
                 ("selectProject", select_project),
                 ("save", save),
                 ("saveAs", save_as),
-                ("convertToFolder", convert_to_folder),
                 ("findDuplicates", find_duplicates),
                 ("importAudio", import_audio),
                 ("importFolders", import_folders),
@@ -676,7 +685,7 @@ mod tests {
                 ("redo", redo),
                 ("settings", settings),
                 ("openThemesFolder", open_themes_folder),
-                ("openProjectsFolder", open_projects_folder),
+                ("openProjectFolder", open_project_folder),
                 ("help", help),
                 ("checkUpdates", check_updates),
                 ("about", about),

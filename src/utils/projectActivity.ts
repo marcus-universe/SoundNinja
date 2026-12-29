@@ -9,7 +9,7 @@ import { watch } from 'vue'
 import { useProjectStore } from '~/stores/project'
 import { useProjectActivityStore } from '~/stores/projectActivity'
 import { projectNameFromDbPath } from '~/utils/projects'
-import { currentProjectOp, onProjectOp, onProjectPhase } from '~/utils/projectSession'
+import { currentProjectOp, onCopyProgress, onProjectOp, onProjectPhase } from '~/utils/projectSession'
 import { projectWindowTitle } from '~/utils/projectStatus'
 import type { SaveProgressEvent } from '~/utils/saveProgress'
 
@@ -28,6 +28,7 @@ export function startProjectActivity(): () => void {
   const stops: Array<() => void> = [
     onProjectOp((kind) => activity.opChanged(kind)),
     onProjectPhase((phase) => activity.openProgressed(phase)),
+    onCopyProgress((progress) => activity.copyProgressed(progress)),
     // `sync`: the save that went through is still the running operation,
     // and whoever asked for it has not been answered yet.
     watch(() => projectStore.savesDone, () => activity.saved(projectStore.lastSaveReport), { flush: 'sync' }),

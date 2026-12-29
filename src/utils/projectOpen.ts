@@ -3,14 +3,15 @@ import {
   copyProject, inspectProject, isProjectChanged, restoreProjectBackup,
   PROJECT_FORMAT_VERSION, type ProjectInspect,
 } from '~/utils/db'
-import { runProjectOp } from '~/utils/projectSession'
+import { isCopyCancelled, runProjectOp } from '~/utils/projectSession'
+import { folderNeeds, freeFolder, suggestFolder } from '~/utils/projectFolder'
 import { dirOf, joinOsPath, pathSegments } from '~/utils/pathPortability'
 import { projectNameFromDbPath } from '~/utils/projects'
 import { sameFilePath } from '~/utils/osName'
 import { tt } from '~/utils/tt'
 import { useAppStore } from '~/stores/app'
 import { useAppSettingsStore } from '~/stores/appSettings'
-import { isEditedDuringOpen, useProjectStore } from '~/stores/project'
+import { isEditedDuringOpen, useProjectStore, type OpenOptions } from '~/stores/project'
 import { useProjectActivityStore } from '~/stores/projectActivity'
 
 function isFolderLayout(dbPath: string): boolean {
@@ -18,26 +19,17 @@ function isFolderLayout(dbPath: string): boolean {
 }
 
 /**
- * Free path for a converted copy next to the original.
- * `<dir>/Board.sninja` → `<dir>/Board_<suffix>.sninja`
+ * Free path for a copy next to the original, in a folder of its own.
  * `<projects>/Board/project.sninja` → `<projects>/Board_<suffix>/project.sninja`
+ * `<dir>/Board.sninja` → `<dir>/Board_<suffix>/project.sninja`
  */
 export async function siblingCopyPath(dbPath: string, suffix: string): Promise<string> {
-  const dir = dirOf(dbPath)
-  const build = (n: number): string => {
-    const tail = n > 1 ? `_${suffix}_${n}` : `_${suffix}`
-    if (isFolderLayout(dbPath)) {
-      const folder = pathSegments(dir).pop() ?? 'Project'
-      return joinOsPath(dirOf(dir), `${folder}${tail}`, 'project.sninja')
-    }
-    const stem = (pathSegments(dbPath).pop() ?? 'project').replace(/\.(sninja|db)$/i, '')
-    return joinOsPath(dir, `${stem}${tail}.sninja`)
-  }
-  for (let n = 1; n < 500; n++) {
-    const candidate = build(n)
-    if (!(await invoke<boolean>('path_exists_abs', { path: candidate }))) return candidate
-  }
-  return build(Date.now())
+  const inOwn = isFolderLayout(dbPath)
+  const dir = inOwn ? dirOf(dirOf(dbPath)) : dirOf(dbPath)
+  const name = inOwn
+    ? pathSegments(dirOf(dbPath)).pop() ?? 'Project'
+    : (pathSegments(dbPath).pop() ?? 'project').replace(/\.(sninja|db)$/i, '')
+  return joinOsPath(await freeFolder(dir, `${name}_${suffix}`), 'project.sninja')
 }
 
 /**
@@ -129,7 +121,7 @@ async function askAboutConflict(): Promise<boolean> {
     }
     if (choice === 'copy') {
       const target = await siblingCopyPath(path, 'copy')
-      await activity.manualSave(() => projectStore.saveAs(target), { blocking: true })
+      await activity.manualSave(() => projectStore.saveAs(target, undefined, { toFolder: { link: false } }), { blocking: true })
       await useAppSettingsStore().touchRecent(target, projectNameFromDbPath(target)).catch(() => {})
       return true
     }
@@ -137,6 +129,7 @@ async function askAboutConflict(): Promise<boolean> {
       return await openProjectFlow(path, { discardEdits: true })
     }
   } catch (e) {
+    if (isCopyCancelled(e)) return false
     console.error('Failed to resolve the save conflict', e)
     appStore.setErrorActive(`${tt('common.failedSaveProject')}\n\n${e instanceof Error ? e.message : String(e)}`)
   }
@@ -206,23 +199,39 @@ async function settleFileStatus(
   return { info, restored: null }
 }
 
+/** What to open for a path the user picked, and how. */
+interface OpenTarget {
+  path: string
+  /** The project becomes a folder project where it is. */
+  folder?: boolean
+  /** The project gets a folder of its own; `path` is only read. */
+  saveTo?: { target: string; link: boolean }
+}
+
 /**
- * Decide which file to open for `dbPath`.
+ * Decide what to open for `dbPath`.
  *
- * A project written by an older build is converted — but only after asking,
- * and by default on a copy, so the original stays usable with the old
- * version. A project from a NEWER build is only ever opened as a copy: this
- * build would drop what it does not understand when saving.
+ * A project is a folder: the file, its sounds and its images. One that is a
+ * single file (made by an older version) gets a folder of its own, after
+ * asking where. The old file stays as it is, so it keeps working with the
+ * old version. A project from a NEWER build is only ever opened as a copy:
+ * this build would drop what it does not understand when saving.
  *
- * Returns the path to open, or null when the user cancelled.
+ * Returns null when the user cancelled, or when `ask` is false and there
+ * would be something to ask.
  */
-async function resolveOpenTarget(dbPath: string, info: ProjectInspect): Promise<string | null> {
+async function resolveOpenTarget(
+  dbPath: string,
+  info: ProjectInspect,
+  opts: { ask: boolean; saveTo?: OpenTarget['saveTo'] },
+): Promise<OpenTarget | null> {
   const appStore = useAppStore()
   // Nothing stored yet: nothing to convert.
-  if (!info.exists || info.isNew) return dbPath
+  if (!info.exists || info.isNew) return { path: dbPath }
 
   const version = info.formatVersion
   if (version != null && version > PROJECT_FORMAT_VERSION) {
+    if (!opts.ask) return null
     const choice = await appStore.askChoice({
       title: tt('project.newerTitle'),
       message: tt('project.newerMessage', { version: info.appVersion || '?' }),
@@ -233,37 +242,43 @@ async function resolveOpenTarget(dbPath: string, info: ProjectInspect): Promise<
       ],
     })
     if (choice !== 'copy') return null
-    const target = await siblingCopyPath(dbPath, 'copy')
-    await copyProject(dbPath, target)
-    return target
+    if (info.folderSync && !opts.saveTo) {
+      return { path: dbPath, saveTo: { target: await siblingCopyPath(dbPath, 'copy'), link: false } }
+    }
   }
+  if (opts.saveTo) return { path: dbPath, saveTo: opts.saveTo }
 
-  if (version == null || version < PROJECT_FORMAT_VERSION) {
-    // Nothing to lose in an empty project: convert it without a question.
-    if (info.soundCount === 0) return dbPath
+  if (info.folderSync) {
+    // Written by an older build: the file as it was stays beside it.
+    if (version == null || version < PROJECT_FORMAT_VERSION) await copyProject(dbPath, `${dbPath}.pre-upgrade.bak`)
+    return { path: dbPath }
+  }
+  // Nothing to copy or link in an empty project, so nothing to ask either.
+  if (info.soundCount === 0) {
+    if (isFolderLayout(dbPath)) return { path: dbPath, folder: true }
+    const { dir, name } = await suggestFolder(dbPath)
+    return { path: dbPath, saveTo: { target: joinOsPath(dir, name, 'project.sninja'), link: false } }
+  }
+  if (!opts.ask) return null
+
+  const known = useAppSettingsStore().convertedProjects?.[dbPath]
+  if (known && await invoke<boolean>('path_exists_abs', { path: known })) {
     const choice = await appStore.askChoice({
-      title: tt('project.upgradeTitle'),
-      message: tt('project.upgradeMessage'),
+      title: tt('projectFolder.againTitle'),
+      message: tt('projectFolder.againMessage', { path: dirOf(known) }),
       cancelId: 'cancel',
       choices: [
-        { id: 'copy', label: tt('project.upgradeCopy'), hint: tt('project.upgradeCopyHint') },
-        { id: 'inplace', label: tt('project.upgradeInPlace'), hint: tt('project.upgradeInPlaceHint') },
+        { id: 'open', label: tt('projectFolder.againOpen'), hint: tt('projectFolder.againOpenHint') },
+        { id: 'new', label: tt('projectFolder.againNew'), hint: tt('projectFolder.againNewHint') },
         { id: 'cancel', label: tt('dialog.cancel') },
       ],
     })
-    if (choice === 'copy') {
-      const target = await siblingCopyPath(dbPath, 'upgraded')
-      await copyProject(dbPath, target)
-      return target
-    }
-    if (choice === 'inplace') {
-      // Even "this file" keeps a way back.
-      await copyProject(dbPath, `${dbPath}.pre-upgrade.bak`)
-      return dbPath
-    }
-    return null
+    if (choice === 'open') return { path: known }
+    if (choice !== 'new') return null
   }
-  return dbPath
+  const [place, needs] = await Promise.all([suggestFolder(dbPath), folderNeeds(dbPath)])
+  const choice = await appStore.askProjectFolder({ src: dbPath, ...place, needs })
+  return choice && { path: dbPath, saveTo: choice }
 }
 
 /** How often an open starts over because the open project was edited meanwhile. */
@@ -286,11 +301,15 @@ export interface OpenFlowOptions {
   create?: boolean
   /** With `create`: the new project keeps its tabs and sounds as folders and files next to it. */
   folder?: boolean
+  /** The project gets a folder of its own there, without asking where (an archive that was unpacked). */
+  saveTo?: { target: string; link: boolean }
+  /** False: a project that has to be asked about is not opened. */
+  ask?: boolean
 }
 
 /**
  * The one way a project gets opened from the UI: settle unsaved changes,
- * check what state the file is in, convert old formats on request, load,
+ * check what state the file is in, give an old project its folder, load,
  * remember it as recent, and point out anything that needs attention
  * (restored backup, recovered board, missing sound files).
  *
@@ -348,9 +367,9 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
       choices: [{ id: 'ok', label: tt('dialog.ok') }],
     })
   }
-  let target: string | null
+  let target: OpenTarget | null
   try {
-    target = await resolveOpenTarget(dbPath, settled.info)
+    target = await resolveOpenTarget(dbPath, settled.info, { ask: opts.ask !== false, saveTo: opts.saveTo })
   } catch (e) {
     await tellAboutRestore()
     throw e
@@ -369,13 +388,19 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
       return false
     }
     try {
-      await projectStore.openProject(target, {
+      const how: OpenOptions = {
         create: !!opts.create,
         discardEdits: discard,
-        ...(opts.folder ? { folder: true } : {}),
-      })
+        ...(opts.folder || target.folder ? { folder: true } : {}),
+        ...(target.saveTo ? { saveTo: target.saveTo } : {}),
+      }
+      await projectStore.openProject(target.path, how)
       break
     } catch (e) {
+      if (isCopyCancelled(e)) {
+        await tellAboutRestore()
+        return false
+      }
       if (isEditedDuringOpen(e) && attempt < OPEN_ATTEMPTS) continue
       await tellAboutRestore()
       if (isEditedDuringOpen(e)) throw new Error(tt('project.editedWhileOpening'), { cause: e })
@@ -383,7 +408,9 @@ export async function openProjectFlow(dbPath: string, opts: OpenFlowOptions = {}
     }
   }
   try {
-    await appSettings.touchRecent(target, projectNameFromDbPath(target))
+    const opened = target.saveTo?.target ?? target.path
+    await appSettings.touchRecent(opened, projectNameFromDbPath(opened))
+    if (target.saveTo && !opts.saveTo) await appSettings.rememberConverted(dbPath, opened)
   } catch (e) {
     // Opening is the primary action; a recents failure must not abort it.
     console.error('Failed to update recent projects', e)
@@ -445,51 +472,4 @@ export async function newProjectInFolderFlow(startIn?: string): Promise<boolean>
     if (found.exists && !found.isNew) return openProjectFlow(file)
   }
   return openProjectFlow(candidates[0]!, { create: true, folder: true })
-}
-
-/**
- * "Convert to folder project": asks how the sounds get into the project
- * folder (copied or linked) and which folder that is, starting at the one
- * the project is in. That folder converts the project where it is; any other
- * gets a converted copy and leaves this project alone.
- *
- * Returns what to pass to `saveAs`, or null when there is nothing to do: the
- * user cancelled, or was told why it cannot be done.
- */
-export async function askConvertToFolder(): Promise<{ target: string; link: boolean } | null> {
-  const projectStore = useProjectStore()
-  const appStore = useAppStore()
-  const src = projectStore.currentProjectPath
-  if (!src) return null
-  if (projectStore.projectMeta.folderSync) {
-    appStore.setErrorActive(tt('project.convertAlready'))
-    return null
-  }
-  const choice = await appStore.askChoice({
-    title: tt('project.convertTitle'),
-    message: tt('project.convertMessage'),
-    cancelId: 'cancel',
-    choices: [
-      { id: 'copy', label: tt('project.convertCopy'), hint: tt('project.convertCopyHint') },
-      { id: 'link', label: tt('project.convertLink'), hint: tt('project.convertLinkHint') },
-      { id: 'cancel', label: tt('dialog.cancel') },
-    ],
-  })
-  if (choice !== 'copy' && choice !== 'link') return null
-  const { pickProjectFolder, projectFilesIn } = await import('~/utils/projects')
-  const folder = await pickProjectFolder(dirOf(src), tt('native.convertProjectFolder'))
-  if (!folder) return null
-  // The dialog may hand the folder back with a separator at its end.
-  const own = sameFilePath(folder.replace(/[\\/]+$/, ''), dirOf(src).replace(/[\\/]+$/, ''))
-  if (own) return { target: src, link: choice === 'link' }
-  const candidates = projectFilesIn(folder)
-  for (const file of candidates) {
-    const found = await inspectProject(file)
-    // Never over someone else's project: Save As is there for that.
-    if (found.exists && !found.isNew) {
-      appStore.setErrorActive(tt('project.convertTaken'))
-      return null
-    }
-  }
-  return { target: candidates[0]!, link: choice === 'link' }
 }

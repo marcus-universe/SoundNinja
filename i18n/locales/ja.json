@@ -19,10 +19,9 @@
     "redo": "やり直し",
     "settings": "設定",
     "openThemesFolder": "テーマフォルダーを開く",
-    "openProjectsFolder": "プロジェクトフォルダーを開く",
+    "openProjectFolder": "プロジェクトフォルダーを開く",
     "checkUpdates": "更新を確認",
     "about": "Sound Ninja について",
-    "convertToFolder": "フォルダープロジェクトに変換…",
     "findDuplicates": "重複サウンドを検索…"
   },
   "dialog": {
@@ -414,12 +413,6 @@
     "removeRecent": "リストから削除",
     "create": "作成",
     "newPlaceholder": "新しいプロジェクト名…",
-    "upgradeTitle": "古いプロジェクト形式",
-    "upgradeMessage": "このプロジェクトは古いバージョンの Sound Ninja で保存されています。このバージョンで開くには変換が必要です。",
-    "upgradeCopy": "コピーを変換",
-    "upgradeCopyHint": "元のファイルは変更されません（推奨）。",
-    "upgradeInPlace": "このファイルを変換",
-    "upgradeInPlaceHint": "元のファイルのバックアップが同じ場所に残ります。",
     "newerTitle": "新しいバージョンのプロジェクト",
     "newerMessage": "このプロジェクトは新しいバージョンの Sound Ninja（{version}）で保存されています。一部が表示されない場合があります。元のファイルを保護するため、コピーとしてのみ開けます。",
     "newerCopy": "コピーを開く",
@@ -452,15 +445,34 @@
     "conflictOverwriteHint": "ディスク上のファイルをこの内容で置き換えます。",
     "conflictReload": "再読み込み",
     "conflictReloadHint": "このウィンドウの変更を破棄して、ディスク上のファイルを読み込みます。",
-    "newInFolder": "📁 フォルダに新規作成…",
-    "convertTitle": "フォルダープロジェクトに変換",
-    "convertMessage": "プロジェクトに、タブごとのフォルダーを持つ sounds フォルダーと、画像用の gifs フォルダーが作られます。次にプロジェクトフォルダーを選びます。プロジェクトのあるフォルダー以外を選ぶと、コピーとして変換され、このプロジェクトはそのまま残ります。",
-    "convertCopy": "サウンドをコピー",
-    "convertCopyHint": "すべてのサウンドファイルをプロジェクトフォルダーにコピーします。元のファイルはそのまま残ります。",
-    "convertLink": "サウンドをリンク",
-    "convertLinkHint": "サウンドファイルは今の場所に残ります。プロジェクトフォルダーにはリンクが作られます。",
-    "convertAlready": "このプロジェクトはすでにフォルダープロジェクトです。",
-    "convertTaken": "このフォルダーにはすでに別のプロジェクトがあります。別のフォルダーを選んでください。"
+    "newInFolder": "📁 フォルダに新規作成…"
+  },
+  "projectFolder": {
+    "title": "プロジェクトフォルダーを作成",
+    "message": "プロジェクトごとに専用のフォルダーがあります。プロジェクトファイルの隣に、サウンドと画像が入ります。古いプロジェクトファイルはそのまま残ります。",
+    "name": "フォルダー名",
+    "change": "場所を変更…",
+    "sounds": "サウンド",
+    "copy": "コピー",
+    "copyHint": "サウンドファイルをプロジェクトフォルダーにコピーします。元のファイルはそのまま残ります。",
+    "copyHintSize": "{count} 個のファイル、{size}。元のファイルはそのまま残ります。",
+    "link": "リンク",
+    "linkHint": "サウンドファイルは今の場所に残ります。プロジェクトフォルダーにはリンクが作られます。",
+    "missing": "{count} 個のサウンドが見つかりませんでした。あとで探すことができます。",
+    "nameEmpty": "フォルダー名を入力してください。",
+    "taken": "このフォルダーにはすでに何か入っています。別の名前を選んでください。",
+    "notWritable": "そこには保存できません。別の場所を選んでください。",
+    "noSpace": "空き容量が足りません。必要: {needed}、空き: {free}",
+    "incomplete": "一部のサウンドをプロジェクトフォルダーに入れられませんでした。何も変更されていません。",
+    "create": "フォルダーを作成",
+    "copying": "サウンドをコピーしています",
+    "copied": "{count} / {total} ファイル",
+    "againTitle": "プロジェクトフォルダーがあります",
+    "againMessage": "このプロジェクトにはすでに専用のフォルダーがあります:\n{path}",
+    "againOpen": "そのフォルダーを開く",
+    "againOpenHint": "そこで変更した内容から続けます。おすすめです。",
+    "againNew": "新しく作成",
+    "againNewHint": "古いプロジェクトファイルからやり直します。"
   },
   "common": {
     "moreAbout": "{name}の詳細",
@@ -474,8 +486,7 @@
     "newProject": "新規プロジェクト",
     "unknownError": "不明なエラー",
     "importAudioFiles": "音声ファイルを読み込む",
-    "audioFiles": "音声ファイル",
-    "failedConvertProject": "プロジェクトを変換できませんでした"
+    "audioFiles": "音声ファイル"
   },
   "tabs": {
     "all": "すべて",
@@ -672,7 +683,7 @@
     "chooseImage": "画像 / GIF を選ぶ",
     "replaceAudio": "音声を差し替え",
     "newProjectFolder": "新しいプロジェクトのフォルダを選択",
-    "convertProjectFolder": "プロジェクトフォルダーを選択"
+    "projectFolderPlace": "プロジェクトフォルダーの場所を選択"
   },
   "windows": {
     "recordEditor": "録音エディター",
@@ -828,16 +839,6 @@
     "keepAwake": "画面を点灯したままにする",
     "keepAwakeHint": "このページを開いている間、スマートフォンがスリープしないようにします。",
     "settingsBack": "設定"
-  },
-  "saveOptions": {
-    "title": "保存オプション",
-    "firstSaveHint": "プロジェクトファイルに保存する内容を選んでください。後から「名前を付けて保存」で変更できます。",
-    "hint": "プロジェクトファイルに保存する内容を選んでください。",
-    "embedAudio": "音声ファイルをプロジェクトに保存",
-    "embedAudioHint": "プロジェクトファイルにすべての音声が含まれ、1 つのファイルとして共有できます。ファイルサイズは大きくなります。",
-    "embedGifs": "GIF と画像をプロジェクトに保存",
-    "embedGifsHint": "ボタンの背景がプロジェクトファイルと一緒に移動します。オフの場合、このコンピューターにのみ残ります。",
-    "embedMissing": "{count} 個の音声ファイルが見つからないため、プロジェクトに保存できませんでした："
   },
   "projectStatus": {
     "upToDate": "プロジェクトを保存",

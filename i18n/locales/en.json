@@ -19,10 +19,9 @@
     "redo": "Redo",
     "settings": "Settings",
     "openThemesFolder": "Open Themes Folder",
-    "openProjectsFolder": "Open Projects Folder",
+    "openProjectFolder": "Open Project Folder",
     "checkUpdates": "Check for Updates",
     "about": "About Sound Ninja",
-    "convertToFolder": "Convert to Folder Project…",
     "findDuplicates": "Find Duplicate Sounds…"
   },
   "dialog": {
@@ -414,12 +413,6 @@
     "removeRecent": "Remove from list",
     "create": "Create",
     "newPlaceholder": "New project name…",
-    "upgradeTitle": "Older project format",
-    "upgradeMessage": "This project was saved with an older version of Sound Ninja. It has to be converted before it can be opened in this version.",
-    "upgradeCopy": "Convert a copy",
-    "upgradeCopyHint": "The original file stays untouched. Recommended.",
-    "upgradeInPlace": "Convert this file",
-    "upgradeInPlaceHint": "A backup of the original is kept next to it.",
     "newerTitle": "Project from a newer version",
     "newerMessage": "This project was saved with a newer version of Sound Ninja ({version}). Parts of it may not show up here. To keep the original safe, it can only be opened as a copy.",
     "newerCopy": "Open a copy",
@@ -452,15 +445,34 @@
     "conflictOverwriteHint": "Replaces the file on disk with this version.",
     "conflictReload": "Reload",
     "conflictReloadHint": "Drops the changes in this window and loads the file from disk.",
-    "newInFolder": "📁 New in folder…",
-    "convertTitle": "Convert to folder project",
-    "convertMessage": "The project gets a sounds folder with one folder per tab, and a gifs folder for its images. Next you choose the project folder. In a folder other than its own the project is converted as a copy, and this one stays as it is.",
-    "convertCopy": "Copy the sounds",
-    "convertCopyHint": "Every sound file is copied into the project folder. The originals stay where they are.",
-    "convertLink": "Link the sounds",
-    "convertLinkHint": "The sound files stay where they are. The project folder gets links to them.",
-    "convertAlready": "This project is a folder project already.",
-    "convertTaken": "This folder already holds another project. Choose a different one."
+    "newInFolder": "📁 New in folder…"
+  },
+  "projectFolder": {
+    "title": "Create project folder",
+    "message": "Every project has a folder of its own: the project file, with its sounds and images next to it. The old project file stays as it is.",
+    "name": "Name of the folder",
+    "change": "Change location…",
+    "sounds": "Sounds",
+    "copy": "Copy",
+    "copyHint": "The sound files are copied into the project folder. The originals stay where they are.",
+    "copyHintSize": "{count} files, {size}. The originals stay where they are.",
+    "link": "Link",
+    "linkHint": "The sound files stay where they are. The project folder gets links to them.",
+    "missing": "Sounds not found: {count}. You can look for them afterwards.",
+    "nameEmpty": "Enter a name for the folder.",
+    "taken": "There is something in this folder already. Choose another name.",
+    "notWritable": "Nothing can be written there. Choose another location.",
+    "noSpace": "Not enough space: {needed} needed, {free} free.",
+    "incomplete": "Not every sound could be brought into the project folder. Nothing was changed.",
+    "create": "Create folder",
+    "copying": "Copying sounds",
+    "copied": "{count} of {total} files",
+    "againTitle": "Project folder exists",
+    "againMessage": "This project already has a folder of its own:\n{path}",
+    "againOpen": "Open that folder",
+    "againOpenHint": "Goes on with what was changed there. Recommended.",
+    "againNew": "Create another",
+    "againNewHint": "Starts again from the old project file."
   },
   "common": {
     "moreAbout": "More about {name}",
@@ -474,8 +486,7 @@
     "newProject": "New Project",
     "unknownError": "Unknown error",
     "importAudioFiles": "Import Audio Files",
-    "audioFiles": "Audio Files",
-    "failedConvertProject": "Failed to convert the project"
+    "audioFiles": "Audio Files"
   },
   "tabs": {
     "all": "All",
@@ -672,7 +683,7 @@
     "chooseImage": "Choose Image or GIF",
     "replaceAudio": "Replace Audio",
     "newProjectFolder": "Choose a Folder for the New Project",
-    "convertProjectFolder": "Choose the Project Folder"
+    "projectFolderPlace": "Choose Where the Project Folder Goes"
   },
   "windows": {
     "recordEditor": "Record Editor",
@@ -828,16 +839,6 @@
     "keepAwake": "Keep screen on",
     "keepAwakeHint": "Stop the phone from sleeping while this page is open.",
     "settingsBack": "Settings"
-  },
-  "saveOptions": {
-    "title": "Save options",
-    "firstSaveHint": "Choose what is stored inside the project file. You can change this later with Save As.",
-    "hint": "Choose what is stored inside the project file.",
-    "embedAudio": "Store sound files in the project",
-    "embedAudioHint": "The project file contains all audio and can be shared as a single file. The file gets larger.",
-    "embedGifs": "Store GIFs and images in the project",
-    "embedGifsHint": "Button backgrounds travel with the project file. If off, they stay on this computer only.",
-    "embedMissing": "{count} sound files could not be stored in the project because they were not found:"
   },
   "projectStatus": {
     "upToDate": "Save project",

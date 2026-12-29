@@ -3,6 +3,7 @@ import { tt } from '~/utils/tt'
 import { useProjectStore } from './project'
 import { isNarrowWindow } from '~/utils/narrowWindow'
 import type { ImportReviewState } from '~/utils/importReview'
+import type { FolderNeeds } from '~/utils/projectFolder'
 
 interface ContextMenuState {
   visible: boolean
@@ -38,18 +39,26 @@ export interface ChoicePrompt {
   cancelId: string
 }
 
-/**
- * What goes into the project file, as the user picks it in the dialog of
- * `askSaveOptions`. The two fields mean the same as in `ProjectMeta`.
- */
-export interface SaveOptions {
-  embedAudio: boolean
-  embedGifs: boolean
+/** What the dialog of `askProjectFolder` starts with. */
+export interface FolderPrompt {
+  /** The project that gets a folder. It is only read. */
+  src: string
+  /** Where the folder goes, and its name. */
+  dir: string
+  name: string
+  /** What has to fit into it (see `folderNeeds`). */
+  needs: FolderNeeds
+}
+
+/** The answer: the project file to be, and whether sounds are linked instead of copied. */
+export interface FolderChoice {
+  target: string
+  link: boolean
 }
 
 // Promise resolvers live outside the store: functions are not state.
 let choiceResolver: ((id: string) => void) | null = null
-let saveOptionsResolver: ((value: SaveOptions | null) => void) | null = null
+let folderResolver: ((value: FolderChoice | null) => void) | null = null
 
 /**
  * State of the interface that belongs to no project and is not saved: the
@@ -59,7 +68,7 @@ let saveOptionsResolver: ((value: SaveOptions | null) => void) | null = null
  *
  * The tag and file type filters belong to the project and are read from there;
  * `toggleSelectedTag`, `toggleFileType` and `clearBoardFilters` change them.
- * `askChoice` and `askSaveOptions` put up a dialog and resolve when the user
+ * `askChoice` and `askProjectFolder` put up a dialog and resolve when the user
  * has answered.
  */
 export const useAppStore = defineStore('app', {
@@ -107,8 +116,8 @@ export const useAppStore = defineStore('app', {
     choicePrompt: null as ChoicePrompt | null,
     /** Counts the questions asked, so that a new one is a new dialog and not the old one with other buttons. */
     choicePromptId: 0,
-    /** "What goes into the project file" dialog (see `askSaveOptions`). */
-    saveOptionsPrompt: null as (SaveOptions & { firstSave: boolean }) | null,
+    /** The dialog that asks where the folder of a project goes (see `askProjectFolder`). */
+    folderPrompt: null as FolderPrompt | null,
     contextMenu: {
       visible: false,
       x: 0,
@@ -354,17 +363,17 @@ export const useAppStore = defineStore('app', {
       if (resolve) resolve(id ?? prompt?.cancelId ?? 'cancel')
     },
 
-    /** Ask what the project file should contain. Null = cancelled. */
-    askSaveOptions(initial: SaveOptions, firstSave: boolean): Promise<SaveOptions | null> {
-      if (saveOptionsResolver) saveOptionsResolver(null)
-      this.saveOptionsPrompt = { ...initial, firstSave }
-      return new Promise((resolve) => { saveOptionsResolver = resolve })
+    /** Asks where the folder of a project goes and how its sounds get there. Null = cancelled. */
+    askProjectFolder(prompt: FolderPrompt): Promise<FolderChoice | null> {
+      if (folderResolver) folderResolver(null)
+      this.folderPrompt = prompt
+      return new Promise((resolve) => { folderResolver = resolve })
     },
 
-    resolveSaveOptions(value: SaveOptions | null) {
-      const resolve = saveOptionsResolver
-      this.saveOptionsPrompt = null
-      saveOptionsResolver = null
+    resolveProjectFolder(value: FolderChoice | null) {
+      const resolve = folderResolver
+      this.folderPrompt = null
+      folderResolver = null
       if (resolve) resolve(value)
     },
   },

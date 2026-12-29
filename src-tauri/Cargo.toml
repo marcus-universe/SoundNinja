@@ -100,6 +100,8 @@ tower-http = { version = "0.6", default-features = false, features = ["compressi
 # Watches the sounds folder of a folder project, so a file dropped there shows
 # up on the board without a rescan by hand. Default features: FSEvents on macOS.
 notify = "8.2"
+# Free space on a disk, asked before a project's sounds are copied there.
+fs4 = "0.13"
 # MIDI controllers as input. Uses the system's own interface (ALSA sequencer,
 # CoreMIDI, WinMM); on Linux it shares the alsa crate with cpal.
 midir = "0.11"

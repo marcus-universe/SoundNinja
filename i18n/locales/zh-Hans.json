@@ -19,10 +19,9 @@
     "redo": "重做",
     "settings": "设置",
     "openThemesFolder": "打开主题文件夹",
-    "openProjectsFolder": "打开项目文件夹",
+    "openProjectFolder": "打开项目文件夹",
     "checkUpdates": "检查更新",
     "about": "关于 Sound Ninja",
-    "convertToFolder": "转换为文件夹项目…",
     "findDuplicates": "查找重复声音…"
   },
   "dialog": {
@@ -414,12 +413,6 @@
     "removeRecent": "从列表移除",
     "create": "创建",
     "newPlaceholder": "新项目名称…",
-    "upgradeTitle": "旧版项目格式",
-    "upgradeMessage": "此项目由旧版 Sound Ninja 保存。需要先转换，才能在当前版本中打开。",
-    "upgradeCopy": "转换副本",
-    "upgradeCopyHint": "原文件保持不变（推荐）。",
-    "upgradeInPlace": "转换此文件",
-    "upgradeInPlaceHint": "原文件的备份会保留在旁边。",
     "newerTitle": "来自更新版本的项目",
     "newerMessage": "此项目由更新版本的 Sound Ninja（{version}）保存。部分内容可能无法在此显示。为保护原文件，只能以副本方式打开。",
     "newerCopy": "打开副本",
@@ -452,15 +445,34 @@
     "conflictOverwriteHint": "用此版本替换磁盘上的文件。",
     "conflictReload": "重新加载",
     "conflictReloadHint": "丢弃此窗口中的更改，并加载磁盘上的文件。",
-    "newInFolder": "📁 在文件夹中新建…",
-    "convertTitle": "转换为文件夹项目",
-    "convertMessage": "项目将获得一个 sounds 文件夹（每个标签页一个文件夹）和一个存放图片的 gifs 文件夹。接下来选择项目文件夹。如果选择的不是项目所在的文件夹，则会以副本形式转换，当前项目保持不变。",
-    "convertCopy": "复制声音",
-    "convertCopyHint": "每个声音文件都会复制到项目文件夹中。原文件保留在原处。",
-    "convertLink": "链接声音",
-    "convertLinkHint": "声音文件保留在原处。项目文件夹中会创建指向它们的链接。",
-    "convertAlready": "此项目已经是文件夹项目。",
-    "convertTaken": "此文件夹中已有另一个项目。请选择其他文件夹。"
+    "newInFolder": "📁 在文件夹中新建…"
+  },
+  "projectFolder": {
+    "title": "创建项目文件夹",
+    "message": "每个项目都有自己的文件夹：项目文件，旁边是它的声音和图片。旧的项目文件保持不变。",
+    "name": "文件夹名称",
+    "change": "更改位置…",
+    "sounds": "声音",
+    "copy": "复制",
+    "copyHint": "声音文件会复制到项目文件夹中。原文件保留在原处。",
+    "copyHintSize": "{count} 个文件，{size}。原文件保留在原处。",
+    "link": "链接",
+    "linkHint": "声音文件保留在原处。项目文件夹中会创建指向它们的链接。",
+    "missing": "有 {count} 个声音未找到。之后可以查找它们。",
+    "nameEmpty": "请输入文件夹名称。",
+    "taken": "此文件夹中已有内容。请选择其他名称。",
+    "notWritable": "无法在此处保存。请选择其他位置。",
+    "noSpace": "空间不足：需要 {needed}，可用 {free}。",
+    "incomplete": "并非所有声音都能放入项目文件夹。未做任何更改。",
+    "create": "创建文件夹",
+    "copying": "正在复制声音",
+    "copied": "{count} / {total} 个文件",
+    "againTitle": "项目文件夹已存在",
+    "againMessage": "此项目已有自己的文件夹：\n{path}",
+    "againOpen": "打开该文件夹",
+    "againOpenHint": "从在那里所做的更改继续。推荐。",
+    "againNew": "再创建一个",
+    "againNewHint": "从旧的项目文件重新开始。"
   },
   "common": {
     "moreAbout": "关于{name}的更多信息",
@@ -474,8 +486,7 @@
     "newProject": "新建项目",
     "unknownError": "未知错误",
     "importAudioFiles": "导入音频文件",
-    "audioFiles": "音频文件",
-    "failedConvertProject": "无法转换项目"
+    "audioFiles": "音频文件"
   },
   "tabs": {
     "all": "全部",
@@ -672,7 +683,7 @@
     "chooseImage": "选择图片 / GIF",
     "replaceAudio": "替换音频",
     "newProjectFolder": "为新项目选择文件夹",
-    "convertProjectFolder": "选择项目文件夹"
+    "projectFolderPlace": "选择项目文件夹的位置"
   },
   "windows": {
     "recordEditor": "录音编辑器",
@@ -828,16 +839,6 @@
     "keepAwake": "保持屏幕常亮",
     "keepAwakeHint": "此页面打开时，避免手机进入睡眠。",
     "settingsBack": "设置"
-  },
-  "saveOptions": {
-    "title": "保存选项",
-    "firstSaveHint": "选择要保存在项目文件中的内容。之后可通过“另存为”更改。",
-    "hint": "选择要保存在项目文件中的内容。",
-    "embedAudio": "将声音文件保存在项目中",
-    "embedAudioHint": "项目文件包含全部音频，可作为单个文件分享。文件会变大。",
-    "embedGifs": "将 GIF 和图片保存在项目中",
-    "embedGifsHint": "按钮背景会随项目文件一起带走。关闭后只保留在这台电脑上。",
-    "embedMissing": "有 {count} 个声音文件未找到，无法保存到项目中："
   },
   "projectStatus": {
     "upToDate": "保存项目",

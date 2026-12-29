@@ -48,45 +48,14 @@
           >{{ choice.label }}</UIButton>
         </div>
       </DialogField>
-      <DialogField
-        v-if="appStore.saveOptionsPrompt"
-        :title="$t('saveOptions.title')"
-        @close="appStore.resolveSaveOptions(null)"
-      >
-        <div class="save-options">
-          <p class="save-options__intro">
-            {{ appStore.saveOptionsPrompt.firstSave ? $t('saveOptions.firstSaveHint') : $t('saveOptions.hint') }}
-          </p>
-          <UICheckbox
-            v-model="saveOptions.embedAudio"
-            class="save-options__option"
-            :class="{ 'is-on': saveOptions.embedAudio }"
-          >
-            <span class="save-options__text">
-              <span class="save-options__label">{{ $t('saveOptions.embedAudio') }}</span>
-              <span class="save-options__hint">{{ $t('saveOptions.embedAudioHint') }}</span>
-            </span>
-          </UICheckbox>
-          <UICheckbox
-            v-model="saveOptions.embedGifs"
-            class="save-options__option"
-            :class="{ 'is-on': saveOptions.embedGifs }"
-          >
-            <span class="save-options__text">
-              <span class="save-options__label">{{ $t('saveOptions.embedGifs') }}</span>
-              <span class="save-options__hint">{{ $t('saveOptions.embedGifsHint') }}</span>
-            </span>
-          </UICheckbox>
-          <div class="save-options__actions">
-            <UIButton @click="appStore.resolveSaveOptions(null)">{{ $t('dialog.cancel') }}</UIButton>
-            <UIButton @click="appStore.resolveSaveOptions({ ...saveOptions })">{{ $t('dialog.save') }}</UIButton>
-          </div>
-        </div>
-      </DialogField>
+      <LazyProjectFolderDialog v-if="appStore.folderPrompt" :prompt="appStore.folderPrompt" />
       <LazyRelinkDialog v-if="appStore.relinkActive" />
       <LazyDuplicatesDialog v-if="appStore.duplicatesActive" />
-      <!-- At startup the splash screen stands for the project being opened. -->
-      <ProjectProgress v-if="projectActivity.dialog && !booting" :dialog="projectActivity.dialog" />
+      <!-- At startup the splash screen stands for the project being opened, unless its sounds are copied. -->
+      <ProjectProgress
+        v-if="projectActivity.dialog && (!booting || projectActivity.dialog.kind === 'copying')"
+        :dialog="projectActivity.dialog"
+      />
     </template>
     <NuxtPage v-if="isMain" v-slot="{ Component }">
       <transition name="fade" mode="out-in">
@@ -129,22 +98,22 @@ import { watchFileDrop } from '~/utils/fileDrop'
 import { pickAudioFilesAndPresent, pickFoldersAndPresent } from '~/utils/importDrop'
 import { resolveAppLocale } from '~/utils/locales'
 import { applyPlatformEffects } from '~/utils/osName'
-import { joinOsPath } from '~/utils/pathPortability'
+import { dirOf, joinOsPath } from '~/utils/pathPortability'
 import { initPerf } from '~/utils/perf'
+import { freeFolder } from '~/utils/projectFolder'
 import { startProjectActivity } from '~/utils/projectActivity'
-import { askConvertToFolder, newProjectInFolderFlow, openProjectFlow, resolveSaveConflict, settleUnsavedChanges } from '~/utils/projectOpen'
+import { newProjectInFolderFlow, openProjectFlow, resolveSaveConflict, settleUnsavedChanges } from '~/utils/projectOpen'
 import {
   listProjects,
   pickProjectFile,
-  pickSaveProjectFile,
+  pickSaveProjectFolder,
   projectNameFromDbPath,
-  parentDir,
   safeProjectName,
 } from '~/utils/projects'
+import { isCopyCancelled } from '~/utils/projectSession'
 import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
 import {
   buildPortableExport,
-  resolveImportedPaths,
   uniqueProjectFolderName,
 } from '~/utils/soundboardZip'
 import { createListen } from '~/utils/tauriEvents'
@@ -220,14 +189,6 @@ if (import.meta.client) {
 }
 
 // ── Menu handlers ─────────────────────────────────────────────────────────────
-// Dialog state for "what goes into the project file".
-const saveOptions = reactive({ embedAudio: false, embedGifs: true })
-watch(() => appStore.saveOptionsPrompt, (prompt) => {
-  if (!prompt) return
-  saveOptions.embedAudio = !!prompt.embedAudio
-  saveOptions.embedGifs = !!prompt.embedGifs
-})
-
 const choiceHints = computed(() => (appStore.choicePrompt?.choices ?? []).filter((c) => c.hint))
 /** The answer that has the focus when the question opens: the first that loses nothing. */
 const choiceFocusId = computed(() => {
@@ -244,6 +205,8 @@ async function saveAndReport(work, { blocking = false } = {}) {
     await projectActivity.manualSave(work, { blocking })
     return true
   } catch (e) {
+    // Save As was cancelled while it copied the sounds: nothing to report.
+    if (isCopyCancelled(e)) return false
     console.error('Failed to save project', e)
     // The file changed underneath: the store counts the refusal and the
     // question about it (overwrite, copy, reload) is asked from there.
@@ -252,24 +215,6 @@ async function saveAndReport(work, { blocking = false } = {}) {
     }
     return false
   }
-}
-
-async function persistOrReport() {
-  return saveAndReport(() => projectStore.persistNow({ progress: true }))
-}
-
-/** After a manual save: say so if audio meant to be stored in the project was missing. */
-function reportSaveIssues() {
-  const missing = projectStore.lastSaveReport?.missingAudio ?? []
-  if (!missing.length) return
-  const shown = missing.slice(0, 8).join('\n')
-  const more = missing.length > 8 ? '\n…' : ''
-  appStore.setErrorActive(`${t('saveOptions.embedMissing', { count: missing.length })}\n\n${shown}${more}`)
-}
-
-function currentSaveOptions() {
-  const meta = projectStore.projectMeta ?? defaultMeta()
-  return { embedAudio: !!meta.embedAudio, embedGifs: meta.embedGifs !== false }
 }
 
 /** A new project is a folder the user picks: the project file, its sounds and its images live there. */
@@ -311,45 +256,18 @@ async function handleMenuOpenRecent(path) {
 }
 
 async function handleMenuSave() {
-  // First save of a project: choose what the file should contain.
-  if (!projectStore.projectMeta?.saveOptionsSet) {
-    const picked = await appStore.askSaveOptions(currentSaveOptions(), true)
-    if (!picked) return
-    projectStore.setSaveOptions(picked)
-  }
-  if (await persistOrReport()) reportSaveIssues()
+  await saveAndReport(() => projectStore.persistNow({ progress: true }))
 }
 
+/** Makes a project folder of its own under the name typed: the file, every sound and every image. */
 async function handleMenuSaveAs() {
-  // A folder project has nothing to choose: sounds and images are files
-  // next to it, and Save As copies them into the folder of the new file.
-  const picked = projectStore.folderRoot ? undefined : await appStore.askSaveOptions(currentSaveOptions(), false)
-  if (picked === null) return
-  const dbPath = await pickSaveProjectFile()
+  const name = projectNameFromDbPath(projectStore.currentProjectPath || t('common.newProject'))
+  const dbPath = await pickSaveProjectFolder(await freeFolder(appSettings.projectsPath, name))
   if (!dbPath) return
-  const saved = await saveAndReport(async () => {
-    await projectStore.saveAs(dbPath, picked, { progress: true })
+  await saveAndReport(async () => {
+    await projectStore.saveAs(dbPath, undefined, { progress: true, toFolder: { link: false } })
     await appSettings.touchRecent(dbPath, projectNameFromDbPath(dbPath))
   }, { blocking: true })
-  if (saved) reportSaveIssues()
-}
-
-/** Makes a folder project of the open project, in its own folder or as a copy in another. */
-async function handleMenuConvertToFolder() {
-  const picked = await askConvertToFolder()
-  if (!picked) return
-  try {
-    await projectActivity.manualSave(async () => {
-      await projectStore.saveAs(picked.target, undefined, { progress: true, toFolder: { link: picked.link } })
-      await appSettings.touchRecent(picked.target, projectNameFromDbPath(picked.target))
-    }, { blocking: true })
-  } catch (e) {
-    console.error('Failed to convert the project', e)
-    // The file changed underneath: the store asks about that itself.
-    if (!isProjectChanged(e)) {
-      appStore.setErrorActive(`${t('common.failedConvertProject')}\n\n${describeError(e)}`)
-    }
-  }
 }
 
 async function handleMenuImportAudio() {
@@ -416,21 +334,19 @@ async function handleMenuImportSoundboard() {
     projectActivity.transferProgressed(e?.payload?.percent)
   })
   projectActivity.beginTransfer(t('soundboard.importTitle'), t('soundboard.importing'))
+  // Unpacked beside the projects first, then made a project folder like any
+  // other: tabs and groups are folders there, in an archive they are not.
+  const staging = joinOsPath(appSettings.projectsPath, `.import-${Date.now().toString(36)}`)
   try {
     const zipBase = String(zipPath).replace(/^.*[\\/]/, '').replace(/\.zip$/i, '')
     const existing = await listProjects(appSettings.projectsPath)
     const names = new Set(existing.map((p) => safeProjectName(p.name).toLowerCase()))
     const folder = uniqueProjectFolderName(names, zipBase || t('common.newProject'))
-    const destDir = joinOsPath(appSettings.projectsPath, folder)
-    const dbPath = await invoke('import_soundboard_zip', { zipPath, destDir })
-    // Sounds in the archive are stored relative to project.sninja; opening
-    // resolves them against the folder the ZIP was unpacked to.
-    if (!(await openProjectFlow(dbPath, { settleUnsaved: false }))) return
-    const opened = projectStore.currentProjectPath || dbPath
-    resolveImportedPaths(projectStore.configFile, parentDir(opened))
-    await projectStore.persistNow()
-    await projectStore.validateSoundPaths()
-    if (projectStore.missingPaths.length) appStore.setRelinkActive(true)
+    const destDir = await freeFolder(appSettings.projectsPath, folder)
+    const dbPath = await invoke('import_soundboard_zip', { zipPath, destDir: staging })
+    projectActivity.endTransfer()
+    const saveTo = { target: joinOsPath(destDir, 'project.sninja'), link: false }
+    if (!(await openProjectFlow(dbPath, { settleUnsaved: false, saveTo }))) return
     await applyProjectTheme()
     await hotkeys.syncGlobalSoundHotkeys()
   } catch (e) {
@@ -439,6 +355,7 @@ async function handleMenuImportSoundboard() {
   } finally {
     unlisten()
     projectActivity.endTransfer()
+    invoke('delete_dir_abs', { path: staging }).catch((e) => console.error('Failed to clear up the import', e))
   }
 }
 
@@ -554,7 +471,6 @@ function listenToMenu() {
   listen('menu_open_recent', (e) => handleMenuOpenRecent(e?.payload))
   listen('menu_save', handleMenuSave)
   listen('menu_save_as', handleMenuSaveAs)
-  listen('menu_convert_to_folder', handleMenuConvertToFolder)
   listen('menu_find_duplicates', () => { appStore.duplicatesActive = true })
   listen('menu_import_audio', handleMenuImportAudio)
   listen('menu_import_folders', () => { pickFoldersAndPresent() })
@@ -567,7 +483,14 @@ function listenToMenu() {
     })
   }
   listen('menu_open_themes_folder', () => openFolder(appSettings.themesPath))
-  listen('menu_open_projects_folder', () => openFolder(appSettings.projectsPath))
+  listen('menu_open_project_folder', () => {
+    const path = projectStore.currentProjectPath
+    if (path) openFolder(dirOf(path))
+  })
+  // The native menu offers the project folder only while a project is open.
+  teardown.add(watch(() => !!projectStore.currentProjectPath, (open) => {
+    invoke('set_menu_project_open', { open }).catch(() => {})
+  }, { immediate: true }))
 }
 
 /**

@@ -225,7 +225,9 @@ type MenuGroup = {
   items: MenuItem[]
 }
 
-const menus: MenuGroup[] = [
+const projectStore = useProjectStore()
+
+const menus = computed<MenuGroup[]>(() => [
   {
     id: 'file',
     labelKey: 'menu.file',
@@ -237,7 +239,6 @@ const menus: MenuGroup[] = [
       { id: 'sep1', sep: true },
       { id: 'save',           labelKey: 'menu.save',          event: 'menu_save' },
       { id: 'save_as',        labelKey: 'menu.saveAs',        event: 'menu_save_as' },
-      { id: 'convert_to_folder', labelKey: 'menu.convertToFolder', event: 'menu_convert_to_folder' },
       { id: 'find_duplicates', labelKey: 'menu.findDuplicates', event: 'menu_find_duplicates' },
       { id: 'sep2', sep: true },
       { id: 'import_audio',   labelKey: 'menu.importAudio',   event: 'menu_import_audio' },
@@ -258,7 +259,10 @@ const menus: MenuGroup[] = [
       { id: 'open_settings',        labelKey: 'menu.settings',           event: 'menu_open_settings' },
       { id: 'sep4', sep: true },
       { id: 'open_themes_folder',   labelKey: 'menu.openThemesFolder',   event: 'menu_open_themes_folder' },
-      { id: 'open_projects_folder', labelKey: 'menu.openProjectsFolder', event: 'menu_open_projects_folder' },
+      // Only while there is a project whose folder it could be.
+      ...(projectStore.currentProjectPath
+        ? [{ id: 'open_project_folder', labelKey: 'menu.openProjectFolder', event: 'menu_open_project_folder' }]
+        : []),
     ],
   },
   {
@@ -269,7 +273,7 @@ const menus: MenuGroup[] = [
       { id: 'about', labelKey: 'menu.about', event: 'menu_open_about' },
     ],
   },
-]
+])
 
 function isActionItem(item: MenuItem): item is MenuAction {
   return !('sep' in item) && item.id !== 'recent_sub'
@@ -326,9 +330,9 @@ function focusLevel(selector: string, last = false) {
  * menu would look like the user had left the bar.
  */
 function openMenuAt(index: number, focus: 'button' | 'first' | 'last') {
-  const at = (index + menus.length) % menus.length
+  const at = (index + menus.value.length) % menus.value.length
   closeRecentSub()
-  openMenu.value = menus[at]?.id ?? null
+  openMenu.value = menus.value[at]?.id ?? null
   barIndex.value = at
   barButtons()[at]?.focus({ preventScroll: true })
   if (focus !== 'button') nextTick(() => focusLevel('.menubar__dropdown', focus === 'last'))
@@ -355,7 +359,7 @@ function onBarFocusIn(e: FocusEvent) {
 }
 
 function onBarClick(index: number, e: MouseEvent) {
-  if (openMenu.value === menus[index]?.id) {
+  if (openMenu.value === menus.value[index]?.id) {
     dismiss()
     return
   }
@@ -365,7 +369,7 @@ function onBarClick(index: number, e: MouseEvent) {
 
 /** With a menu open, the mouse opens whichever one it is over. */
 function onBarHover(index: number) {
-  if (openMenu.value && openMenu.value !== menus[index]?.id) openMenuAt(index, 'button')
+  if (openMenu.value && openMenu.value !== menus.value[index]?.id) openMenuAt(index, 'button')
 }
 
 function onBarKey(index: number, e: KeyboardEvent) {
@@ -379,13 +383,13 @@ function onBarKey(index: number, e: KeyboardEvent) {
   switch (e.key) {
     case 'ArrowRight':
     case 'ArrowLeft':
-      move(step(menus.length, index, e.key === 'ArrowRight' ? 1 : -1))
+      move(step(menus.value.length, index, e.key === 'ArrowRight' ? 1 : -1))
       break
     case 'Home':
       move(0)
       break
     case 'End':
-      move(menus.length - 1)
+      move(menus.value.length - 1)
       break
     case 'ArrowDown':
       openMenuAt(index, 'first')

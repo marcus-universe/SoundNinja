@@ -30,6 +30,8 @@ class FakeDisk implements FolderBackend {
   /** Folders that are linked but not there right now. */
   away = new Set<string>()
   failScan = false
+  /** Links cannot be written right now. */
+  failLinks = false
 
   file(path: string, size = 1) {
     this.mkdirs(parent(path))
@@ -215,6 +217,7 @@ class FakeDisk implements FolderBackend {
         return null
       }
       case 'writeLink': {
+        if (this.failLinks) throw new Error('no links here')
         const dir = this.resolve(op.dir, true)
         for (const [at, link] of this.links) {
           if (parent(at) === dir && link.target === op.target) return at
@@ -695,5 +698,22 @@ describe('a project folder that is still empty (Save As)', () => {
     expect(report.moved.get('/music/b.mp3')).toBe(`${SOUNDS}/b.mp3`)
     expect(disk.files.has('/old/sounds/Memes/a.mp3')).toBe(true)
     expect(board.files).toHaveLength(2)
+  })
+})
+
+describe('a link that cannot be written', () => {
+  it('does not cost the sound: it is copied in instead', async () => {
+    await sync()
+    board.tabList = [{ name: 'Memes' }]
+    disk.file('/music/a.mp3')
+    addSound('/music/a.mp3', ['Memes'])
+    linkOnImport(ROOT, ['/music/a.mp3'])
+    disk.failLinks = true
+    const report = await sync()
+    await sync()
+    expect(report.errors).toContain('no links here')
+    expect(board.files.map((f) => f.path)).toEqual([`${SOUNDS}/Memes/a.mp3`])
+    expect(tabsOf('a')).toEqual(['Memes'])
+    expect(disk.files.has('/music/a.mp3')).toBe(true)
   })
 })

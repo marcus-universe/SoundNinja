@@ -19,10 +19,9 @@
     "redo": "Wiederholen",
     "settings": "Einstellungen",
     "openThemesFolder": "Themes-Ordner öffnen",
-    "openProjectsFolder": "Projektordner öffnen",
+    "openProjectFolder": "Projektordner öffnen",
     "checkUpdates": "Nach Updates suchen",
     "about": "Über Sound Ninja",
-    "convertToFolder": "In Ordner-Projekt umwandeln…",
     "findDuplicates": "Doppelte Sounds suchen…"
   },
   "dialog": {
@@ -414,12 +413,6 @@
     "removeRecent": "Aus Liste entfernen",
     "create": "Erstellen",
     "newPlaceholder": "Neuer Projektname…",
-    "upgradeTitle": "Älteres Projektformat",
-    "upgradeMessage": "Dieses Projekt wurde mit einer älteren Version von Sound Ninja gespeichert. Es muss umgewandelt werden, bevor es in dieser Version geöffnet werden kann.",
-    "upgradeCopy": "Kopie umwandeln",
-    "upgradeCopyHint": "Die Originaldatei bleibt unverändert. Empfohlen.",
-    "upgradeInPlace": "Diese Datei umwandeln",
-    "upgradeInPlaceHint": "Ein Backup des Originals wird daneben abgelegt.",
     "newerTitle": "Projekt aus einer neueren Version",
     "newerMessage": "Dieses Projekt wurde mit einer neueren Version von Sound Ninja ({version}) gespeichert. Teile davon werden hier eventuell nicht angezeigt. Zum Schutz des Originals kann es nur als Kopie geöffnet werden.",
     "newerCopy": "Kopie öffnen",
@@ -452,15 +445,34 @@
     "conflictOverwriteHint": "Ersetzt die Datei auf der Festplatte durch diese Version.",
     "conflictReload": "Neu laden",
     "conflictReloadHint": "Verwirft die Änderungen in diesem Fenster und lädt die Datei von der Festplatte.",
-    "newInFolder": "📁 Neu in Ordner…",
-    "convertTitle": "In Ordner-Projekt umwandeln",
-    "convertMessage": "Das Projekt bekommt einen sounds-Ordner mit einem Ordner pro Tab und einen gifs-Ordner für seine Bilder. Als Nächstes wählst du den Projektordner. In einem anderen Ordner als seinem eigenen wird das Projekt als Kopie umgewandelt, und dieses bleibt, wie es ist.",
-    "convertCopy": "Sounds kopieren",
-    "convertCopyHint": "Jede Sounddatei wird in den Projektordner kopiert. Die Originale bleiben, wo sie sind.",
-    "convertLink": "Sounds verlinken",
-    "convertLinkHint": "Die Sounddateien bleiben, wo sie sind. Der Projektordner bekommt Verlinkungen zu ihnen.",
-    "convertAlready": "Dieses Projekt ist bereits ein Ordner-Projekt.",
-    "convertTaken": "In diesem Ordner liegt bereits ein anderes Projekt. Wähle einen anderen."
+    "newInFolder": "📁 Neu in Ordner…"
+  },
+  "projectFolder": {
+    "title": "Projektordner anlegen",
+    "message": "Jedes Projekt hat einen eigenen Ordner: die Projektdatei, daneben ihre Sounds und Bilder. Die alte Projektdatei bleibt, wie sie ist.",
+    "name": "Name des Ordners",
+    "change": "Ort ändern…",
+    "sounds": "Sounds",
+    "copy": "Kopieren",
+    "copyHint": "Die Sounddateien werden in den Projektordner kopiert. Die Originale bleiben, wo sie sind.",
+    "copyHintSize": "{count} Dateien, {size}. Die Originale bleiben, wo sie sind.",
+    "link": "Verlinken",
+    "linkHint": "Die Sounddateien bleiben, wo sie sind. Der Projektordner bekommt Verlinkungen zu ihnen.",
+    "missing": "Nicht gefundene Sounds: {count}. Du kannst danach nach ihnen suchen.",
+    "nameEmpty": "Gib einen Namen für den Ordner ein.",
+    "taken": "In diesem Ordner liegt schon etwas. Wähle einen anderen Namen.",
+    "notWritable": "Dort kann nichts gespeichert werden. Wähle einen anderen Ort.",
+    "noSpace": "Zu wenig Platz: {needed} nötig, {free} frei.",
+    "incomplete": "Nicht jeder Sound konnte in den Projektordner übernommen werden. Es wurde nichts verändert.",
+    "create": "Ordner anlegen",
+    "copying": "Sounds werden kopiert",
+    "copied": "{count} von {total} Dateien",
+    "againTitle": "Projektordner vorhanden",
+    "againMessage": "Dieses Projekt hat schon einen eigenen Ordner:\n{path}",
+    "againOpen": "Diesen Ordner öffnen",
+    "againOpenHint": "Macht mit dem weiter, was dort geändert wurde. Empfohlen.",
+    "againNew": "Neuen anlegen",
+    "againNewHint": "Beginnt noch einmal mit der alten Projektdatei."
   },
   "common": {
     "moreAbout": "Mehr zu {name}",
@@ -474,8 +486,7 @@
     "newProject": "Neues Projekt",
     "unknownError": "Unbekannter Fehler",
     "importAudioFiles": "Audiodateien importieren",
-    "audioFiles": "Audiodateien",
-    "failedConvertProject": "Projekt konnte nicht umgewandelt werden"
+    "audioFiles": "Audiodateien"
   },
   "tabs": {
     "all": "Alle",
@@ -672,7 +683,7 @@
     "chooseImage": "Bild / GIF wählen",
     "replaceAudio": "Audio ersetzen",
     "newProjectFolder": "Ordner für das neue Projekt wählen",
-    "convertProjectFolder": "Projektordner wählen"
+    "projectFolderPlace": "Ort für den Projektordner wählen"
   },
   "windows": {
     "recordEditor": "Aufnahme-Editor",
@@ -828,16 +839,6 @@
     "keepAwake": "Bildschirm anlassen",
     "keepAwakeHint": "Verhindert, dass das Handy einschläft, solange diese Seite offen ist.",
     "settingsBack": "Einstellungen"
-  },
-  "saveOptions": {
-    "title": "Speicheroptionen",
-    "firstSaveHint": "Wähle, was in der Projektdatei gespeichert wird. Das lässt sich später über „Speichern unter“ ändern.",
-    "hint": "Wähle, was in der Projektdatei gespeichert wird.",
-    "embedAudio": "Sounddateien im Projekt speichern",
-    "embedAudioHint": "Die Projektdatei enthält alle Audiodateien und lässt sich als einzelne Datei teilen. Die Datei wird größer.",
-    "embedGifs": "GIFs und Bilder im Projekt speichern",
-    "embedGifsHint": "Button-Hintergründe sind in der Projektdatei enthalten. Wenn aus, bleiben sie nur auf diesem Computer.",
-    "embedMissing": "{count} Sounddateien konnten nicht im Projekt gespeichert werden, weil sie nicht gefunden wurden:"
   },
   "projectStatus": {
     "upToDate": "Projekt speichern",

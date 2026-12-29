@@ -180,6 +180,11 @@ progress.project-status__spinner:indeterminate {
   color: var(--color-text, #{$white});
 }
 
+.project-progress__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .project-progress__label {
   min-width: 0;
   overflow: hidden;

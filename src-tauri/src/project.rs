@@ -614,6 +614,8 @@ pub struct ProjectInspect {
     pub app_version: Option<String>,
     pub sound_count: i64,
     pub has_backup: bool,
+    /// Its sounds and images are files next to it (`meta.folderSync`).
+    pub folder_sync: bool,
 }
 
 /// Look at a project file without modifying it. The one exception is a journal
@@ -709,6 +711,14 @@ async fn inspect(path: &str) -> ProjectInspect {
                     _ => out.app_version = value,
                 }
             }
+        }
+        if has("meta") {
+            let value: Option<String> =
+                sqlx::query("SELECT value FROM meta WHERE key = 'folderSync'")
+                    .fetch_optional(&mut conn)
+                    .await?
+                    .and_then(|row| row.try_get(0).ok());
+            out.folder_sync = value.as_deref() == Some("1");
         }
         if has("sounds") {
             out.sound_count = sqlx::query("SELECT COUNT(*) FROM sounds")
@@ -2945,6 +2955,26 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(inspect(&path).await.format_version, Some(2));
+        assert!(!inspect(&path).await.folder_sync);
+
+        commit(
+            &path,
+            &[
+                stmt(
+                    "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)",
+                    vec![],
+                ),
+                stmt(
+                    "INSERT INTO meta (key, value) VALUES ('folderSync', '1')",
+                    vec![],
+                ),
+            ],
+            &CommitOptions::default(),
+            &none,
+        )
+        .await
+        .unwrap();
+        assert!(inspect(&path).await.folder_sync);
     }
 
     #[tokio::test]

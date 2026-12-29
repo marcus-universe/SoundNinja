@@ -72,7 +72,7 @@ The address of the dev server (`http://127.0.0.1:3000`) in an ordinary browser s
 
 ## Project files
 
-A project is one SQLite file, `project.sninja`, in a folder of its own, with its backups (`.bak`) next to it. Sounds are referenced by path, unless the user chose to store them inside the file.
+A project is one SQLite file, `project.sninja`, in a folder of its own, with its backups (`.bak`), its sounds and its images next to it (see [Folder projects](#folder-projects)). Files from before 0.9 may stand alone, reference sounds anywhere and hold audio inside; they are still read, never written.
 
 The rules, and where they are kept:
 
@@ -90,7 +90,7 @@ App-wide settings are not in the project. They live in `app-config.db` in the sy
 
 ### Folder projects
 
-A project made with "New Project" is a folder the user picks. The board and the folder show the same thing:
+Every project is a folder. The board and the folder show the same thing:
 
 ```
 <project>/
@@ -100,7 +100,13 @@ A project made with "New Project" is a folder the user picks. The board and the 
   .trash/                 what was deleted in the app, kept so that undo can bring it back
 ```
 
-Older projects have no `folderSync` flag in their meta and behave as before. "Convert to Folder Project" in the File menu makes one a folder project: it is `saveAs` with `toFolder`, which starts the sync with an empty baseline, so every sound counts as new and is copied (or linked) into the folder of its tab. The project's own folder converts it where it is, another folder gets a converted copy. Sounds are never moved out of where they were, embedded audio and images are written out as files, and images from the app's library are copied to `gifs` (`folder_adopt_gifs`).
+A file without the `folderSync` flag in its meta is from an older version. `openProjectFlow` asks where its folder goes (`ProjectFolderDialog.vue`; the answer is remembered in the app setting `convertedProjects`) and calls `openProject` with `saveTo`:
+
+1. The old file is only read. Moved sounds are located, embedded audio is unpacked; if that fails, so does the open, because it may be the only copy.
+2. `fillProjectFolder` (`src/utils/projectFolder.ts`) fills the new folder. The sync starts with an empty baseline, so every sound counts as new and is copied (or linked) into the folder of its tab. Images from the app's library are copied to `gifs` (`folder_adopt_gifs`).
+3. The project file is copied last, so a folder that is half there is no project yet. Then the board on screen is replaced and saved.
+
+When a step fails or the user cancels, the folder is removed and the project that was open is still open. A folder that holds anything is never used: `claimProjectFolder`. Save As, saving as a copy and the ZIP import (unpacked beside the projects first) end in a folder the same way. `folder_estimate` gives the dialog size, free space and whether the place can be written to.
 
 - **Three states.** The board, a scan of the folder, and a baseline: what both agreed on after the last sync, kept in memory (`src/utils/folderSync.ts`). Board against baseline gives file operations; scan against baseline gives changes to the board. One state alone could not tell "deleted in the app" from "added in the folder".
 - **The board goes first.** A sync writes the board's changes to disk, then scans, then takes over what is new on disk. The other order would read an edit that has not reached the disk yet as a deletion made in the folder.
@@ -110,6 +116,10 @@ Older projects have no `folderSync` flag in their meta and behave as before. "Co
 - **Nothing is overwritten and nothing is deleted.** A name that is taken gets a number (`name (2).wav`). What the app removes goes to `.trash`. The backend moves files only out of the sounds folder and the folders linked into it (`src-tauri/src/foldersync.rs`).
 - **The logic is pure.** `src/utils/folderLayout.ts` computes plans from plain data and has no file access; `folderSync.spec.ts` runs it against a disk held in memory.
 - **When a sync runs.** After edits on the board, before every save, when the window gets the focus, and when the watcher reports a change in the folder (`src/composables/useFolderSync.ts`).
+
+### Groups on the board
+
+A group (`Separator`) has a `width` in twelfths, or none, and `collapsed`. `packGroups` in `src/utils/groupPacking.ts` is a pure function: order, widths and heights in, column and position out. Each group goes to the highest free place; one without a width takes that of the gap it lands in. `useGroupLayout.ts` measures the cards and applies the result as grid columns and offsets. The cards stay direct children of the board in their order, because dragging reads the layout from the DOM; a folded group and one a search hides stay in the DOM for the same reason. Folding is saved and is not an undo step.
 
 ### Images of the buttons
 

@@ -10,7 +10,7 @@
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import type { CommitReport } from '~/utils/db'
-import type { ProjectOpKind } from '~/utils/projectSession'
+import type { CopyProgress, ProjectOpKind } from '~/utils/projectSession'
 import {
   OPEN_PHASES,
   UNSAVED_SHOWN_AFTER_MS,
@@ -68,6 +68,7 @@ export type ProgressDialog =
   | { kind: 'transfer'; title: string; label: string; percent: number }
   | { kind: 'saving'; phase: SaveProgress['phase']; percent: number | null }
   | { kind: 'opening'; phase: OpenPhase }
+  | { kind: 'copying'; done: number; total: number; percent: number }
 
 type Hold = ReturnType<typeof createHold>
 interface Private {
@@ -102,6 +103,8 @@ export const useProjectActivityStore = defineStore('projectActivity', {
     /** Of those, the ones the user has to wait for (Save As, save before closing). */
     blockingSaves: 0,
     transfer: null as Transfer | null,
+    /** Sounds are being copied into a new project folder. */
+    copy: null as CopyProgress | null,
     /** A save has run long enough to be shown, see `SAVE_SHOWN_AFTER_MS`. */
     saveShown: false,
     /**
@@ -141,6 +144,10 @@ export const useProjectActivityStore = defineStore('projectActivity', {
     dialog(state): ProgressDialog | null {
       if (state.transfer) return { kind: 'transfer', ...state.transfer }
       const op = state.op
+      if (state.copy && (state.saveDialog || state.openShown)) {
+        const { done, total } = state.copy
+        return { kind: 'copying', done, total, percent: total ? Math.round((done / total) * 100) : 0 }
+      }
       if (state.saveDialog) {
         // Still up for a moment after the save has ended: then it is done.
         if (!op || !SAVES.includes(op.kind)) return { kind: 'saving', phase: 'finalizing', percent: 100 }
@@ -297,6 +304,10 @@ export const useProjectActivityStore = defineStore('projectActivity', {
           if (this.blockingSaves === 0 && this.op && SAVES.includes(this.op.kind)) this.saveDialog = false
         }
       }
+    },
+
+    copyProgressed(progress: CopyProgress | null) {
+      this.copy = progress
     },
 
     beginTransfer(title: string, label: string) {

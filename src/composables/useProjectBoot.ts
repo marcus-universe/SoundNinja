@@ -59,7 +59,8 @@ export function useProjectBoot() {
         dbPath = await createProjectFolder(appSettings.projectsPath, await freeProjectName(DEFAULT_PROJECT))
       }
       try {
-        await projectStore.importConfig(config, dbPath)
+        // The sounds stay where they are: a start is no time to copy gigabytes.
+        await projectStore.importConfig(config, dbPath, { folder: { link: true } })
       } catch (e) {
         // Nothing was switched over and the old file is untouched. Startup goes
         // on with an empty project, so this has to be said: it is not tried
@@ -83,6 +84,21 @@ export function useProjectBoot() {
     }
   }
 
+  /**
+   * Opens the project that stands in for one that did not open: always the
+   * same, so a file that stays out of reach does not add a project at every
+   * start. A fresh one only when that is not to be had either.
+   */
+  async function openStandIn(report: (e: unknown) => void): Promise<void> {
+    try {
+      const standIn = await createProjectFolder(appSettings.projectsPath, t('common.newProject'))
+      if (await openProjectFlow(standIn, { settleUnsaved: false, create: true, folder: true, ask: false })) return
+    } catch (e) {
+      report(e)
+    }
+    await createFreshProject()
+  }
+
   /** Opens the project the app starts with. Throws only when no project at all could be opened. */
   async function openStartupProject(): Promise<void> {
     // 1. Re-open the last project when it still exists.
@@ -94,11 +110,14 @@ export function useProjectBoot() {
       appStore.setErrorActive(`${t('common.failedOpenProject')}\n\n${errorText(e, t('common.unknownError'))}`)
     }
     let tried = false
+    let declined = false
     if (last) {
       try {
         if (await invoke<boolean>('path_exists_abs', { path: last })) {
           tried = true
           if (await openProjectFlow(last, { settleUnsaved: false })) return
+          // Said no to giving it a folder: something to work with, and the choice of another.
+          declined = true
         }
       } catch (e) {
         report(e)
@@ -106,29 +125,22 @@ export function useProjectBoot() {
     }
     // 2. First launch after upgrade: migrate the old AppData config.json.
     if (!last && await importLegacyConfig()) return
+    if (declined) {
+      await openStandIn(report)
+      appStore.setSelectProjectActive(true)
+      return
+    }
     // 3. Otherwise open/create the Default project.
     const dbPath = await createProjectFolder(appSettings.projectsPath, DEFAULT_PROJECT)
-    let defaultUnavailable = tried && !!last && sameFilePath(dbPath, last)
-    if (!defaultUnavailable) {
+    if (!(tried && last && sameFilePath(dbPath, last))) {
       try {
         if (await openProjectFlow(dbPath, { settleUnsaved: false, create: true, folder: true })) return
       } catch (e) {
-        defaultUnavailable = true
         report(e)
       }
     }
-    // 4. The Default project itself did not open. Use one fixed stand-in, so a
-    //    file that stays out of reach does not add a project at every start.
-    if (defaultUnavailable) {
-      try {
-        const standIn = await createProjectFolder(appSettings.projectsPath, t('common.newProject'))
-        if (await openProjectFlow(standIn, { settleUnsaved: false, create: true, folder: true })) return
-      } catch (e) {
-        report(e)
-      }
-    }
-    // 5. The user declined to convert what was found: start with an empty board.
-    await createFreshProject()
+    // 4. The Default project itself did not open.
+    await openStandIn(report)
   }
 
   return { createFreshProject, openStartupProject }

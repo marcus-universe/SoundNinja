@@ -474,6 +474,57 @@ pub fn folder_init(root: String) -> Result<(), String> {
     Ok(())
 }
 
+/// What it takes to copy a project's sounds into a new project folder.
+#[derive(Serialize, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderEstimate {
+    /// Sounds that are there and would be copied.
+    pub files: usize,
+    /// Sounds that are at none of the paths given.
+    pub missing: usize,
+    /// Size of the files to copy.
+    pub bytes: u64,
+    /// Room on the disk the folder is on. `None` when it cannot be told.
+    pub free_bytes: Option<u64>,
+    /// A folder can be made there.
+    pub writable: bool,
+    /// Something is at that place already.
+    pub taken: bool,
+}
+
+/// Looks at the sounds of a project and at the place its folder is to go.
+/// Creates nothing that stays.
+#[tauri::command]
+pub async fn folder_estimate(target: String, paths: Vec<String>) -> Result<FolderEstimate, String> {
+    run_blocking(move || estimate(Path::new(&target), &paths)).await
+}
+
+fn estimate(target: &Path, paths: &[String]) -> Result<FolderEstimate, String> {
+    if !target.is_absolute() {
+        return Err(format!("'{}' is not an absolute path", target.display()));
+    }
+    let mut out = FolderEstimate::default();
+    for path in paths {
+        match fs::metadata(path) {
+            Ok(meta) if meta.is_file() => {
+                out.files += 1;
+                out.bytes += meta.len();
+            }
+            _ => out.missing += 1,
+        }
+    }
+    out.taken = match fs::read_dir(target) {
+        Ok(mut entries) => entries.next().is_some(),
+        Err(_) => fs::symlink_metadata(target).is_ok(),
+    };
+    // The folder itself is not there yet: ask the closest one that is.
+    if let Some(place) = target.ancestors().find(|p| p.is_dir()) {
+        out.writable = crate::paths::is_writable(place);
+        out.free_bytes = fs4::available_space(place).ok();
+    }
+    Ok(out)
+}
+
 /// Lists the tabs, groups and sounds below `<root>/sounds`. Fails when that
 /// folder cannot be read, so that a disk that is away is never mistaken for
 /// an empty project.
@@ -1140,6 +1191,34 @@ mod tests {
     fn touch(path: &Path, bytes: &[u8]) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn estimate_adds_up_the_sounds_and_looks_at_the_place() {
+        let tmp = tempfile::tempdir().unwrap();
+        touch(&tmp.path().join("a.wav"), &[0; 30]);
+        touch(&tmp.path().join("b.wav"), &[0; 12]);
+        let paths: Vec<String> = ["a.wav", "b.wav", "gone.wav"]
+            .iter()
+            .map(|n| text(&tmp.path().join(n)))
+            .collect();
+
+        let free = tmp.path().join("deep").join("Board");
+        let seen = estimate(&free, &paths).unwrap();
+        assert_eq!((seen.files, seen.missing, seen.bytes), (2, 1, 42));
+        assert!(seen.writable && !seen.taken);
+        assert!(seen.free_bytes.is_some());
+        // Looking leaves nothing behind.
+        assert!(!tmp.path().join("deep").exists());
+
+        fs::create_dir_all(&free).unwrap();
+        assert!(
+            !estimate(&free, &[]).unwrap().taken,
+            "an empty folder is free"
+        );
+        touch(&free.join("notes.txt"), b"x");
+        assert!(estimate(&free, &[]).unwrap().taken);
+        assert!(estimate(Path::new("Board"), &[]).is_err());
     }
 
     #[test]
