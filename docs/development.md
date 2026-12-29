@@ -223,4 +223,4 @@ There is no automated test that drives the windows. What a change does on screen
 
 ## Screenshots
 
-The pictures of the website and the README come from the real app. `scripts/demo-project.mjs` builds a board to show (it needs ffmpeg and a connection, the images come from GifSnap), `scripts/screenshots.sh` runs the debug build on a virtual screen with settings of its own, clicks and takes the pictures. Linux only; how to use them is written at the top of each file.
+The pictures of the website and the README come from the real app. `scripts/demo-project.mjs` builds a board to show (it needs ffmpeg and a connection, the images come from GifSnap), `scripts/screenshots.sh` runs the debug build on a virtual screen with settings of its own, clicks, takes the pictures and films the loops in which the GIFs move. Linux only; how to use them is written at the top of each file.

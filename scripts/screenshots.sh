@@ -9,9 +9,10 @@
 #   scripts/screenshots.sh type "cat"
 #   scripts/screenshots.sh key Escape
 #   scripts/screenshots.sh shot out.webp      # or .png
+#   scripts/screenshots.sh film out.webm      # 6 s that loop, and out.webp, their first frame
 #   scripts/screenshots.sh stop
 #
-# Needs Xvfb, xdotool, ImageMagick and Node. The window is 1280x720 at twice
+# Needs Xvfb, xdotool, ImageMagick, ffmpeg and Node. The window is 1280x720 at twice
 # the pixels. The app changes the project it opens: give it a copy.
 set -euo pipefail
 
@@ -67,11 +68,25 @@ JS
       *) import -window root "$2" ;;
     esac
     ;;
+  film)
+    # The last 0.6 s fade into what came before the first frame, so the end
+    # meets the start. FILM_CROP cuts a part out: width:height:x:y in pixels.
+    raw=$work/film.mkv
+    ffmpeg -v error -y -f x11grab -draw_mouse 0 -framerate 20 -video_size $((width * scale))x$((height * scale)) \
+      -i "$DISPLAY" -t 6.6 -c:v libx264 -preset ultrafast -crf 8 -pix_fmt yuv444p "$raw" </dev/null
+    ffmpeg -v error -y -i "$raw" -filter_complex "[0:v]${FILM_CROP:+crop=$FILM_CROP,}scale=${FILM_SIZE:-1600:900}:flags=lanczos,split[a][b];
+      [a]trim=0.6:6.6,setpts=PTS-STARTPTS[main];[b]trim=0:0.6,setpts=PTS-STARTPTS[lead];
+      [main][lead]xfade=transition=fade:duration=0.6:offset=5.4[v]" -map '[v]' -an -pix_fmt yuv420p \
+      -c:v libvpx-vp9 -crf "${FILM_CRF:-36}" -b:v 0 -row-mt 1 -deadline good -cpu-used 1 -g 240 "$2" </dev/null
+    ffmpeg -v error -y -i "$2" -frames:v 1 "$work/film.png" </dev/null
+    convert "$work/film.png" -strip -quality 84 -define webp:method=6 "${2%.webm}.webp"
+    rm -f "$raw" "$work/film.png"
+    ;;
   stop)
     # The session `start` made: the app, its web view and its message bus.
     [ -f "$work/app.pid" ] && kill -- "-$(cat "$work/app.pid")" 2>/dev/null || true
     [ -f "$work/xvfb.pid" ] && kill "$(cat "$work/xvfb.pid")" 2>/dev/null || true
     rm -f "$work"/{app,xvfb}.pid
     ;;
-  *) sed -n '2,16p' "$0"; exit 1 ;;
+  *) sed -n '2,17p' "$0"; exit 1 ;;
 esac
