@@ -8,6 +8,8 @@ order: 6
 
 Enregistre un clip dans SoundNinja, coupe-le, puis importe-le sur un onglet. Ouvre l’éditeur avec le bouton **Enregistrer** dans la barre du lecteur.
 
+![Un enregistrement dans l’éditeur avec une sélection et deux clips en attente](/docs/record-editor.webp)
+
 ## Choisir une entrée
 
 Dans **Paramètres → Audio** :
@@ -37,6 +39,6 @@ Le bouton Enregistrer utilise le périphérique choisi ici.
 
 Les builds officiels Windows, macOS et Linux livrent la fonction **stems**. Le Record Editor peut garder les **voix** ou la **musique** avec BS-RoFormer.
 
-Le modèle fait environ 158 MB et n’est **pas** inclus dans l’installateur. Télécharge-le depuis **Paramètres → Séparation de stems**, ou accepte l’invite au premier lancement. L’installateur Windows peut aussi proposer de télécharger le modèle au premier démarrage.
+Le modèle fait environ 158 MB et n’est **pas** inclus dans l’installateur. Télécharge-le depuis **Paramètres → Performances et stockage → Séparation de stems**, ou accepte l’invite au premier lancement. L’installateur Windows peut aussi proposer de télécharger le modèle au premier démarrage.
 
 Les builds source custom ont besoin d’un flag extra (`tauri:serve:stems` / `tauri:build:stems`).

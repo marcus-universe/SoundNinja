@@ -10,12 +10,14 @@ SoundNinja peut écouter sur ton réseau local pour que Bitfocus Companion (ou n
 
 ## Activer le serveur distant
 
-1. Ouvre **Paramètres → Distant**.
+1. Ouvre **Paramètres → Contrôle à distance**.
 2. Active le serveur distant. Le port par défaut est **7331**.
 3. Optionnel : définis un token. Les clients doivent l’envoyer comme Bearer token ou `?token=`.
 4. Copie l’URL `http://IP:PORT`, ou copie l’IP système depuis **Paramètres → À propos**.
 
 Windows peut afficher une invite pare-feu la première fois que le serveur démarre. Autorise l’accès au réseau privé.
+
+![Les paramètres du contrôle à distance : port, jeton et adresse](/docs/remote.webp)
 
 ## Bitfocus Companion
 

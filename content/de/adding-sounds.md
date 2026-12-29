@@ -14,6 +14,8 @@ Ein Board bleibt leer, bis du Clips hinzufügst. SoundNinja importiert Dateien, 
 2. Eine oder mehrere Audiodateien wählen.
 3. Sounds landen im aktuellen Tab.
 
+![Das geöffnete Menü Datei](/docs/file-menu.webp)
+
 ## Ordner importieren
 
 1. **Datei → Ordner importieren** (oder **Ordner importieren** in der Navbar).
@@ -21,6 +23,8 @@ Ein Board bleibt leer, bis du Clips hinzufügst. SoundNinja importiert Dateien, 
 3. Ziel wählen:
    - **Als Tabs importieren** — jeder Ordner wird ein eigener Tab
    - **In aktuellen Tab importieren** — alle Dateien landen im aktiven Tab
+
+In einem [Ordner-Projekt](/docs/folder-projects) kannst du Audiodateien auch einfach in den Ordner eines Tabs kopieren.
 
 ## Clip aufnehmen
 

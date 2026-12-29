@@ -12,6 +12,8 @@ Das Ziel: eine große Sound-Bibliothek schnell scannen und den richtigen Clip in
 
 SoundNinja steckt noch in der frühen Entwicklung. Funktionen laufen, aber nicht jede Plattform ist vollständig getestet.
 
+![Ein Sound-Ninja-Board mit GIFs auf den Buttons, farbigen Tabs und einem laufenden Sound](/docs/board.webp)
+
 ## Für wen
 
 - Streamer, die sofortige Sound-Cues brauchen
@@ -32,6 +34,9 @@ SoundNinja steckt noch in der frühen Entwicklung. Funktionen laufen, aber nicht
 - Sounds über [Bitfocus Companion](/docs/remote-control) auslösen
 - Ein komplettes Soundboard importieren und exportieren
 - GIFs oder Bilder auf Sound-Buttons legen — aus lokaler Ordnerbibliothek, GifSnap oder KLIPY
+- Sounds nach Name, Tag und Dateityp finden oder [per Sprache](/docs/search)
+- Ein Board als gewöhnlichen Ordner führen: [Ordner-Projekte](/docs/folder-projects)
+- Sounds mit einem [MIDI-Controller](/docs/midi) abspielen
 
 ## Lizenz
 

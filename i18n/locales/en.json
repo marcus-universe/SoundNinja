@@ -17,18 +17,31 @@
     "subtitle": "fast, modern, soundboard",
     "download": "Download",
     "downloadVersion": "Download {version}",
-    "contribute": "Contribute on GitHub"
+    "contribute": "Contribute on GitHub",
+    "screenshotAlt": "A Sound Ninja board with GIFs on the buttons, colored tabs and a sound playing"
   },
   "features": {
     "heading": "The kit that keeps up",
     "items": {
-      "themes": {
-        "title": "Custom Themes",
-        "description": "Build a look in the Theme Creator — colors, layouts, and profiles for desktop, stream, or VR."
-      },
       "tabs": {
         "title": "Organize your Sounds",
         "description": "Huge library? Color the tabs, nest named groups, slap on tags, filter in a blink."
+      },
+      "search": {
+        "title": "Find it. Or just say it.",
+        "description": "Suggestions from your own library while you type, filters for tags and file types, and voice search that runs on your computer."
+      },
+      "midi": {
+        "title": "Hands on: MIDI",
+        "description": "Put sounds on pads and the volume on a fader. Right-click a sound, press a key, done."
+      },
+      "folders": {
+        "title": "Your board is a folder",
+        "description": "Drop files into a folder, and they are on the board. Tabs are folders, groups are subfolders. Easy to back up, easy to share."
+      },
+      "themes": {
+        "title": "Custom Themes",
+        "description": "Build a look in the Theme Creator — colors, layouts, and profiles for desktop, stream, or VR."
       },
       "recording": {
         "title": "Record new Sounds",

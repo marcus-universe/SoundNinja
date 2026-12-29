@@ -14,7 +14,9 @@ SoundNinja ist für große Bibliotheken gebaut. **Tags und Filter**, Tabs, Suche
 - Die Ansicht **Alle** zeigt jeden Sound über alle Tabs.
 - Ein Sound kann **einem oder mehreren Tabs** gehören. Rechtsklick → **Zu Tab verschieben**.
 
-Tab-Übergänge: **Einstellungen → Allgemein** — Slide, Fade, Buttons nacheinander oder Keine.
+Tab-Übergänge: **Einstellungen → Darstellung → Oberfläche** — Slide, Fade, Buttons nacheinander oder Keine.
+
+![Der Tab Memes mit den Gruppen Classics und Animals](/docs/tabs.webp)
 
 ## Gruppen
 
@@ -29,42 +31,23 @@ Ein einfacher **Trenner** geht weiter, wenn du nur einen visuellen Bruch brauchs
 
 Rechtsklick auf leeren Board-Bereich: **Gruppe hinzufügen**.
 
-## Tags / Filter
+## Tags
 
-Tags gelten tabübergreifend. Das ausfahrbare **Filter**-Panel (Sidebar **Filter**) ist der Ort zum Anlegen und zum Filtern des Boards.
+Tags gelten tabübergreifend. Ein Sound darf mehrere haben, und ihre Namen stehen auf den Buttons.
 
-### Tags anlegen und bearbeiten
+1. **Suchen** in der Sidebar öffnen. Die Filter erscheinen neben dem Board.
+2. **Tags bearbeiten** drücken, dann Tags anlegen, umbenennen, umfärben oder löschen. **Fertig** schließt die Liste.
+3. Rechtsklick auf einen Sound → **Tags** und die passenden anhaken.
 
-1. **Filter** in der Sidebar öffnen.
-2. Unter **Tags** → **Tag hinzufügen** — Name und Farbe vergeben.
-3. Im selben Panel umbenennen, umfärben oder **Tag löschen**.
-4. Steht da **Noch keine Tags**, zuerst hier einen anlegen, bevor du zuweist.
+![Der Tag-Editor neben dem Board](/docs/tags.webp)
 
-### Tags an Sounds hängen
+Die Namen auf den Buttons lassen sich unter **Einstellungen → Darstellung → Buttons** ausblenden (**Tag-Badges anzeigen**).
 
-Rechtsklick auf einen Sound → **Tags** (Checkboxen). Ein Sound darf mehrere Tags haben. Existieren noch keine, zeigt das Menü den Weg zum Filter-Panel.
-
-### Board filtern
-
-- Tags im Filter-Panel oder als **Chips unter der Suchleiste** umschalten.
-- Abgleich ist **ODER**: ein Sound bleibt sichtbar, wenn er **irgendeinen** gewählten Tag hat.
-- Das Feld **Suche** in der Navbar kombiniert per **UND** mit dem aktiven Tag-Filter (Tippen + Tags zusammen).
-- Chips aus (oder Filter leeren), um den ganzen Tab wieder zu sehen.
-
-Farbige Tag-Namen können auf Buttons erscheinen. Schalter: **Einstellungen → Verhalten → Tag-Badges anzeigen**.
-
-## Sortierung
-
-Im Filter-Panel eine Sortierung wählen:
-
-- **Benutzerdefiniert** — deine Tab-Reihenfolge, Gruppen sichtbar
-- **Name**, **Hinzugefügt**, **Spielzeit** oder **Dateigröße** — flache sortierte Liste; **Gruppen sind ausgeblendet**
-
-Sortierung nach Dauer kann beim ersten Mal die Dauer-Metadaten vorwärmen.
+Nach Tag und Dateityp filtern und das Board sortieren: [Suche und Filter](/docs/search).
 
 ## Neu anordnen
 
-Drag-and-Drop in **Einstellungen → Verhalten** einschalten (**Neu anordnen erlauben**). Dann Sounds und Gruppen ziehen. Neu anordnen gilt bei **Benutzerdefiniert**.
+Drag-and-Drop in **Einstellungen → Steuerung → Verhalten** einschalten (**Umsortieren per Ziehen**). Dann Sounds und Gruppen ziehen. Neu anordnen gilt bei **Eigene Reihenfolge**.
 
 ## Mehrfachauswahl
 
@@ -89,7 +72,7 @@ Das stapelt sich mit der Master-Ausgangslautstärke in den Einstellungen.
 
 Jeder Sound hat eine 8-stellige ID. Kopieren über das Button-Kontextmenü (**ID kopieren**) oder den Mehrfachauswahl-Chip.
 
-**Einstellungen → Hotkeys**: Taste an eine Sound-ID binden. Globale Hotkeys sind optional. **Hotkey zuweisen** im Kontextmenü springt dorthin, ID vorausgefüllt.
+**Einstellungen → Steuerung → Sound-Trigger**: Taste an eine Sound-ID binden. Globale Hotkeys sind optional. **Hotkey zuweisen** im Kontextmenü springt dorthin, ID vorausgefüllt.
 
 Dieselbe ID nutzt [Bitfocus Companion](/docs/remote-control) zum Auslösen.
 
@@ -101,6 +84,17 @@ Der Picker ist ein Dialog **Hintergrundbild** (PNG, JPEG, GIF, WebP):
 
 - **Lokale Dateien** — Ordner hinzufügen, einzelne Datei wählen, Dateinamen suchen, Rastervorschau, Ordner aus der Bibliothek entfernen
 - **GifSnap** — GIFs online suchen, ohne API-Key. Beim ersten Besuch musst du GifSnap-Anfragen akzeptieren; Suchergebnisse werden gecacht, um Traffic zu sparen. Siehe [GifSnap](https://gifsnap.com).
-- **KLIPY** — GIFs online suchen. Eigenen API-Key unter **Einstellungen → Verhalten**. Der Key landet nicht in Projektdateien.
+- **KLIPY** — GIFs online suchen. Eigenen API-Key unter **Einstellungen → Allgemein → Integrationen**. Der Key landet nicht in Projektdateien.
 
 Nach der Wahl Bild auf dem Button schieben und zuschneiden.
+
+## Doppelte Sounds entfernen
+
+Dieselbe Datei auf zwei Buttons belegt den Platz doppelt. **Datei → Doppelte Sounds suchen** vergleicht den Inhalt aller Sounddateien, nicht ihre Namen.
+
+1. Für jede Gruppe gleicher Dateien den Button wählen, der bleibt.
+2. **Zusammenführen** drücken. Der Button steht jetzt in allen Tabs und Gruppen der anderen und übernimmt ihre Tags und Tastenkürzel.
+
+In einem [Ordner-Projekt](/docs/folder-projects) wandern die überzähligen Dateien in den Ordner `.trash`, an ihre Stelle treten Links. In anderen Projekten bleiben deine Dateien, wie sie sind. **Rückgängig** holt alles zurück.
+
+![Der Dialog zeigt zwei Paare gleicher Dateien und markiert den Button, der bleibt](/docs/duplicates.webp)

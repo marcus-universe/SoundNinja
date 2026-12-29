@@ -17,18 +17,31 @@
     "subtitle": "速い、モダン、サウンドボード",
     "download": "ダウンロード",
     "downloadVersion": "{version} をダウンロード",
-    "contribute": "GitHubでコントリビュート"
+    "contribute": "GitHubでコントリビュート",
+    "screenshotAlt": "GIF付きボタン、色付きタブ、再生中のサウンドを表示したSound Ninjaのボード"
   },
   "features": {
     "heading": "ついてくるキット",
     "items": {
-      "themes": {
-        "title": "カスタムテーマ",
-        "description": "Theme Creatorでルックを作る — デスクトップ、配信、VR向けの色・レイアウト・プロファイル。"
-      },
       "tabs": {
         "title": "サウンドを整理",
         "description": "巨大ライブラリ？タブに色、名前付きグループを入れ子、タグを貼って、一瞬で絞る。"
+      },
+      "search": {
+        "title": "打って探す。言って探す。",
+        "description": "入力中に自分のライブラリから候補を表示。タグとファイル形式で絞り込み、音声検索もコンピューター上で動きます。"
+      },
+      "midi": {
+        "title": "手で鳴らす、MIDI",
+        "description": "サウンドはパッドに、音量はフェーダーに。サウンドを右クリックして、キーを押すだけ。"
+      },
+      "folders": {
+        "title": "ボードは1つのフォルダー",
+        "description": "フォルダーにファイルを入れれば、もうボードの上に。タブはフォルダー、グループはサブフォルダー。バックアップも共有も簡単です。"
+      },
+      "themes": {
+        "title": "カスタムテーマ",
+        "description": "Theme Creatorでルックを作る — デスクトップ、配信、VR向けの色・レイアウト・プロファイル。"
       },
       "recording": {
         "title": "新しいサウンドを録音",

@@ -37,10 +37,10 @@ order: 2
 需要自定义构建？克隆[仓库](https://github.com/marcus-universe/SoundNinja)，安装 [Tauri 前置条件](https://v2.tauri.app/start/prerequisites/)，然后：
 
 ```bash
-bun install
-bun run tauri:serve
+npm ci
+npm run tauri:serve
 ```
 
-`npm`、`pnpm` 或 `deno` 也可以。生产构建：`bun run tauri:build`。
+生产构建：`npm run tauri:build`。
 
-**仅限 Windows：** 每个 Windows 编译都通过 [Steinberg ASIO SDK](https://www.steinberg.net/asiosdk) 包含 ASIO。先运行一次 `bun run setup:asio`（SDK 不在 git 中）。Linux / macOS 使用 PipeWire / Core Audio — 跳过该步骤。详情：[build-from-source.md](https://github.com/marcus-universe/SoundNinja/blob/main/docs/build-from-source.md)。
+**仅限 Windows：** 每个 Windows 编译都通过 [Steinberg ASIO SDK](https://www.steinberg.net/asiosdk) 包含 ASIO。先运行一次 `npm run setup:asio`（SDK 不在 git 中）。Linux / macOS 使用 PipeWire / Core Audio — 跳过该步骤。详情：[build-from-source.md](https://github.com/marcus-universe/SoundNinja/blob/main/docs/build-from-source.md)。

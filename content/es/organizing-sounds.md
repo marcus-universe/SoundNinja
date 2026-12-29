@@ -14,7 +14,9 @@ SoundNinja está hecho para bibliotecas grandes. **Etiquetas y filtros**, pesta�
 - La vista **Todos** muestra cada sonido de todas las pestañas.
 - Un sonido puede pertenecer a **una o más pestañas**. Clic derecho en un sonido y usa **Mover a pestaña** para asignarlo.
 
-Las transiciones de pestaña están en **Ajustes → General**: Slide, Fade, Botones uno a uno, o Ninguna.
+Las transiciones de pestaña están en **Ajustes → Apariencia → Interfaz**: Slide, Fade, Botones uno a uno, o Ninguna.
+
+![La pestaña Memes con los grupos Classics y Animals](/docs/tabs.webp)
 
 ## Grupos
 
@@ -29,42 +31,23 @@ Sigue pudiendo añadir un **Separador** simple si solo necesitas un corte visual
 
 Clic derecho en el espacio vacío del tablero para **Añadir grupo**.
 
-## Etiquetas / Filtros
+## Etiquetas
 
-Las etiquetas cruzan las pestañas. El panel **Filtro** (barra lateral **Filtro**) es donde las creas y filtras el tablero.
+Las etiquetas cruzan las pestañas. Un sonido puede tener varias, y sus nombres se ven en los botones.
 
-### Crear y editar etiquetas
+1. Abre **Buscar** en la barra lateral. Los filtros se abren junto al tablero.
+2. Pulsa **Editar etiquetas** y añade, renombra, recolorea o elimina etiquetas. **Listo** cierra la lista.
+3. Clic derecho en un sonido → **Etiquetas** y marca las que quieras.
 
-1. Abre **Filtro** en la barra lateral.
-2. En **Etiquetas**, usa **Añadir etiqueta** — nombre y color.
-3. Renombra, recolorea o **Eliminar etiqueta** en la misma lista.
-4. Si ves **Aún no hay etiquetas**, crea una aquí antes de asignar.
+![El editor de etiquetas junto al tablero](/docs/tags.webp)
 
-### Asignar etiquetas a sonidos
+Puedes ocultar los nombres de los botones en **Ajustes → Apariencia → Botones** (**Mostrar insignias de etiquetas**).
 
-Clic derecho en un sonido → **Etiquetas** (casillas). Un sonido puede tener varias. Si aún no hay ninguna, el menú te lleva al panel de filtro.
-
-### Filtrar el tablero
-
-- Activa etiquetas en el panel Filtro o como **chips bajo la barra de búsqueda**.
-- La coincidencia es **OR**: un sonido sigue visible si tiene **cualquiera** de las etiquetas seleccionadas.
-- El campo **Buscar** combina con **AND** el filtro de etiquetas activo (texto + etiquetas juntos).
-- Apaga los chips (o limpia el filtro) para ver de nuevo toda la pestaña.
-
-Los nombres de etiqueta en color pueden aparecer en los botones. Actívalos en **Ajustes → Comportamiento → Mostrar badges de etiquetas**.
-
-## Orden
-
-Abre el panel de filtro y elige un modo:
-
-- **Definido por el usuario** — tu orden de pestaña, grupos visibles
-- **Nombre**, **Fecha de añadido**, **Tiempo de reproducción** o **Tamaño de archivo** — lista plana ordenada; **los grupos se ocultan**
-
-Ordenar por duración puede precargar los metadatos de duración la primera vez.
+Filtrar por etiqueta o tipo de archivo y ordenar el tablero: [Búsqueda y filtros](/docs/search).
 
 ## Reordenar
 
-Activa arrastrar y soltar en **Ajustes → Comportamiento** (**Permitir reordenar**). Luego arrastra sonidos y grupos a su sitio. Reordenar aplica en el orden **Definido por el usuario**.
+Activa arrastrar y soltar en **Ajustes → Controles → Comportamiento** (**Permitir reordenar arrastrando**). Luego arrastra sonidos y grupos a su sitio. Reordenar aplica con **Orden personalizado**.
 
 ## Selección múltiple
 
@@ -89,7 +72,7 @@ Se acumula con el volumen de salida maestro en Ajustes.
 
 Cada sonido tiene un ID de 8 caracteres. Cópialo desde el menú contextual del botón (**Copiar ID**) o el chip de ID de la selección múltiple.
 
-Abre **Ajustes → Atajos** para vincular una tecla a un ID de sonido. Los atajos globales son opcionales. **Asignar atajo** en el menú contextual salta allí con el ID rellenado.
+Abre **Ajustes → Controles → Disparadores de sonido** para vincular una tecla a un ID de sonido. Los atajos globales son opcionales. **Asignar atajo** en el menú contextual salta allí con el ID rellenado.
 
 El mismo ID es el que [Bitfocus Companion](/docs/remote-control) usa para disparar un clip.
 
@@ -101,6 +84,17 @@ El selector es un diálogo **Imagen de fondo** (PNG, JPEG, GIF, WebP):
 
 - **Archivos locales** — añade carpetas, elige un archivo, busca por nombre, previsualiza la cuadrícula o quita una carpeta de la biblioteca
 - **GifSnap** — busca GIFs en línea sin clave API. La primera visita pide aceptar las peticiones a GifSnap; los resultados se cachean para reducir tráfico. Ver [GifSnap](https://gifsnap.com).
-- **KLIPY** — busca GIFs en línea. Pon tu propia clave API en **Ajustes → Comportamiento**. La clave no se guarda en los archivos del proyecto.
+- **KLIPY** — busca GIFs en línea. Pon tu propia clave API en **Ajustes → General → Integraciones**. La clave no se guarda en los archivos del proyecto.
 
 Tras elegir, mueve y recorta la imagen en el botón.
+
+## Quitar duplicados
+
+El mismo archivo en dos botones ocupa el doble. **Archivo → Buscar sonidos duplicados** compara el contenido de todos los archivos de sonido, no sus nombres.
+
+1. En cada grupo de archivos idénticos, elige el botón que se queda.
+2. Pulsa **Combinar**. El botón aparece ahora en todas las pestañas y grupos de los demás, con sus etiquetas y atajos.
+
+En un [proyecto de carpeta](/docs/folder-projects) los archivos sobrantes van a la carpeta `.trash` y los sustituyen enlaces. En los demás proyectos tus archivos se quedan como están. **Deshacer** lo recupera todo.
+
+![El diálogo muestra dos pares de archivos idénticos y marca el botón que se queda](/docs/duplicates.webp)

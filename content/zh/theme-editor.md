@@ -6,7 +6,9 @@ order: 5
 
 # 主题编辑器
 
-Theme Creator 是音板的完整可视化编辑器。从 **设置 → 主要 → Theme Creator** 打开。
+Theme Creator 是音板的完整可视化编辑器。从 **设置 → 外观 → 主题 → Theme Creator** 打开。
+
+![音板旁的 Theme Creator，颜色立即显示在音板上](/docs/theme-creator.webp)
 
 ## 三个标签页
 
@@ -34,7 +36,7 @@ Theme Creator 是音板的完整可视化编辑器。从 **设置 → 主要 →
 
 ## 不用完整编辑器
 
-在 **设置 → 主要** 中你仍然可以：
+在 **设置 → 外观 → 主题** 中你仍然可以：
 
 - 从列表中选择主题
 - 实时编辑 CSS 变量（**自定义 CSS**）

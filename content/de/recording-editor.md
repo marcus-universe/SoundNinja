@@ -8,6 +8,8 @@ order: 6
 
 Nimm einen Clip in SoundNinja auf, schneide ihn zu und importiere ihn in einen Tab. Öffnen über **Aufnahme** in der Player-Leiste.
 
+![Eine Aufnahme im Aufnahme-Editor mit Auswahl und zwei vorgemerkten Clips](/docs/record-editor.webp)
+
 ## Eingang wählen
 
 Unter **Einstellungen → Audio**:
@@ -37,6 +39,6 @@ Der Aufnahme-Button nutzt das hier gewählte Gerät.
 
 Offizielle Windows-, macOS- und Linux-Release-Builds enthalten das **Stems**-Feature. Der Aufnahme-Editor kann **Gesang** oder **Musik** mit BS-RoFormer behalten.
 
-Das Modell ist etwa 158 MB und **nicht** im Installer. Download unter **Einstellungen → Stem-Trennung** oder über den Erststart-Hinweis. Der Windows-Installer kann den Download beim ersten Start anbieten.
+Das Modell ist etwa 158 MB und **nicht** im Installer. Download unter **Einstellungen → Leistung & Speicher → Stem-Trennung** oder über den Erststart-Hinweis. Der Windows-Installer kann den Download beim ersten Start anbieten.
 
 Eigene Source-Builds brauchen extra Flags (`tauri:serve:stems` / `tauri:build:stems`).

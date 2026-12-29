@@ -12,6 +12,8 @@ Le but est simple : garder une énorme bibliothèque de sons facile à parcourir
 
 SoundNinja est encore en développement précoce. Les fonctions marchent, mais toutes les plateformes ne sont pas entièrement testées.
 
+![Un board Sound Ninja avec des GIF sur les boutons, des onglets colorés et un son en lecture](/docs/board.webp)
+
 ## Pour qui
 
 - Les streameurs qui ont besoin de cues sonores instantanés
@@ -32,6 +34,9 @@ SoundNinja est encore en développement précoce. Les fonctions marchent, mais t
 - Déclencher des sons depuis [Bitfocus Companion](/docs/remote-control)
 - Importer et exporter un soundboard complet pour le partager
 - Utiliser des GIF ou des images sur les boutons — bibliothèque de dossiers locale, GifSnap ou KLIPY
+- Trouver des sons par nom, tag et type de fichier, ou [à la voix](/docs/search)
+- Garder un board sous forme de simple dossier : [projets dossier](/docs/folder-projects)
+- Jouer des sons avec un [contrôleur MIDI](/docs/midi)
 
 ## Licence
 

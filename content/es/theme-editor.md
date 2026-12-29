@@ -6,7 +6,9 @@ order: 5
 
 # Editor de temas
 
-El Theme Creator es el editor visual completo de tu tablero. Ábrelo desde **Ajustes → General → Theme Creator**.
+El Theme Creator es el editor visual completo de tu tablero. Ábrelo desde **Ajustes → Apariencia → Tema → Theme Creator**.
+
+![El Theme Creator junto al tablero, que muestra los colores al momento](/docs/theme-creator.webp)
 
 ## Tres pestañas
 
@@ -34,7 +36,7 @@ Si cierras la ventana con cambios sin guardar, SoundNinja te pide que guardes pr
 
 ## Sin el editor completo
 
-En **Ajustes → General** aún puedes:
+En **Ajustes → Apariencia → Tema** aún puedes:
 
 - Elegir un tema de la lista
 - Editar variables CSS en vivo (**CSS personalizado**)

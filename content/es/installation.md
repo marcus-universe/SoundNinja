@@ -37,10 +37,10 @@ En la app, abre **Ayuda → Buscar actualizaciones**. También puedes dejar que 
 ¿Necesitas una build personalizada? Clona [el repo](https://github.com/marcus-universe/SoundNinja), instala los [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/) y luego:
 
 ```bash
-bun install
-bun run tauri:serve
+npm ci
+npm run tauri:serve
 ```
 
-`npm`, `pnpm` o `deno` también sirven. Build de producción: `bun run tauri:build`.
+Build de producción: `npm run tauri:build`.
 
-**Solo Windows:** cada compile de Windows incluye ASIO con el [Steinberg ASIO SDK](https://www.steinberg.net/asiosdk). Ejecuta `bun run setup:asio` una vez (el SDK no está en git). Linux y macOS usan PipeWire / Core Audio — omite ese paso. Detalles: [build-from-source.md](https://github.com/marcus-universe/SoundNinja/blob/main/docs/build-from-source.md).
+**Solo Windows:** cada compile de Windows incluye ASIO con el [Steinberg ASIO SDK](https://www.steinberg.net/asiosdk). Ejecuta `npm run setup:asio` una vez (el SDK no está en git). Linux y macOS usan PipeWire / Core Audio — omite ese paso. Detalles: [build-from-source.md](https://github.com/marcus-universe/SoundNinja/blob/main/docs/build-from-source.md).

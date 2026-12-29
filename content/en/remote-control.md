@@ -17,6 +17,8 @@ SoundNinja can listen on your local network so Bitfocus Companion (or any HTTP/W
 
 Windows may show a firewall prompt the first time the server starts. Allow private-network access.
 
+![The remote settings with port, token and address](/docs/remote.webp)
+
 ## Bitfocus Companion
 
 1. Install [Bitfocus Companion](https://bitfocus.io/companion).

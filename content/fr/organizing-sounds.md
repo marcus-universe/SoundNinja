@@ -14,7 +14,9 @@ SoundNinja est conçu pour les grandes bibliothèques. **Tags et filtres**, ongl
 - La vue **Tous** montre chaque son à travers les onglets.
 - Un son peut appartenir à **un ou plusieurs onglets**. Clic droit sur un son et utilise **Déplacer vers l’onglet** pour l’assigner.
 
-Les transitions d’onglets sont dans **Paramètres → Général** : Slide, Fade, Boutons un par un, ou Aucune.
+Les transitions d’onglets sont dans **Paramètres → Apparence → Interface** : Slide, Fade, Boutons un par un, ou Aucune.
+
+![L’onglet Memes avec les groupes Classics et Animals](/docs/tabs.webp)
 
 ## Groupes
 
@@ -29,42 +31,23 @@ Tu peux toujours ajouter un **Séparateur** simple si tu as seulement besoin d�
 
 Clic droit sur l’espace vide du board pour **Ajouter un groupe**.
 
-## Tags / Filtres
+## Tags
 
-Les tags traversent les onglets. Le panneau **Filtre** (barre latérale **Filtre**) sert à les créer et à filtrer le board.
+Les tags traversent les onglets. Un son peut en avoir plusieurs, et leurs noms s’affichent sur les boutons.
 
-### Créer et modifier des tags
+1. Ouvre **Rechercher** dans la barre latérale. Les filtres s’ouvrent à côté du board.
+2. Appuie sur **Modifier les tags**, puis ajoute, renomme, recolore ou supprime des tags. **Terminé** ferme la liste.
+3. Clic droit sur un son → **Tags**, et coche ceux qu’il doit porter.
 
-1. Ouvre **Filtre** dans la barre latérale.
-2. Sous **Tags**, utilise **Ajouter un tag** — nom et couleur.
-3. Renomme, recolore ou **Supprimer le tag** dans la même liste.
-4. Si tu vois **Aucun tag pour l’instant**, crée-en un ici avant d’assigner.
+![L’éditeur de tags à côté du board](/docs/tags.webp)
 
-### Assigner des tags aux sons
+Pour masquer les noms sur les boutons : **Paramètres → Apparence → Boutons** (**Afficher les badges de tags**).
 
-Clic droit sur un son → **Tags** (cases à cocher). Un son peut avoir plusieurs tags. S’il n’y en a encore aucun, le menu pointe vers le panneau filtre.
-
-### Filtrer le board
-
-- Active les tags dans le panneau Filtre, ou comme **puces sous la barre de recherche**.
-- Le match est **OU** : un son reste visible s’il a **n’importe quel** tag sélectionné.
-- Le champ **Recherche** combine en **ET** avec le filtre de tags actif (saisie + tags ensemble).
-- Désactive les puces (ou vide le filtre) pour revoir tout l’onglet.
-
-Les noms de tags colorés peuvent apparaître sur les boutons. Active-les dans **Paramètres → Comportement → Afficher les badges de tags**.
-
-## Tri
-
-Ouvre le panneau filtre et choisis un mode :
-
-- **Défini par l’utilisateur** — ton ordre d’onglet, groupes visibles
-- **Nom**, **Date d’ajout**, **Durée de lecture** ou **Taille de fichier** — liste plate triée ; **les groupes sont masqués**
-
-Le tri par durée peut préchauffer les métadonnées de durée la première fois.
+Filtrer par tag ou type de fichier et trier le board : [Recherche et filtres](/docs/search).
 
 ## Réordonner
 
-Active le glisser-déposer dans **Paramètres → Comportement** (**Autoriser le réordonnancement**). Puis glisse sons et groupes en place. Le réordonnancement s’applique en tri **Défini par l’utilisateur**.
+Active le glisser-déposer dans **Paramètres → Commandes → Comportement** (**Réorganiser par glisser-déposer**). Puis glisse sons et groupes en place. Le réordonnancement s’applique en **Ordre personnalisé**.
 
 ## Sélection multiple
 
@@ -89,7 +72,7 @@ Clic droit → **Volume**. Glisse le curseur de 0 % à 100 %. **Double-clic** le
 
 Chaque son a un ID de 8 caractères. Copie-le depuis le menu contextuel du bouton (**Copier l’ID**) ou la puce d’ID de la sélection multiple.
 
-Ouvre **Paramètres → Raccourcis** pour lier une touche à un ID de son. Les raccourcis globaux sont optionnels. **Assigner un raccourci** dans le menu contextuel y saute avec l’ID déjà rempli.
+Ouvre **Paramètres → Commandes → Déclencheurs de sons** pour lier une touche à un ID de son. Les raccourcis globaux sont optionnels. **Assigner un raccourci** dans le menu contextuel y saute avec l’ID déjà rempli.
 
 Le même ID est ce que [Bitfocus Companion](/docs/remote-control) utilise pour déclencher un clip.
 
@@ -101,6 +84,17 @@ Le sélecteur est une boîte **Image de fond** (PNG, JPEG, GIF, WebP) :
 
 - **Fichiers locaux** — ajouter des dossiers, choisir un fichier, chercher par nom, prévisualiser la grille, retirer un dossier de la bibliothèque
 - **GifSnap** — chercher des GIF en ligne sans clé API. La première visite demande d’accepter les requêtes GifSnap ; les résultats sont mis en cache pour limiter le trafic. Voir [GifSnap](https://gifsnap.com).
-- **KLIPY** — chercher des GIF en ligne. Mets ta propre clé API dans **Paramètres → Comportement**. La clé n’est pas stockée dans les fichiers projet.
+- **KLIPY** — chercher des GIF en ligne. Mets ta propre clé API dans **Paramètres → Général → Intégrations**. La clé n’est pas stockée dans les fichiers projet.
 
 Après le choix, recadre et décale l’image sur le bouton.
+
+## Supprimer les doublons
+
+Le même fichier sur deux boutons prend deux fois la place. **Fichier → Rechercher les sons en double** compare le contenu de tous les fichiers audio, pas leurs noms.
+
+1. Pour chaque groupe de fichiers identiques, choisis le bouton à garder.
+2. Appuie sur **Fusionner**. Le bouton apparaît alors dans tous les onglets et groupes des autres, avec leurs tags et raccourcis.
+
+Dans un [projet dossier](/docs/folder-projects), les fichiers en trop vont dans le dossier `.trash` et des liens les remplacent. Dans les autres projets, tes fichiers ne bougent pas. **Annuler** remet tout en place.
+
+![La fenêtre montre deux paires de fichiers identiques et le bouton qui est gardé](/docs/duplicates.webp)

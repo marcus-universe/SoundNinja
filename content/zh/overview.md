@@ -12,6 +12,8 @@ SoundNinja 是面向直播、好友聊天和播客录制的开源音效板。基
 
 SoundNinja 仍处于早期开发。功能可用，但并非每个平台都经过完整测试。
 
+![Sound Ninja 音板：按钮上有 GIF，标签页带颜色，一个音效正在播放](/docs/board.webp)
+
 ## 适合谁
 
 - 需要即时音效提示的主播
@@ -32,6 +34,9 @@ SoundNinja 仍处于早期开发。功能可用，但并非每个平台都经过
 - 通过 [Bitfocus Companion](/docs/remote-control) 触发音效
 - 导入导出完整音效板以便分享
 - 在音效按钮上使用 GIF 或图片 — 本地文件夹库、GifSnap 或 KLIPY
+- 按名称、标签和文件类型查找音效，或用 [语音](/docs/search) 查找
+- 用普通文件夹保存音板：[文件夹项目](/docs/folder-projects)
+- 用 [MIDI 控制器](/docs/midi) 播放音效
 
 ## 许可证
 

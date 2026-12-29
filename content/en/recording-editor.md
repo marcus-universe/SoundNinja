@@ -8,6 +8,8 @@ order: 6
 
 Record a clip inside SoundNinja, trim it, then import it onto a tab. Open the editor with the **Record** button in the player bar.
 
+![A recording in the Record Editor with a selection and two staged clips](/docs/record-editor.webp)
+
 ## Choose an input
 
 In **Settings → Audio**:
@@ -37,6 +39,6 @@ The Record button uses the device you pick here.
 
 Official Windows, macOS, and Linux release builds ship the **stems** feature. The Record Editor can keep **vocals** or **music** using BS-RoFormer.
 
-The model is about 158 MB and is **not** bundled with the installer. Download it from **Settings → Stem Separation**, or accept the first-run prompt. The Windows installer can also offer to download the model on first launch.
+The model is about 158 MB and is **not** bundled with the installer. Download it from **Settings → Performance & storage → Stem separation**, or accept the first-run prompt. The Windows installer can also offer to download the model on first launch.
 
 Custom source builds need an extra flag (`tauri:serve:stems` / `tauri:build:stems`).

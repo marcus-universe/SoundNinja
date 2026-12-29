@@ -47,6 +47,11 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # The environment has its own list of branches that may deploy, kept in the
+    # repo settings and not here: Settings → Environments → github-pages →
+    # Deployment branches and tags has to list `landing-page`. Without it this
+    # job is rejected ("not allowed to deploy to github-pages due to
+    # environment protection rules") although the build went through.
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

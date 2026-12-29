@@ -14,6 +14,8 @@ A board is empty until you add clips. SoundNinja can import files, whole folders
 2. Pick one or more audio files.
 3. Sounds land in the current tab.
 
+![The open File menu](/docs/file-menu.webp)
+
 ## Import folders
 
 1. Open **File → Import Folders** (or **Import Folders** in the navbar).
@@ -21,6 +23,8 @@ A board is empty until you add clips. SoundNinja can import files, whole folders
 3. Choose how they land:
    - **Import as Tabs** — each folder becomes its own tab
    - **Import to current Tab** — every file goes into the active tab
+
+In a [folder project](/docs/folder-projects) you can also just copy audio files into the folder of a tab.
 
 ## Record a clip
 

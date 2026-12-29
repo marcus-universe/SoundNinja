@@ -17,6 +17,8 @@ SoundNinjaはローカルネットワークで待ち受け、Bitfocus Companion�
 
 Windowsはサーバー初回起動時にファイアウォールの確認を出すことがあります。プライベートネットワークのアクセスを許可してください。
 
+![ポート、トークン、アドレスを表示したリモート設定](/docs/remote.webp)
+
 ## Bitfocus Companion
 
 1. [Bitfocus Companion](https://bitfocus.io/companion)をインストールします。

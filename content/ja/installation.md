@@ -37,10 +37,10 @@ macOS 10.15以降向けの.dmg。チップ別に用意: Apple SiliconまたはIn
 カスタムビルドが必要なら、[リポジトリ](https://github.com/marcus-universe/SoundNinja)をクローンし、[Tauriの前提条件](https://v2.tauri.app/start/prerequisites/)を入れたうえで：
 
 ```bash
-bun install
-bun run tauri:serve
+npm ci
+npm run tauri:serve
 ```
 
-`npm`、`pnpm`、`deno`でも動きます。本番ビルド：`bun run tauri:build`。
+本番ビルド：`npm run tauri:build`。
 
-**Windowsのみ:** Windowsビルドはすべて [Steinberg ASIO SDK](https://www.steinberg.net/asiosdk) 経由でASIOを含めます。一度 `bun run setup:asio` を実行（SDKはgitに含まれません）。Linux / macOSは PipeWire / Core Audio — この手順は不要。詳細: [build-from-source.md](https://github.com/marcus-universe/SoundNinja/blob/main/docs/build-from-source.md)。
+**Windowsのみ:** Windowsビルドはすべて [Steinberg ASIO SDK](https://www.steinberg.net/asiosdk) 経由でASIOを含めます。一度 `npm run setup:asio` を実行（SDKはgitに含まれません）。Linux / macOSは PipeWire / Core Audio — この手順は不要。詳細: [build-from-source.md](https://github.com/marcus-universe/SoundNinja/blob/main/docs/build-from-source.md)。

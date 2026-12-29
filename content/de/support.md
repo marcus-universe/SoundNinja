@@ -14,7 +14,7 @@ Issue auf GitHub öffnen:
 
 [github.com/marcus-universe/SoundNinja/issues](https://github.com/marcus-universe/SoundNinja/issues)
 
-OS, SoundNinja-Version (**Hilfe → Nach Updates suchen** oder **Einstellungen → Über**) und Schritte zum Nachstellen angeben.
+OS, SoundNinja-Version (**Hilfe → Nach Updates suchen** oder **Einstellungen → Info**) und Schritte zum Nachstellen angeben.
 
 ## E-Mail
 

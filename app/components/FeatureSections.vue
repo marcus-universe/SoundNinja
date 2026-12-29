@@ -6,23 +6,27 @@ const base = computed(() => {
   return b.endsWith('/') ? b : `${b}/`
 })
 
-const FEATURE_KEYS = [
-  'themes',
-  'tabs',
-  'recording',
-  'performance',
-  'opensource',
-] as const
+// Each with a picture in `public/screenshots`.
+const FEATURES = {
+  tabs: 'tabs.webp',
+  search: 'search.webp',
+  midi: 'midi.webp',
+  folders: 'folders.webp',
+  themes: 'themes.webp',
+  recording: 'recording.webp',
+  performance: 'performance.webp',
+  opensource: 'opensource.svg',
+}
 
 const LICENSE_URL =
   'https://github.com/marcus-universe/SoundNinja/blob/main/LICENSE'
 
 const features = computed(() =>
-  FEATURE_KEYS.map((key, index) => ({
+  Object.entries(FEATURES).map(([key, file], index) => ({
     key,
     title: t(`features.items.${key}.title`),
     description: t(`features.items.${key}.description`),
-    image: `${base.value}screenshots/${key}.svg`,
+    image: `${base.value}screenshots/${file}`,
     imageRight: index % 2 === 0,
     licenseLink:
       key === 'opensource' ? t('features.items.opensource.licenseLink') : null,

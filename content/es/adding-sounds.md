@@ -14,6 +14,8 @@ Un tablero está vacío hasta que añades clips. SoundNinja puede importar archi
 2. Elige uno o más archivos de audio.
 3. Los sonidos llegan a la pestaña actual.
 
+![El menú Archivo abierto](/docs/file-menu.webp)
+
 ## Importar carpetas
 
 1. Abre **Archivo → Importar carpetas** (o **Importar carpetas** en la barra de navegación).
@@ -21,6 +23,8 @@ Un tablero está vacío hasta que añades clips. SoundNinja puede importar archi
 3. Elige cómo llegan:
    - **Importar como pestañas** — cada carpeta se convierte en su propia pestaña
    - **Importar a la pestaña actual** — cada archivo va a la pestaña activa
+
+En un [proyecto de carpeta](/docs/folder-projects) también puedes copiar archivos de audio directamente en la carpeta de una pestaña.
 
 ## Grabar un clip
 

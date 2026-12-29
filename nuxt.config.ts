@@ -118,10 +118,13 @@ function prerenderRoutes() {
     '/linux-nixos',
     '/linux-steamos',
     '/adding-sounds',
+    '/folder-projects',
     '/organizing-sounds',
+    '/search',
     '/theme-editor',
     '/recording-editor',
     '/remote-control',
+    '/midi',
     '/support',
   ]
 

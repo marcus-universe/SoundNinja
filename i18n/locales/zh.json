@@ -17,18 +17,31 @@
     "subtitle": "快速、现代、音效板",
     "download": "下载",
     "downloadVersion": "下载 {version}",
-    "contribute": "在 GitHub 上贡献"
+    "contribute": "在 GitHub 上贡献",
+    "screenshotAlt": "Sound Ninja 音板：按钮上有 GIF，标签页带颜色，一个音效正在播放"
   },
   "features": {
     "heading": "跟得上你的一套",
     "items": {
-      "themes": {
-        "title": "自定义主题",
-        "description": "在 Theme Creator 里做出外观 — 颜色、布局和配置，适配桌面、直播或 VR。"
-      },
       "tabs": {
         "title": "整理你的音效",
         "description": "库再大？给标签页上色、嵌套命名分组、贴标签、眨眼筛完。"
+      },
+      "search": {
+        "title": "输入，或者直接说",
+        "description": "输入时给出来自你自己音效库的建议，可按标签和文件类型筛选，语音搜索在你的电脑上运行。"
+      },
+      "midi": {
+        "title": "动手玩：MIDI",
+        "description": "音效放在打击垫上，音量交给推子。右键音效，按一个键，就好了。"
+      },
+      "folders": {
+        "title": "音板就是文件夹",
+        "description": "把文件放进文件夹，它们就在音板上了。标签页是文件夹，分组是子文件夹。备份简单，分享也简单。"
+      },
+      "themes": {
+        "title": "自定义主题",
+        "description": "在 Theme Creator 里做出外观 — 颜色、布局和配置，适配桌面、直播或 VR。"
       },
       "recording": {
         "title": "录制新音效",

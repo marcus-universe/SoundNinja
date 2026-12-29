@@ -135,6 +135,10 @@
     @apply bg-transparent p-0 text-ink;
   }
 
+  .docs-prose :where(img) {
+    @apply mt-5 mb-2 h-auto w-full rounded-xl border border-white/10;
+  }
+
   .docs-prose :where(hr) {
     @apply my-8 border-white/10;
   }

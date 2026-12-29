@@ -6,7 +6,9 @@ order: 5
 
 # Theme Editor
 
-The Theme Creator is the full visual editor for your board. Open it from **Settings → Main → Theme Creator**.
+The Theme Creator is the full visual editor for your board. Open it from **Settings → Appearance → Theme → Theme Creator**.
+
+![The Theme Creator beside the board, which shows the colors right away](/docs/theme-creator.webp)
 
 ## Three tabs
 
@@ -34,7 +36,7 @@ If you close the window with unsaved changes, SoundNinja asks you to save first.
 
 ## Without the full editor
 
-In **Settings → Main** you can still:
+In **Settings → Appearance → Theme** you can still:
 
 - Pick a theme from the list
 - Edit CSS variables live (**Custom CSS**)

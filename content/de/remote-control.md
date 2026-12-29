@@ -10,12 +10,14 @@ SoundNinja kann im lokalen Netz lauschen, damit Bitfocus Companion (oder jeder H
 
 ## Remote-Server einschalten
 
-1. **Einstellungen → Remote** öffnen.
+1. **Einstellungen → Fernsteuerung** öffnen.
 2. Remote-Server aktivieren. Standardport ist **7331**.
 3. Optional: Token setzen. Clients senden ihn als Bearer-Token oder `?token=`.
-4. `http://IP:PORT` kopieren oder die System-IP unter **Einstellungen → Über** holen.
+4. `http://IP:PORT` kopieren oder die System-IP unter **Einstellungen → Info** holen.
 
 Windows kann beim ersten Start eine Firewall-Abfrage zeigen. Zugriff im privaten Netz erlauben.
+
+![Die Einstellungen der Fernsteuerung mit Port, Token und Adresse](/docs/remote.webp)
 
 ## Bitfocus Companion
 

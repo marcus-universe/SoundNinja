@@ -6,7 +6,9 @@ order: 5
 
 # Éditeur de thème
 
-Le Theme Creator est l’éditeur visuel complet de ton board. Ouvre-le depuis **Paramètres → Général → Theme Creator**.
+Le Theme Creator est l’éditeur visuel complet de ton board. Ouvre-le depuis **Paramètres → Apparence → Thème → Theme Creator**.
+
+![Le Theme Creator à côté du board, qui montre aussitôt les couleurs](/docs/theme-creator.webp)
 
 ## Trois onglets
 
@@ -34,7 +36,7 @@ Si tu fermes la fenêtre avec des changements non enregistrés, SoundNinja te de
 
 ## Sans l’éditeur complet
 
-Dans **Paramètres → Général** tu peux toujours :
+Dans **Paramètres → Apparence → Thème** tu peux toujours :
 
 - Choisir un thème dans la liste
 - Éditer les variables CSS en direct (**CSS personnalisé**)

@@ -17,18 +17,31 @@
     "subtitle": "schnell, modern, Soundboard",
     "download": "Download",
     "downloadVersion": "Download {version}",
-    "contribute": "Mitmachen auf GitHub"
+    "contribute": "Mitmachen auf GitHub",
+    "screenshotAlt": "Ein Sound-Ninja-Board mit GIFs auf den Buttons, farbigen Tabs und einem laufenden Sound"
   },
   "features": {
     "heading": "Das Kit, das mithält",
     "items": {
-      "themes": {
-        "title": "Eigene Themes",
-        "description": "Im Theme Creator ein Look bauen — Farben, Layouts und Profile für Desktop, Stream oder VR."
-      },
       "tabs": {
         "title": "Sounds organisieren",
         "description": "Riesenbibliothek? Tabs färben, benannte Gruppen nesten, Tags drauf, Filter zack."
+      },
+      "search": {
+        "title": "Tippen oder einfach sagen",
+        "description": "Vorschläge aus deiner eigenen Sammlung beim Tippen, Filter für Tags und Dateitypen und eine Sprachsuche, die auf deinem Computer läuft."
+      },
+      "midi": {
+        "title": "Zum Anfassen: MIDI",
+        "description": "Sounds auf Pads, Lautstärke auf den Fader. Rechtsklick auf den Sound, Taste drücken, fertig."
+      },
+      "folders": {
+        "title": "Dein Board ist ein Ordner",
+        "description": "Dateien in einen Ordner legen, und sie sind auf dem Board. Tabs sind Ordner, Gruppen sind Unterordner. Leicht zu sichern, leicht zu teilen."
+      },
+      "themes": {
+        "title": "Eigene Themes",
+        "description": "Im Theme Creator ein Look bauen — Farben, Layouts und Profile für Desktop, Stream oder VR."
       },
       "recording": {
         "title": "Neue Sounds aufnehmen",

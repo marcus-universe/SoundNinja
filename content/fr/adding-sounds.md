@@ -14,6 +14,8 @@ Un board reste vide tant que tu n’ajoutes pas de clips. SoundNinja peut import
 2. Choisis un ou plusieurs fichiers audio.
 3. Les sons arrivent dans l’onglet actuel.
 
+![Le menu Fichier ouvert](/docs/file-menu.webp)
+
 ## Importer des dossiers
 
 1. Ouvre **Fichier → Importer des dossiers** (ou **Importer des dossiers** dans la barre de navigation).
@@ -21,6 +23,8 @@ Un board reste vide tant que tu n’ajoutes pas de clips. SoundNinja peut import
 3. Choisis comment ils arrivent :
    - **Importer comme onglets** — chaque dossier devient son propre onglet
    - **Importer dans l’onglet actuel** — chaque fichier va dans l’onglet actif
+
+Dans un [projet dossier](/docs/folder-projects), tu peux aussi simplement copier des fichiers audio dans le dossier d’un onglet.
 
 ## Enregistrer un clip
 

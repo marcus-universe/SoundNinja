@@ -17,6 +17,8 @@ SoundNinja 可以在本地网络上监听，让 Bitfocus Companion（或任何 H
 
 Windows 可能在服务器首次启动时显示防火墙提示。请允许专用网络访问。
 
+![远程设置：端口、令牌和地址](/docs/remote.webp)
+
 ## Bitfocus Companion
 
 1. 安装 [Bitfocus Companion](https://bitfocus.io/companion)。

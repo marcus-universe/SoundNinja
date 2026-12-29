@@ -17,18 +17,31 @@
     "subtitle": "rapide, moderne, soundboard",
     "download": "Télécharger",
     "downloadVersion": "Télécharger {version}",
-    "contribute": "Contribuer sur GitHub"
+    "contribute": "Contribuer sur GitHub",
+    "screenshotAlt": "Un board Sound Ninja avec des GIF sur les boutons, des onglets colorés et un son en lecture"
   },
   "features": {
     "heading": "Le kit qui tient le rythme",
     "items": {
-      "themes": {
-        "title": "Thèmes perso",
-        "description": "Crée un look dans le Theme Creator — couleurs, layouts et profils pour bureau, stream ou VR."
-      },
       "tabs": {
         "title": "Organise tes sons",
         "description": "Énorme bibliothèque ? Colorie les onglets, nidifie des groupes nommés, plaque des tags, filtre en un clin d’œil."
+      },
+      "search": {
+        "title": "Tape-le. Ou dis-le.",
+        "description": "Des suggestions de ta propre bibliothèque pendant la saisie, des filtres par tag et type de fichier, et une recherche vocale qui tourne sur ton ordinateur."
+      },
+      "midi": {
+        "title": "Du concret : MIDI",
+        "description": "Des sons sur les pads, le volume sur un fader. Clic droit sur un son, une touche, c’est fait."
+      },
+      "folders": {
+        "title": "Ton board est un dossier",
+        "description": "Dépose des fichiers dans un dossier, ils sont sur le board. Les onglets sont des dossiers, les groupes des sous-dossiers. Facile à sauvegarder, facile à partager."
+      },
+      "themes": {
+        "title": "Thèmes perso",
+        "description": "Crée un look dans le Theme Creator — couleurs, layouts et profils pour bureau, stream ou VR."
       },
       "recording": {
         "title": "Enregistrer des sons",

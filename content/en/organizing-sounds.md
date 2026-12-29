@@ -14,7 +14,9 @@ SoundNinja is built for large libraries. Use **tags and filters**, tabs, search,
 - The **All** view shows every sound across tabs.
 - A sound can belong to **one or more tabs**. Right-click a sound and use **Move to tab** to assign it.
 
-Tab transitions live in **Settings → Main**: Slide, Fade, Buttons one by one, or None.
+Tab transitions live in **Settings → Appearance → Interface**: Slide, Fade, Buttons one by one, or None.
+
+![The Memes tab with the groups Classics and Animals](/docs/tabs.webp)
 
 ## Groups
 
@@ -29,42 +31,23 @@ You can still add a plain **Separator** if you only need a visual break.
 
 Right-click empty board space to **Add Group**.
 
-## Tags / Filters
+## Tags
 
-Tags cut across tabs. The slide-out **Filter** panel (sidebar **Filter**) is where you create them and turn them into a board filter.
+Tags cut across tabs. A sound can have several, and their names show on the buttons.
 
-### Create and edit tags
+1. Open **Search** in the sidebar. The filters open beside the board.
+2. Press **Edit tags**, then add, rename, recolor or delete tags. **Done** closes the list.
+3. Right-click a sound → **Tags** and tick the ones it should have.
 
-1. Open **Filter** in the sidebar.
-2. Under **Tags**, use **Add tag** — give it a name and a color.
-3. Rename, recolor, or **Delete tag** from the same list.
-4. If you see **No tags yet**, add one here before you assign anything.
+![The tag editor beside the board](/docs/tags.webp)
 
-### Assign tags to sounds
+You can hide the names on the buttons in **Settings → Appearance → Buttons** (**Show tag badges**).
 
-Right-click a sound → **Tags** (checkboxes). A sound can have several tags. If none exist yet, the menu tells you to open the filter panel.
-
-### Filter the board
-
-- Toggle tags in the Filter panel, or as **chips under the search bar**.
-- Matching is **OR**: a sound stays visible if it has **any** selected tag.
-- The navbar **Search** field **ANDs** with the active tag filter (type + tags together).
-- Turn chips off (or clear the filter) to show the full tab again.
-
-Colored tag names can appear on buttons. Toggle them in **Settings → Behavior → Show tag badges**.
-
-## Sort
-
-Open the filter panel and pick a sort mode:
-
-- **User defined** — your tab order, with groups visible
-- **Name**, **Added time**, **Play time**, or **File size** — a flat sorted list; **groups are hidden** in these modes
-
-Duration sort may warm duration metadata the first time you use it.
+How to filter by tag, by file type and how to sort the board: [Search and filters](/docs/search).
 
 ## Reorder
 
-Turn on drag-and-drop in **Settings → Behavior** (**Allow reorder**). Then drag sounds and groups into place. Reorder applies in **User defined** sort.
+Turn on drag-and-drop in **Settings → Controls → Behavior** (**Allow drag reordering**). Then drag sounds and groups into place. Reorder applies in **Custom order**.
 
 ## Multi-select
 
@@ -89,7 +72,7 @@ This stacks with the master output volume in Settings.
 
 Every sound has an 8-character ID. Copy it from the button context menu (**Copy ID**) or the multi-select ID chip.
 
-Open **Settings → Hotkeys** to bind a key to a sound ID. Global hotkeys are optional. **Assign hotkey** on the context menu jumps there with the ID prefilled.
+Open **Settings → Controls → Sound triggers** to bind a key to a sound ID. Global hotkeys are optional. **Assign hotkey** on the context menu jumps there with the ID prefilled.
 
 The same ID is what [Bitfocus Companion](/docs/remote-control) uses to trigger a clip.
 
@@ -101,6 +84,17 @@ The picker is a **Background image** dialog (PNG, JPEG, GIF, WebP):
 
 - **Local files** — add folders, pick a single file, search filenames, preview the grid, or remove a folder from the library
 - **GifSnap** — search online GIFs with no API key. The first visit asks you to accept GifSnap requests; search results are cached to cut traffic. See [GifSnap](https://gifsnap.com).
-- **KLIPY** — search online GIFs. Set your own API key in **Settings → Behavior**. The key is not stored in project files.
+- **KLIPY** — search online GIFs. Set your own API key in **Settings → General → Integrations**. The key is not stored in project files.
 
 After you pick an image, pan and crop it on the button.
+
+## Remove duplicates
+
+The same file on two buttons takes up space twice. **File → Find Duplicate Sounds** compares the content of all sound files, not their names.
+
+1. For every group of identical files, choose the button that stays.
+2. Press **Merge**. The button now appears in every tab and group the others were in, with their tags and shortcuts.
+
+In a [folder project](/docs/folder-projects) the extra files move to the `.trash` folder and links take their place. In other projects your files stay as they are. **Undo** brings everything back.
+
+![The dialog lists two pairs of identical files and marks the button that stays](/docs/duplicates.webp)

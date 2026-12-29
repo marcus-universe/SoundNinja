@@ -17,6 +17,8 @@ SoundNinja puede escuchar en tu red local para que Bitfocus Companion (o cualqui
 
 Windows puede mostrar un aviso del firewall la primera vez que arranca el servidor. Permite el acceso a la red privada.
 
+![Los ajustes de control remoto con puerto, token y dirección](/docs/remote.webp)
+
 ## Bitfocus Companion
 
 1. Instala [Bitfocus Companion](https://bitfocus.io/companion).
