@@ -597,7 +597,20 @@
     "replaceAudioDuplicate": "Ese archivo ya lo usa otro sonido.",
     "volume": "Volumen",
     "loop": "Bucle",
-    "assignMidi": "Asignar MIDI…"
+    "assignMidi": "Asignar MIDI…",
+    "groupWidth": "Ancho",
+    "widthAuto": "Automático",
+    "widthFull": "Ancho completo",
+    "collapseGroup": "Contraer",
+    "expandGroup": "Expandir",
+    "collapseAllGroups": "Contraer todos los grupos",
+    "expandAllGroups": "Expandir todos los grupos"
+  },
+  "boardGroup": {
+    "soundCount": "Sonidos: {count}",
+    "playing": "Reproduciendo",
+    "resize": "Ancho del grupo {name}",
+    "resizeHint": "Arrastra para cambiar el ancho. Doble clic para automático."
   },
   "gifPicker": {
     "title": "Imagen de fondo",

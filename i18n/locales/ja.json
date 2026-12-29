@@ -597,7 +597,20 @@
     "replaceAudioDuplicate": "そのファイルは別のサウンドで使われています。",
     "volume": "音量",
     "loop": "ループ",
-    "assignMidi": "MIDI を設定…"
+    "assignMidi": "MIDI を設定…",
+    "groupWidth": "幅",
+    "widthAuto": "自動",
+    "widthFull": "全幅",
+    "collapseGroup": "折りたたむ",
+    "expandGroup": "展開する",
+    "collapseAllGroups": "すべてのグループを折りたたむ",
+    "expandAllGroups": "すべてのグループを展開する"
+  },
+  "boardGroup": {
+    "soundCount": "サウンド: {count}",
+    "playing": "再生中",
+    "resize": "グループ「{name}」の幅",
+    "resizeHint": "ドラッグして幅を変更します。ダブルクリックで自動に戻ります。"
   },
   "gifPicker": {
     "title": "背景画像",

@@ -597,7 +597,20 @@
     "replaceAudioDuplicate": "该文件已被另一个声音使用。",
     "volume": "音量",
     "loop": "循环",
-    "assignMidi": "设置 MIDI…"
+    "assignMidi": "设置 MIDI…",
+    "groupWidth": "宽度",
+    "widthAuto": "自动",
+    "widthFull": "全宽",
+    "collapseGroup": "折叠",
+    "expandGroup": "展开",
+    "collapseAllGroups": "折叠所有分组",
+    "expandAllGroups": "展开所有分组"
+  },
+  "boardGroup": {
+    "soundCount": "声音：{count}",
+    "playing": "正在播放",
+    "resize": "分组“{name}”的宽度",
+    "resizeHint": "拖动以更改宽度。双击恢复自动。"
   },
   "gifPicker": {
     "title": "背景图片",

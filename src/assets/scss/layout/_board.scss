@@ -180,7 +180,10 @@
       padding-bottom: 5rem;
       // The box clips: the focus ring of the first row must fit.
       padding-top: var(--focus-ring-room);
-
+      // Room between the board and its scrollbar, also for the grip on a
+      // group's right edge.
+      padding-right: 1rem;
+      scrollbar-gutter: stable;
     }
 
     // Catches the pointer while the board scrolls (see SoundContainer): no
@@ -290,7 +293,7 @@
 
     // Only a group's name moves the group; the gaps between its buttons do
     // nothing, so they keep the normal cursor.
-    &--reorder .sound-group__name {
+    &--reorder .sound-group__head {
       cursor: grab;
     }
 
@@ -309,35 +312,212 @@
     .SoundTab {
       min-height: 100%;
 
-      // Group card (legacy `.tab-separator` kept as alias class).
-      .sound-group,
-      .tab-separator.sound-group {
-        flex: 0 0 100%;
-        width: 100%;
+      // Group card (legacy `.tab-separator` kept as alias class). While a
+      // group is dragged, SortableJS moves a copy of it on <body>.
+      @at-root #{&} .sound-group,
+      body > .sound-group.sortable-fallback {
+        --group-accent: var(--group-border, var(--btn-border, var(--primary_color)));
+
+        position: relative;
         box-sizing: border-box;
-        margin: 0 0 0.4rem;
-        padding: 0.6rem 0.8rem 0.8rem;
-        border: 0.32rem solid var(--group-border, var(--btn-border, var(--primary_color)));
-        border-radius: 0.6rem;
-        background: var(--group-bg, transparent);
+        width: 100%;
+        min-width: 0;
+        padding: 0 0.8rem 0.8rem;
+        border: 0.1rem solid color-mix(in srgb, var(--group-accent) 55%, transparent);
+        border-radius: 1.2rem;
+        background: var(--group-bg, color-mix(in srgb, var(--group-accent) 7%, transparent));
+        transition: border-color 0.2s ease;
 
-        &:hover {
-          filter: brightness(1.05);
-        }
-
-        &.drag-over {
-          outline: 0.24rem dashed var(--group-border, var(--primary_color));
-          outline-offset: 0.15rem;
+        @media (hover: hover) {
+          &:hover {
+            border-color: var(--group-accent);
+          }
         }
       }
 
-      .sound-group__name {
+      .sound-group.drag-over {
+        border-style: dashed;
+        border-color: var(--group-accent);
+        opacity: 0.55;
+      }
+
+      // The copy under the pointer is the header alone: a tall group would
+      // cover the places it can go to.
+      @at-root body > .sound-group.sortable-fallback {
+        height: auto !important;
+        padding-bottom: 0;
+        background: var(--color-bg, #{$color-bg});
+        border-color: var(--group-accent);
+        box-shadow: 0 0.6rem 2.4rem rgb(0 0 0 / 45%);
+
+        .sound-group__fold,
+        .sound-group__resize {
+          display: none;
+        }
+      }
+
+      @at-root .sound-group__head {
+        display: flex;
+        margin: 0 -0.8rem;
+      }
+
+      @at-root .sound-group__toggle {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 0.6rem;
+        min-width: 0;
+        min-height: 3.2rem;
+        padding: 0.4rem 1.2rem 0.4rem 0.8rem;
+        border: 0;
+        border-radius: 1.1rem;
+        background: none;
+        color: var(--sound-text, #{$white});
         font-family: var(--font-btn, #{$fontBold});
         font-size: var(--font-size-sm, 1.2rem);
-        color: var(--sound-text, #{$white});
-        opacity: 0.85;
-        margin-bottom: 0.5rem;
+        text-align: start;
         user-select: none;
+        cursor: pointer;
+      }
+
+      @at-root .sound-group__chevron {
+        flex: none;
+        width: 2rem;
+        height: 2rem;
+        color: var(--group-accent);
+        transition: rotate 0.2s ease;
+
+        .cls-1 {
+          fill: currentColor;
+        }
+      }
+
+      @at-root .sound-group--folded .sound-group__chevron {
+        rotate: -90deg;
+      }
+
+      @at-root .sound-group__name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      @at-root .sound-group__count {
+        flex: none;
+        min-width: 2rem;
+        margin-inline-start: auto;
+        padding: 0.1rem 0.6rem;
+        border-radius: 1rem;
+        background: color-mix(in srgb, var(--group-accent) 20%, transparent);
+        font-size: var(--font-size-xs, 1rem);
+        line-height: 1.6;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      // Stands in for the glow of a playing button that is folded away.
+      @at-root .sound-group__playing {
+        flex: none;
+        width: 0.8rem;
+        height: 0.8rem;
+        border-radius: 50%;
+        background: var(--group-accent);
+        box-shadow: 0 0 0.8rem var(--group-accent);
+      }
+
+      // Folding: the box goes to no height (`useGroupLayout` animates it).
+      // The buttons stay in the page, because drag lists and GIF loading hold
+      // on to them, but out of reach.
+      .sound-group__fold {
+        display: flow-root;
+      }
+
+      .sound-group__clip {
+        overflow: hidden;
+        // The box clips: the focus ring of the outer buttons must fit.
+        margin: calc(var(--focus-ring-room) * -1);
+        padding: var(--focus-ring-room);
+      }
+
+      .sound-group--folded {
+        padding-bottom: 0;
+
+        .sound-group__fold {
+          height: 0;
+        }
+
+        .sound-group__clip {
+          visibility: hidden;
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .sound-group {
+          transition: border-color 0.2s ease, padding-bottom 0.22s ease;
+        }
+
+        .sound-groups-outer--sliding .sound-group {
+          transition: border-color 0.2s ease, padding-bottom 0.22s ease, top 0.22s ease, left 0.22s ease;
+        }
+      }
+
+      // A dragged sound is over the header and would go to the top of the group.
+      .sound-group--drop {
+        border-color: var(--group-accent);
+        box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--group-accent) 45%, transparent);
+      }
+
+      // An empty group is a place to drop sounds on.
+      .sound-group--empty .sound-group__body {
+        min-height: 4.8rem;
+        border: 0.1rem dashed color-mix(in srgb, var(--group-accent) 45%, transparent);
+        border-radius: 0.8rem;
+      }
+
+      // The right edge changes the width. Wider than it looks, for the finger.
+      .sound-group__resize {
+        position: absolute;
+        inset-block: 0;
+        right: -0.7rem;
+        z-index: 2;
+        width: 1.4rem;
+        border-radius: 0.7rem;
+        cursor: ew-resize;
+        touch-action: none;
+
+        &::after {
+          content: '';
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 0.4rem;
+          height: min(4.8rem, 60%);
+          border-radius: 0.2rem;
+          background: var(--group-accent);
+          opacity: 0;
+          translate: -50% -50%;
+          transition: opacity 0.15s ease;
+        }
+
+        &:hover::after,
+        &:focus-visible::after {
+          opacity: 1;
+        }
+      }
+
+      .sound-group--resizing {
+        border-color: var(--group-accent);
+
+        .sound-group__resize::after {
+          opacity: 1;
+        }
+      }
+
+      // No pointer to hover with: the grip has to show by itself.
+      @media (hover: none) {
+        .sound-group__resize::after {
+          opacity: 0.45;
+        }
       }
 
       .sound-group__body,
@@ -374,7 +554,25 @@
       }
 
       .sound-groups-outer {
+        --group-gap: calc(var(--button-gap, #{$padding_1}) + 0.4rem);
+
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: var(--group-gap);
         width: 100%;
+      }
+
+      // Groups side by side. `useGroupLayout` sets the first column, the
+      // number of columns, the top edge and the height of the whole.
+      .sound-groups-outer--packed {
+        display: block;
+
+        > .sound-group {
+          position: absolute;
+          left: calc((100% + var(--group-gap)) / 12 * var(--col, 0));
+          width: calc((100% + var(--group-gap)) / 12 * var(--span, 12) - var(--group-gap));
+        }
       }
 
       // Legacy bare separator line (no longer used for new groups).

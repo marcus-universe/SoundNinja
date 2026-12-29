@@ -3,6 +3,7 @@ import { normalizeThemeId } from '~/utils/themePresets'
 import { resolveThemeTokens } from '~/utils/themeTokens'
 import { fileType } from '~/utils/boardFilter'
 import { parseSoundMidi, type SoundMidi } from '~/utils/midi'
+import { normalizeGroupWidth } from '~/utils/groupPacking'
 import { boardTabNames, groupMembership, layoutFromMembership, applyBoardLayout } from '~/utils/boardLayout'
 
 /**
@@ -133,6 +134,10 @@ export interface Separator {
   bgColor?: string
   /** Undefined = inherit Tab.buttonAlign */
   buttonAlign?: ButtonAlign
+  /** Columns out of twelve. Undefined = as wide as the place it lands in (see `groupPacking`). */
+  width?: number
+  /** Only the group's header shows. */
+  collapsed?: boolean
 }
 
 /**
@@ -893,6 +898,8 @@ function schemaStatements(): Statement[] {
     addColumn('separators', 'name_color', 'TEXT'),
     addColumn('separators', 'bg_color', 'TEXT'),
     addColumn('separators', 'button_align', 'TEXT'),
+    addColumn('separators', 'width', 'INTEGER'),
+    addColumn('separators', 'collapsed', 'INTEGER'),
     addColumn('tabs', 'button_align', 'TEXT'),
     addColumn('sounds', 'sound_id', 'TEXT'),
     addColumn('sounds', 'added_at', 'INTEGER'),
@@ -1125,6 +1132,8 @@ export function sanitizeConfig(config: ProjectConfig, opts: SanitizeOptions = {}
     sepIds.add(s.id)
     const position = num(s.position, Number.MAX_SAFE_INTEGER)
     if (s.position !== position) { s.position = position; fix() }
+    if ('width' in s && normalizeGroupWidth(s.width) !== s.width) { delete s.width; fix() }
+    if ('collapsed' in s && s.collapsed !== true) { delete s.collapsed; fix() }
     separators.push(s)
   }
   if (separators.length !== config.separators.length) config.separators = separators
@@ -1371,12 +1380,15 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
     name_color?: string | null
     bg_color?: string | null
     button_align?: string | null
+    width?: number | null
+    collapsed?: number | null
   }
   const sepColumn = (name: string) => `${columnOrNull(known, 'separators', name)} AS ${name}`
   const sepRows = has('separators')
     ? await d.select<SepRow[]>(
       `SELECT id, tab, position, ${sepColumn('name')}, ${sepColumn('border_color')},
-        ${sepColumn('name_color')}, ${sepColumn('bg_color')}, ${sepColumn('button_align')}
+        ${sepColumn('name_color')}, ${sepColumn('bg_color')}, ${sepColumn('button_align')},
+        ${sepColumn('width')}, ${sepColumn('collapsed')}
          FROM separators ORDER BY position ASC, rowid ASC`,
     )
     : []
@@ -1389,6 +1401,8 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
     ...(r.name_color ? { nameColor: r.name_color } : {}),
     ...(r.bg_color ? { bgColor: r.bg_color } : {}),
     ...(alignOf(r.button_align) ? { buttonAlign: alignOf(r.button_align) } : {}),
+    ...(normalizeGroupWidth(r.width) ? { width: normalizeGroupWidth(r.width) } : {}),
+    ...(r.collapsed === 1 ? { collapsed: true } : {}),
   }))
 
   const tagRows = has('tags')
@@ -1655,11 +1669,13 @@ export async function saveConfig(
     sep.nameColor ?? null,
     sep.bgColor ?? null,
     sep.buttonAlign ?? null,
+    sep.width ?? null,
+    sep.collapsed ? 1 : null,
   ])
   await batchInsert(
     d,
     'separators',
-    ['id', 'tab', 'position', 'name', 'border_color', 'name_color', 'bg_color', 'button_align'],
+    ['id', 'tab', 'position', 'name', 'border_color', 'name_color', 'bg_color', 'button_align', 'width', 'collapsed'],
     sepRows,
     50,
     'INSERT OR REPLACE',

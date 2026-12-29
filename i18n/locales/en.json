@@ -597,7 +597,20 @@
     "replaceAudioDuplicate": "That file is already used by another sound.",
     "volume": "Volume",
     "loop": "Loop",
-    "assignMidi": "Set MIDI…"
+    "assignMidi": "Set MIDI…",
+    "groupWidth": "Width",
+    "widthAuto": "Automatic",
+    "widthFull": "Full width",
+    "collapseGroup": "Collapse",
+    "expandGroup": "Expand",
+    "collapseAllGroups": "Collapse all groups",
+    "expandAllGroups": "Expand all groups"
+  },
+  "boardGroup": {
+    "soundCount": "Sounds: {count}",
+    "playing": "Playing",
+    "resize": "Width of the group {name}",
+    "resizeHint": "Drag to change the width. Double-click for automatic."
   },
   "gifPicker": {
     "title": "Background image",

@@ -18,6 +18,7 @@ import {
   newSeparatorId, normalizeBoardIndexes, removeTabFrom, renameTabIn, setSoundOrderOnTab, soundOrderOnTab,
   type BoardLayout, type GroupTarget,
 } from '~/utils/boardLayout'
+import { normalizeGroupWidth } from '~/utils/groupPacking'
 import { dirOf, pathInCopy, resolveMovedPaths, toRelativePath } from '~/utils/pathPortability'
 import {
   beginFolderSession, endFolderSession, linkOnImport, linkedFolders, syncFolder, type SyncHost,
@@ -416,6 +417,13 @@ export const useProjectStore = defineStore('project', {
         delete next._hid
         // History may come from disk or an older build: never trust its shape.
         sanitizeConfig(next)
+        // Folding a group is not a step of its own, so undo leaves it alone.
+        const folded = new Map((this.configFile.separators ?? []).map((s) => [s.id, !!s.collapsed]))
+        for (const sep of next.separators) {
+          if (!folded.has(sep.id)) continue
+          if (folded.get(sep.id)) sep.collapsed = true
+          else delete sep.collapsed
+        }
         this.configFile = next
         this.normalizeIndexes()
         this.applyBoardFilter()
@@ -1914,11 +1922,31 @@ export const useProjectStore = defineStore('project', {
         if (patch.buttonAlign) sep.buttonAlign = patch.buttonAlign
         else delete sep.buttonAlign
       }
+      if ('width' in patch) {
+        const width = normalizeGroupWidth(patch.width)
+        if (width) sep.width = width
+        else delete sep.width
+      }
       if ('position' in patch && typeof patch.position === 'number') {
         sep.position = patch.position
       }
       if ('tab' in patch && patch.tab) sep.tab = patch.tab
       this.writeConfig()
+    },
+
+    /**
+     * Fold groups up or open them again. Kept with the project, but not an
+     * undo step: it changes what is on screen, not the board.
+     */
+    setGroupsCollapsed(ids: string[], collapsed: boolean) {
+      let changed = false
+      for (const sep of this.configFile.separators ?? []) {
+        if (!ids.includes(sep.id) || !!sep.collapsed === collapsed) continue
+        if (collapsed) sep.collapsed = true
+        else delete sep.collapsed
+        changed = true
+      }
+      if (changed) this.writeConfig()
     },
 
     setTabButtonAlign(tabName: string, align: ButtonAlign | undefined) {

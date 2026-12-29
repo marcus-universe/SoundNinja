@@ -4,6 +4,7 @@ import {
   createTwinFilter,
   cycleIndex,
   nextInDirection,
+  nextInSections,
   stickDirection,
   stickyColumn,
   wrapIndex,
@@ -19,6 +20,52 @@ const grid = [
   box(0, 50), box(110, 50),
   box(0, 100), box(110, 100), box(220, 100), box(330, 100),
 ]
+
+describe('nextInSections', () => {
+  // Two groups side by side, one under each:
+  //   A: header, two rows     B: header, one row
+  //   C: header               D: header (starts higher than C)
+  const boxes = [
+    box(0, 0, 200), box(0, 50), box(110, 50), box(0, 110),
+    box(300, 0, 200), box(300, 60),
+    box(0, 200, 200),
+    box(300, 130, 200),
+  ]
+  const sectionOf = [0, 0, 0, 0, 1, 1, 2, 3]
+  const sections: NavBox[] = [
+    { left: 0, top: 0, right: 210, bottom: 160 },
+    { left: 300, top: 0, right: 510, bottom: 110 },
+    { left: 0, top: 190, right: 210, bottom: 250 },
+    { left: 300, top: 120, right: 510, bottom: 180 },
+  ]
+  const go = (at: number, dir: 'up' | 'down' | 'left' | 'right', column?: number) =>
+    nextInSections(boxes[at]!, sectionOf[at]!, boxes, sectionOf, sections, dir, column)
+
+  it('stays in the group while it has rows that way', () => {
+    // B's row at y=60 is not nearer than A's own at y=50/110.
+    expect(go(1, 'down')).toBe(3)
+    expect(go(2, 'down')).toBe(3)
+    expect(go(1, 'up')).toBe(0)
+  })
+
+  it('goes on to the group below in the same column', () => {
+    expect(go(3, 'down')).toBe(6)
+    expect(go(5, 'down')).toBe(7)
+  })
+
+  it('goes back up to the last row of the group above', () => {
+    expect(go(6, 'up')).toBe(3)
+    expect(go(7, 'up')).toBe(5)
+  })
+
+  it('crosses to the neighbour sideways', () => {
+    expect(go(2, 'right')).toBe(5)
+  })
+
+  it('finds nothing above the first row', () => {
+    expect(go(0, 'up')).toBe(-1)
+  })
+})
 
 describe('nextInDirection', () => {
   it('moves along a row', () => {

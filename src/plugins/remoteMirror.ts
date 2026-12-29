@@ -5,7 +5,7 @@ const PROJECT_ACTIONS = new Set([
   'renameSound', 'removeSound', 'setSoundVolume', 'setSoundLoop', 'setSoundLoopByPath',
   'setSoundColor', 'setSoundGif', 'setSoundTabs', 'setSoundColorMany', 'setSoundTabsMany',
   'removeSoundsMany', 'reorderSounds', 'addTab', 'removeTab', 'renameTab', 'setTabColor',
-  'reorderTabs', 'addSeparator', 'removeSeparator', 'setSeparatorPosition', 'updateSeparator',
+  'reorderTabs', 'addSeparator', 'removeSeparator', 'setSeparatorPosition', 'updateSeparator', 'setGroupsCollapsed',
   'moveSoundsToGroup', 'setTabButtonAlign', 'applyBoardLayout', 'setTheme', 'setCustomCss', 'setOutSource',
   'setStopOnRetrigger', 'setOverlapSounds', 'setCacheConfig', 'setOutputVolume', 'setOutputHost',
   'setAsioChannels', 'setUniformButtonHeight', 'setAllowReorder', 'setGifPlayOnHover',
@@ -21,8 +21,9 @@ const SETTINGS_ACTIONS = new Set([
   'setSoundTriggersGlobal', 'setTitlebarMode', 'setHideTitlebar', 'setCheckUpdatesOnStart',
 ])
 
+/** The arguments as JSON. `undefined` clears a value in the store actions, and JSON would drop it: it goes as null. */
 function plainArgs(args: unknown[]) {
-  try { return JSON.parse(JSON.stringify(args)) } catch { return [] }
+  try { return JSON.parse(JSON.stringify(args, (_key, value) => (value === undefined ? null : value))) } catch { return [] }
 }
 
 /**

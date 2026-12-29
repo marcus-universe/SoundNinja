@@ -74,6 +74,14 @@
             <span class="context-menu__label">{{ $t('contextMenu.renameGroup') }}</span>
           </button>
         </li>
+        <li v-if="isSeparator" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="foldGroups([activeGroup.id], !activeGroup.collapsed)">
+            <span class="context-menu__icon">
+              <Icons icon="chevron" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ activeGroup?.collapsed ? $t('contextMenu.expandGroup') : $t('contextMenu.collapseGroup') }}</span>
+          </button>
+        </li>
         <li v-if="isTab || isSound || isSeparator" role="none">
           <button
             type="button"
@@ -160,6 +168,14 @@
               <Icons icon="page-separator" custom-class="context-menu__icon-svg" />
             </span>
             <span class="context-menu__label">{{ $t('contextMenu.addGroup') }}</span>
+          </button>
+        </li>
+        <li v-if="(isBoard || isSeparator) && groupsAvailable && tabGroups.length > 1" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="foldGroups(tabGroups.map((g) => g.id), anyGroupOpen)">
+            <span class="context-menu__icon">
+              <Icons icon="chevron" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ anyGroupOpen ? $t('contextMenu.collapseAllGroups') : $t('contextMenu.expandAllGroups') }}</span>
           </button>
         </li>
         <li v-if="isSound" class="context-menu__sep" role="separator" />
@@ -258,7 +274,40 @@
         </template>
         <li v-if="isTab" class="context-menu__sep" role="separator" />
 
-        <!-- Group: alignment and colours, unfolding the same way. -->
+        <!-- Group: width, alignment and colours, unfolding the same way. -->
+        <li v-if="isSeparator" role="none">
+          <button
+            type="button"
+            class="context-menu__item"
+            role="menuitem"
+            :aria-expanded="groupWidthOpen"
+            tabindex="-1"
+            @click="toggleGroupWidth"
+          >
+            <span class="context-menu__icon">
+              <Icons icon="width" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.groupWidth') }}</span>
+            <span class="context-menu__chevron" aria-hidden="true">{{ groupWidthOpen ? '▲' : '▼' }}</span>
+          </button>
+        </li>
+        <template v-if="groupWidthOpen && isSeparator">
+          <li v-for="opt in groupWidthOptions" :key="'w-' + String(opt.value)" role="none">
+            <button
+              type="button"
+              class="context-menu__item context-menu__tab-row"
+              role="menuitemradio"
+              :aria-checked="currentGroupWidth === opt.value"
+              tabindex="-1"
+              @click.stop="setGroupWidth(opt.value)"
+            >
+              <span class="context-menu__check" aria-hidden="true">
+                <Icons v-if="currentGroupWidth === opt.value" icon="check" custom-class="context-menu__icon-svg" />
+              </span>
+              <span class="context-menu__label">{{ opt.label }}</span>
+            </button>
+          </li>
+        </template>
         <li v-if="isSeparator" role="none">
           <button
             type="button"
@@ -534,6 +583,7 @@ const projectStore = useProjectStore()
 
 const tabAlignOpen = ref(false)
 const groupAlignOpen = ref(false)
+const groupWidthOpen = ref(false)
 const groupColorsOpen = ref(false)
 const menuEl = ref(null)
 const menuSize = ref({ w: 220, h: 180 })
@@ -636,6 +686,24 @@ const currentTabAlign = computed(() => {
 })
 
 const currentGroupAlign = computed(() => activeGroup.value?.buttonAlign)
+
+/** null: no width of its own, the group takes the space it lands in. */
+const groupWidthOptions = computed(() => [
+  { value: null, label: $t('contextMenu.widthAuto') },
+  { value: 3, label: '1/4' },
+  { value: 4, label: '1/3' },
+  { value: 6, label: '1/2' },
+  { value: 8, label: '2/3' },
+  { value: 9, label: '3/4' },
+  { value: 12, label: $t('contextMenu.widthFull') },
+])
+const currentGroupWidth = computed(() => activeGroup.value?.width ?? null)
+const anyGroupOpen = computed(() => tabGroups.value.some((g) => !g.collapsed))
+
+function foldGroups(ids, collapsed) {
+  close()
+  projectStore.setGroupsCollapsed(ids, collapsed)
+}
 
 const volumePct = computed(() => {
   const sound = projectStore.configFile.files[appStore.contextMenu.targetIndex]
@@ -823,6 +891,14 @@ function toggleTabAlign() {
   tabAlignOpen.value = !tabAlignOpen.value
 }
 
+function toggleGroupWidth() {
+  groupWidthOpen.value = !groupWidthOpen.value
+}
+
+function setGroupWidth(width) {
+  projectStore.updateSeparator(appStore.contextMenu.targetName, { width })
+}
+
 function toggleGroupAlign() {
   groupAlignOpen.value = !groupAlignOpen.value
 }
@@ -952,6 +1028,7 @@ watch(
     appStore.contextMenu.y,
     tabAlignOpen.value,
     groupAlignOpen.value,
+    groupWidthOpen.value,
     groupColorsOpen.value,
   ],
   ([visible]) => {
@@ -1145,6 +1222,7 @@ function resetPanels() {
   closeFlyout()
   tabAlignOpen.value = false
   groupAlignOpen.value = false
+  groupWidthOpen.value = false
   groupColorsOpen.value = false
 }
 

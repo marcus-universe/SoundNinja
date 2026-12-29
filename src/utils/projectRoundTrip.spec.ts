@@ -192,7 +192,7 @@ function board(): ProjectConfig {
     sound('/board/hello.wav', { id: 'hello001', tabs: ['All', 'Lolli'], name: 'Hello there' }),
   ]
   config.separators = [
-    { id: 'gDrums', tab: 'All', position: 0, name: 'Drums', borderColor: '#aa0000', nameColor: '#00aa00', bgColor: '#0000aa', buttonAlign: 'right' },
+    { id: 'gDrums', tab: 'All', position: 0, name: 'Drums', borderColor: '#aa0000', nameColor: '#00aa00', bgColor: '#0000aa', buttonAlign: 'right', width: 4, collapsed: true },
     { id: 'gVoices', tab: 'All', position: 0, name: 'Voices' },
     { id: 'gPink', tab: 'Lolli', position: 0, name: 'Pink' },
   ]
@@ -269,7 +269,7 @@ describe.skipIf(!backend.available)('project file round trip', () => {
       expect(captureBoardLayout(config, tab)).toEqual(captureBoardLayout(before, tab))
     }
     const sep = config.separators.find((s) => s.id === 'gDrums')
-    expect(sep).toMatchObject({ name: 'Drums', borderColor: '#aa0000', nameColor: '#00aa00', bgColor: '#0000aa', buttonAlign: 'right' })
+    expect(sep).toMatchObject({ name: 'Drums', borderColor: '#aa0000', nameColor: '#00aa00', bgColor: '#0000aa', buttonAlign: 'right', width: 4, collapsed: true })
 
     const byPath = new Map(config.files.map((f) => [f.path, f]))
     expect(byPath.get('/board/kick.wav')).toMatchObject({

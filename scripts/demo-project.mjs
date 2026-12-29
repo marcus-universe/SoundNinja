@@ -41,23 +41,54 @@ const noise = (color, len) => [`anoisesrc=color=${color}:d=${len}:a=0.4`]
 const beat = (bpm, len) => [`aevalsrc='0.7*sin(2*PI*55*t)*exp(-9*mod(t,${60 / bpm}))+0.15*sin(2*PI*220*t)*exp(-5*mod(t,${30 / bpm}))':d=${len}`]
 const sweep = (from, to, len) => [`aevalsrc='0.4*sin(2*PI*(${from}*t+${(to - from) / (2 * len)}*t*t))':d=${len}`]
 
+const RED = '#ff5d5d', ORANGE = '#ff922b', YELLOW = '#ffd43b', GREEN = '#51cf66', TEAL = '#20c997'
+const CYAN = '#22b8cf', BLUE = '#4d8dff', VIOLET = '#9775fa', PINK = '#f06595'
+
+/** Colour and, where it is not the space left over, width in twelfths of the groups. */
+const GROUPS = {
+  Classics: { color: ORANGE, width: 8 },
+  Animals: { color: GREEN },
+  'Quick Hits': { color: PINK, width: 6 },
+  Drums: { color: BLUE },
+  Alerts: { color: RED, width: 6 },
+  Scenes: { color: VIOLET },
+  Loops: { color: CYAN, width: 8 },
+  Stingers: { color: YELLOW },
+  Nature: { color: TEAL, width: 8 },
+  City: { color: BLUE },
+}
+
 /** Tab → group → sounds: [name, file type, source, tags, image (as GifSnap's search names it), colour of the button]. */
 const BOARD = {
   Memes: {
     color: '#f76707',
     groups: {
       Classics: [
-        ['Air Horn', 'mp3', chord(466, 587, 698, 1.6), ['loud', 'alert'], 'flamingo-family-pew-pew-pew-airhorn-benny-shilling.webp'],
-        ['Drum Roll', 'wav', noise('white', 2.5), ['loud', 'animals'], 'https://static.klipy.com/ii/4e7bea9f7a3371424e6c16ebc93252fe/5c/50/270RHAe5Pa0o9E6P85td.webp'],
-        ['Confetti Pop', 'mp3', tone(880, 0.9), ['loud'], 'congrats-congratulations-17.webp'],
-        ['Awkward Crickets', 'ogg', [`aevalsrc='0.3*sin(2*PI*4200*t)*gt(mod(t,0.6),0.4)':d=4`], ['chill'], 'night-crickets-3.webp'],
-        ['Sad Trombone', 'mp3', sweep(311, 180, 2.2), ['music']],
+        ['Air Horn', 'mp3', chord(466, 587, 698, 1.6), ['loud', 'alert'], 'flamingo-family-pew-pew-pew-airhorn-benny-shilling.webp', RED],
+        ['Drum Roll', 'wav', noise('white', 2.5), ['loud', 'animals'], 'https://static.klipy.com/ii/4e7bea9f7a3371424e6c16ebc93252fe/5c/50/270RHAe5Pa0o9E6P85td.webp', YELLOW],
+        ['Confetti Pop', 'mp3', tone(880, 0.9), ['loud'], 'congrats-congratulations-17.webp', PINK],
+        ['Awkward Crickets', 'ogg', [`aevalsrc='0.3*sin(2*PI*4200*t)*gt(mod(t,0.6),0.4)':d=4`], ['chill'], 'night-crickets-3.webp', GREEN],
+        ['Sad Trombone', 'mp3', sweep(311, 180, 2.2), ['music'], null, BLUE],
       ],
       Animals: [
-        ['Vibing Cat', 'mp3', beat(96, 7), ['animals', 'music'], 'giphy_WhZqUDn0Msy2oKcXu4.gif'],
-        ['Office Cat', 'wav', noise('pink', 1.4), ['animals'], 'cat-typing-28.webp'],
-        ['Happy Dog', 'ogg', tone(520, 0.8), ['animals', 'loud'], 'dog-dance-brazil-dance.webp'],
-        ['Tiny Ghost', 'mp3', sweep(500, 900, 1.5), ['chill'], 'https://static.klipy.com/ii/4e7bea9f7a3371424e6c16ebc93252fe/0d/87/WQ8Q1uy5Cq04Exk.webp'],
+        ['Vibing Cat', 'mp3', beat(96, 7), ['animals', 'music'], 'giphy_WhZqUDn0Msy2oKcXu4.gif', ORANGE],
+        ['Office Cat', 'wav', noise('pink', 1.4), ['animals'], 'cat-typing-28.webp', CYAN],
+        ['Happy Dog', 'ogg', tone(520, 0.8), ['animals', 'loud'], 'dog-dance-brazil-dance.webp', YELLOW],
+        ['Tiny Ghost', 'mp3', sweep(500, 900, 1.5), ['chill'], 'https://static.klipy.com/ii/4e7bea9f7a3371424e6c16ebc93252fe/0d/87/WQ8Q1uy5Cq04Exk.webp', VIOLET],
+      ],
+      'Quick Hits': [
+        ['Boing', 'mp3', sweep(180, 620, 0.5), ['loud'], null, PINK],
+        ['Ding', 'wav', tone(1320, 0.9), ['alert'], null, YELLOW],
+        ['Zap', 'mp3', sweep(1800, 200, 0.4), ['loud'], null, CYAN],
+        ['Buzzer', 'ogg', chord(110, 117, 123, 1.1), ['alert'], null, RED],
+        ['Whoosh', 'wav', noise('pink', 0.9), ['chill'], null, VIOLET],
+        ['Correct!', 'mp3', chord(659, 784, 988, 0.8), ['alert'], null, GREEN],
+      ],
+      Drums: [
+        ['Kick', 'wav', tone(58, 0.5), ['music'], null, BLUE],
+        ['Snare', 'wav', noise('white', 0.3), ['music'], null, ORANGE],
+        ['Clap', 'wav', noise('pink', 0.25), ['music'], null, GREEN],
+        ['Cowbell', 'mp3', tone(800, 0.5), ['music'], null, YELLOW],
       ],
     },
   },
@@ -65,15 +96,15 @@ const BOARD = {
     color: '#c77dff',
     groups: {
       Alerts: [
-        ['New Subscriber', 'mp3', chord(523, 659, 784, 1.8), ['alert'], 'subscribe-like-2.webp'],
-        ['Raid Incoming', 'wav', sweep(200, 800, 2), ['alert', 'loud'], 'https://static.klipy.com/ii/2f34308bfc69e8c858753b83566e3ab4/50/de/CDCNwI8QzWsZ8.webp'],
-        ['Level Up', 'mp3', sweep(400, 1200, 1), ['alert'], 'level-up-3.webp'],
-        ['Heart Beat', 'ogg', beat(72, 5), ['chill'], 'https://static.klipy.com/ii/c44064a00e4b7451969381d90dea1769/fc/74/rfo1gPII.webp'],
+        ['New Subscriber', 'mp3', chord(523, 659, 784, 1.8), ['alert'], 'subscribe-like-2.webp', RED],
+        ['Raid Incoming', 'wav', sweep(200, 800, 2), ['alert', 'loud'], 'https://static.klipy.com/ii/2f34308bfc69e8c858753b83566e3ab4/50/de/CDCNwI8QzWsZ8.webp', ORANGE],
+        ['Level Up', 'mp3', sweep(400, 1200, 1), ['alert'], 'level-up-3.webp', GREEN],
+        ['Heart Beat', 'ogg', beat(72, 5), ['chill'], 'https://static.klipy.com/ii/c44064a00e4b7451969381d90dea1769/fc/74/rfo1gPII.webp', PINK],
       ],
       Scenes: [
-        ['Starting Soon', 'mp3', chord(220, 277, 330, 12), ['music'], 'timer-1.webp'],
-        ['Coffee Break', 'ogg', chord(196, 247, 294, 9), ['chill', 'music'], 'https://static.klipy.com/ii/e293a233a303a98e471f78d04e13a1b0/5e/54/whORm0DL.webp'],
-        ['Lift Off', 'wav', noise('brown', 4), ['loud'], 'giphy_d83OE0uPWpH6M4sjtU.gif'],
+        ['Starting Soon', 'mp3', chord(220, 277, 330, 12), ['music'], 'timer-1.webp', VIOLET],
+        ['Coffee Break', 'ogg', chord(196, 247, 294, 9), ['chill', 'music'], 'https://static.klipy.com/ii/e293a233a303a98e471f78d04e13a1b0/5e/54/whORm0DL.webp', ORANGE],
+        ['Lift Off', 'wav', noise('brown', 4), ['loud'], 'giphy_d83OE0uPWpH6M4sjtU.gif', BLUE],
       ],
     },
   },
@@ -81,10 +112,16 @@ const BOARD = {
     color: '#00d4ff',
     groups: {
       Loops: [
-        ['Synthwave Drive', 'mp3', beat(110, 16), ['music'], 'https://static.klipy.com/ii/d7aec6f6f171607374b2065c836f92f4/b6/cb/P5gslXdE.webp'],
-        ['Vinyl Groove', 'ogg', beat(88, 14), ['music', 'chill'], 'vinyl-record-6.webp'],
-        ['Club Meter', 'wav', beat(128, 8), ['music', 'loud'], 'https://static.klipy.com/ii/4e7bea9f7a3371424e6c16ebc93252fe/a3/68/jgu5v8P7X1QkkkEuqbj6.webp'],
-        ['Soft Piano', 'mp3', chord(262, 330, 392, 10), ['music', 'chill'], 'piano-keyboard-1.webp'],
+        ['Synthwave Drive', 'mp3', beat(110, 16), ['music'], 'https://static.klipy.com/ii/d7aec6f6f171607374b2065c836f92f4/b6/cb/P5gslXdE.webp', PINK],
+        ['Vinyl Groove', 'ogg', beat(88, 14), ['music', 'chill'], 'vinyl-record-6.webp', ORANGE],
+        ['Club Meter', 'wav', beat(128, 8), ['music', 'loud'], 'https://static.klipy.com/ii/4e7bea9f7a3371424e6c16ebc93252fe/a3/68/jgu5v8P7X1QkkkEuqbj6.webp', GREEN],
+        ['Soft Piano', 'mp3', chord(262, 330, 392, 10), ['music', 'chill'], 'piano-keyboard-1.webp', BLUE],
+      ],
+      Stingers: [
+        ['Intro Hit', 'mp3', chord(147, 220, 294, 1.8), ['music'], null, YELLOW],
+        ['Outro Swell', 'ogg', sweep(110, 440, 2.6), ['music'], null, VIOLET],
+        ['Tape Stop', 'wav', sweep(700, 60, 1.2), ['music'], null, RED],
+        ['Riser', 'mp3', sweep(220, 1400, 2.4), ['music', 'loud'], null, TEAL],
       ],
     },
   },
@@ -92,17 +129,28 @@ const BOARD = {
     color: '#06d6a0',
     groups: {
       Nature: [
-        ['Ocean Waves', 'ogg', noise('brown', 12), ['chill'], 'water-waves-12.webp'],
-        ['Sunset Beach', 'mp3', noise('pink', 11), ['chill'], 'beach-waves-5.webp'],
-        ['Rainy Window', 'mp3', noise('white', 10), ['chill'], 'https://static.klipy.com/ii/e293a233a303a98e471f78d04e13a1b0/97/7d/x26EyXNV.webp'],
-        ['Thunder Strike', 'wav', noise('brown', 3), ['loud'], 'sky-clouds-38.webp'],
-        ['Fireplace', 'ogg', noise('velvet', 10), ['chill'], 'klipy_2606449130375181.gif'],
+        ['Ocean Waves', 'ogg', noise('brown', 12), ['chill'], 'water-waves-12.webp', CYAN],
+        ['Sunset Beach', 'mp3', noise('pink', 11), ['chill'], 'beach-waves-5.webp', ORANGE],
+        ['Rainy Window', 'mp3', noise('white', 10), ['chill'], 'https://static.klipy.com/ii/e293a233a303a98e471f78d04e13a1b0/97/7d/x26EyXNV.webp', BLUE],
+        ['Thunder Strike', 'wav', noise('brown', 3), ['loud'], 'sky-clouds-38.webp', VIOLET],
+        ['Fireplace', 'ogg', noise('velvet', 10), ['chill'], 'klipy_2606449130375181.gif', RED],
+      ],
+      City: [
+        ['Subway', 'mp3', noise('brown', 6), ['chill'], null, BLUE],
+        ['Café Chatter', 'ogg', noise('pink', 7), ['chill'], null, ORANGE],
+        ['Night Traffic', 'wav', noise('brown', 6), ['chill'], null, VIOLET],
       ],
     },
   },
 }
 /** The same file under another name, in another tab: for "Find duplicates". */
 const COPIES = [['Air Horn', 'Horn Blast', 'Stream', 'Alerts'], ['Ocean Waves', 'Sea Sounds', 'Music', 'Loops']]
+
+/** A colour of the button as the app stores it: the border in full, the button in a dark shade of it. */
+function paint(hex) {
+  const shade = (part) => '#' + [1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * part).toString(16).padStart(2, '0')).join('')
+  return JSON.stringify({ bg: shade(0.34), bgHover: shade(0.5), border: hex, borderHover: hex, textHover: '#ffffff' })
+}
 
 const id = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8)
 
@@ -125,7 +173,7 @@ for (const [tab, { groups }] of Object.entries(BOARD)) {
 for (const s of sounds) {
   if (s.copyOf) {
     const original = sounds.find((o) => o.name === s.copyOf)
-    Object.assign(s, { type: original.type, source: original.source, tags: original.tags })
+    Object.assign(s, { type: original.type, source: original.source, tags: original.tags, color: original.color })
   }
   s.dir = join(root, 'sounds', s.tab, s.group)
   s.path = join(s.dir, `${s.name}.${s.type}`)
@@ -177,7 +225,7 @@ db.exec(`
     file_size INTEGER, duration_secs REAL, looping INTEGER, rel_path TEXT);
   CREATE TABLE sound_tabs (sound_path TEXT, tab TEXT, tab_index INTEGER, group_id TEXT);
   CREATE TABLE separators (id TEXT PRIMARY KEY, tab TEXT, position INTEGER, name TEXT, border_color TEXT,
-    name_color TEXT, bg_color TEXT, button_align TEXT);
+    name_color TEXT, bg_color TEXT, button_align TEXT, width INTEGER, collapsed INTEGER);
   CREATE TABLE tags (id TEXT PRIMARY KEY, name TEXT, color TEXT);
   CREATE TABLE sound_tags (sound_path TEXT, tag_id TEXT);
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
@@ -202,12 +250,12 @@ for (const [key, [name, color]] of Object.entries(TAGS)) insert('tags', { id: id
 for (const s of separators) {
   // A group stands before its first sound, counted along its tab.
   const before = sounds.filter((x) => x.tab === s.tab && x.index < s.first).length
-  insert('separators', { id: s.id, tab: s.tab, position: before, name: s.name })
+  insert('separators', { id: s.id, tab: s.tab, position: before, name: s.name, border_color: GROUPS[s.name].color, width: GROUPS[s.name].width ?? null })
 }
 for (const s of sounds) {
   const inTab = sounds.filter((x) => x.tab === s.tab)
   insert('sounds', {
-    path: s.path, name: s.name, volume: 1, color: s.color ?? null, global_index: s.index, active: 0, sound_id: id(s.path),
+    path: s.path, name: s.name, volume: 1, color: s.color ? paint(s.color) : null, global_index: s.index, active: 0, sound_id: id(s.path),
     gif_id: s.gifId ?? null, gif_pos_x: 50, gif_pos_y: 50, added_at: Date.now() - s.index * 60_000, file_size: s.size, looping: 0,
     rel_path: relative(root, s.path),
   })

@@ -22,7 +22,7 @@ import {
   createRepeater,
   createTwinFilter,
   cycleIndex,
-  nextInDirection,
+  nextInSections,
   stickDirection,
   stickyColumn,
   wrapIndex,
@@ -65,6 +65,8 @@ function canFocus(el: Element): el is HTMLElement {
   // control; the items of a roving group are.
   if (tabindex === '-1' && !el.hasAttribute('data-nav-item')) return false
   if (el.getAttribute('aria-hidden') === 'true') return false
+  // Reached with Tab only: it uses the arrow keys itself.
+  if (el.hasAttribute('data-nav-skip')) return false
   const rect = el.getBoundingClientRect()
   if (rect.width === 0 || rect.height === 0) return false
   if (typeof el.checkVisibility === 'function') return el.checkVisibility({ visibilityProperty: true } as CheckVisibilityOptions)
@@ -91,6 +93,25 @@ const boxOf = (el: Element): NavBox => {
 
 function regionOf(el: Element | null): HTMLElement | null {
   return (el?.closest('[data-nav-region]') as HTMLElement | null) ?? null
+}
+
+/** The parts of the board (`data-nav-section`): the loose sounds and the groups. */
+export function boardSections(root: ParentNode): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('[data-nav-section]')]
+}
+
+/**
+ * The control next to `active` in direction `dir`, or null. Where the
+ * controls are in sections, up and down keep to the section's column.
+ */
+export function neighbour(active: HTMLElement, others: HTMLElement[], dir: NavDirection, column?: number | null): HTMLElement | null {
+  const board = active.closest('[data-nav-section]')?.closest('[data-nav-region]')
+  const sections = board ? boardSections(board) : []
+  const sectionOf = (el: HTMLElement) => sections.indexOf(el.closest('[data-nav-section]') as HTMLElement)
+  const at = nextInSections(
+    boxOf(active), sectionOf(active), others.map(boxOf), others.map(sectionOf), sections.map(boxOf), dir, column ?? undefined,
+  )
+  return at >= 0 ? others[at]! : null
 }
 
 /** The control a region hands the focus to: its Tab stop, or its first control. */
@@ -131,7 +152,9 @@ export function useRovingFocus(root: Ref<HTMLElement | null>, itemSelector = '[d
   let current: HTMLElement | null = null
   let queued = 0
 
+  // What is folded away (`inert`) cannot take the focus, so it is no Tab stop.
   const items = () => [...(root.value?.querySelectorAll<HTMLElement>(itemSelector) ?? [])]
+    .filter((el) => !el.closest('[inert]'))
 
   function settle(): void {
     queued = 0
@@ -161,7 +184,7 @@ export function useRovingFocus(root: Ref<HTMLElement | null>, itemSelector = '[d
       if (!el) return
       el.addEventListener('focusin', onFocusIn)
       observer = new MutationObserver(queue)
-      observer.observe(el, { childList: true, subtree: true })
+      observer.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['inert'] })
       settle()
       onCleanup(() => {
         el.removeEventListener('focusin', onFocusIn)
@@ -277,11 +300,7 @@ export function useFocusNav(): void {
     const from = boxOf(active)
     column = stickyColumn(from, dir, column)
     const region = regionOf(active)
-    const pick = (list: HTMLElement[]): HTMLElement | null => {
-      const others = list.filter((el) => el !== active)
-      const at = nextInDirection(from, others.map(boxOf), dir, column ?? undefined)
-      return at >= 0 ? others[at]! : null
-    }
+    const pick = (list: HTMLElement[]) => neighbour(active, list.filter((el) => el !== active), dir, column)
     let target: HTMLElement | null = null
     if (region && root.contains(region)) {
       const inRegion = controlsIn(region)

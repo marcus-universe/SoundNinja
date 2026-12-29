@@ -42,6 +42,7 @@
                 class="sound-orphans sound-section-body flex_c_h flex_start button-gaps flex_wrap"
                 :class="[orphanAlignClass, { 'sound-orphans--empty': orphanSounds.length === 0 }]"
                 data-section-id="orphans"
+                data-nav-section
             >
                 <SoundButton
                     v-for="sound in orphanSounds"
@@ -67,19 +68,35 @@
             <div
               v-if="groupedLayout"
               ref="groupsOuterRef"
-              class="sound-groups-outer flex_c_v flex_start button-gaps"
+              class="sound-groups-outer"
             >
+                <!-- A group without hits is hidden, not left out: the layout is read from these elements. -->
                 <div
                     v-for="sec in groupSections"
+                    v-show="!appStore.boardFiltered || sec.sounds.length > 0"
                     :key="'g:' + sec.sep.id"
                     class="sound-group tab-separator"
+                    :class="{
+                      'sound-group--folded': !isOpen(sec.sep),
+                      'sound-group--empty': sec.sounds.length === 0,
+                      'sound-group--drop': dropGroupId === sec.sep.id,
+                      'sound-group--resizing': groupLayout.resizing.value === sec.sep.id,
+                    }"
                     :data-sep-id="sec.sep.id"
                     :style="groupCardStyle(sec.sep)"
+                    data-nav-section
                     @contextmenu.prevent.stop="(e) => openSeparatorMenu(e, sec.sep)"
                 >
-                    <div class="sound-group__name" :style="groupNameStyle(sec.sep)">
-                        {{ sec.sep.name?.trim() || $t('contextMenu.untitledGroup') }}
-                    </div>
+                    <GroupHeader
+                        :name="groupName(sec.sep)"
+                        :name-color="sec.sep.nameColor"
+                        :sounds="sec.sounds"
+                        :open="isOpen(sec.sep)"
+                        :controls="'group-' + sec.sep.id"
+                        @toggle="onGroupToggle(sec.sep)"
+                    />
+                    <div class="sound-group__fold">
+                    <div :id="'group-' + sec.sep.id" class="sound-group__clip" :inert="!isOpen(sec.sep)">
                     <div
                         class="sound-group__body sound-section-body flex_c_h flex_start button-gaps flex_wrap"
                         :class="alignClassFor(sec.sep)"
@@ -104,6 +121,24 @@
                             @contextmenu="(e) => { e.stopPropagation(); openSoundMenu(e, sound) }"
                         />
                     </div>
+                    </div>
+                    </div>
+                    <div
+                        v-if="canReorder && groupLayout.roomForColumns.value"
+                        class="sound-group__resize"
+                        role="separator"
+                        aria-orientation="vertical"
+                        :aria-label="$t('boardGroup.resize', { name: groupName(sec.sep) })"
+                        :title="$t('boardGroup.resizeHint')"
+                        :aria-valuenow="groupLayout.spans.value[sec.sep.id] ?? 12"
+                        aria-valuemin="3"
+                        aria-valuemax="12"
+                        tabindex="-1"
+                        data-nav-skip
+                        @pointerdown="(e) => groupLayout.startResize(sec.sep.id, e)"
+                        @keydown="(e) => groupLayout.onResizeKey(sec.sep.id, e)"
+                        @dblclick="groupLayout.resetWidth(sec.sep.id)"
+                    />
                 </div>
             </div>
         </div>
@@ -197,7 +232,8 @@ import { BOARD_EVENTS } from '~/utils/boardCommands'
 import { DRAG_TOLERANCE_PX, createPressTracker } from '~/utils/dragClick'
 import { reconcileProgress, startProgress as newProgress } from '~/utils/soundProgress'
 import { moveInLayout, newSeparatorId } from '~/utils/boardLayout'
-import { nextInDirection, wrapIndex } from '~/utils/focusNav'
+import { wrapIndex } from '~/utils/focusNav'
+import { neighbour } from '~/composables/useFocusNav'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -209,7 +245,7 @@ const orphansRef = ref(null)
 const groupsOuterRef = ref(null)
 const scrollRef = ref(null)
 // The board is one Tab stop; the arrow keys and the D-pad move inside it.
-useRovingFocus(scrollRef, '.Soundbtn')
+useRovingFocus(scrollRef, '.Soundbtn, .sound-group__toggle')
 const shieldRef = ref(null)
 const bulkBarRef = ref(null)
 const bulkColorOpen = ref(false)
@@ -375,9 +411,8 @@ function groupCardStyle(sep) {
   return style
 }
 
-function groupNameStyle(sep) {
-  if (sep.nameColor) return { color: sep.nameColor }
-  return {}
+function groupName(sep) {
+  return sep.name?.trim() || t('contextMenu.untitledGroup')
 }
 
 function tabOrder(sound) {
@@ -423,6 +458,53 @@ const displaySections = computed(() => {
 const orphanSounds = computed(() => displaySections.value.find((s) => s.kind === 'orphans')?.sounds ?? [])
 const groupSections = computed(() => displaySections.value.filter((s) => s.kind === 'group'))
 
+// ── Folding groups ──────────────────────────────────────────────────────────
+/** Folded groups a dragged sound rested on: open until the drag ends. */
+const openedByDrag = reactive(new Set())
+/** Groups folded up while a search shows its hits. Forgotten with the search. */
+const foldedInSearch = reactive(new Set())
+watch(() => appStore.boardFiltered, () => foldedInSearch.clear())
+
+/** A search opens every group with hits, or they would stay out of sight. */
+function isOpen(sep) {
+  if (appStore.boardFiltered) return !foldedInSearch.has(sep.id)
+  return !sep.collapsed || openedByDrag.has(sep.id)
+}
+
+function toggleGroup(sep) {
+  groupLayout.slide()
+  if (appStore.boardFiltered) {
+    if (!foldedInSearch.delete(sep.id)) foldedInSearch.add(sep.id)
+    return
+  }
+  projectStore.setGroupsCollapsed([sep.id], !sep.collapsed)
+}
+
+function onGroupToggle(sep) {
+  if (!dragGuard) toggleGroup(sep)
+}
+
+const separatorById = (id) => (projectStore.separators ?? []).find((s) => s.id === id)
+const groupLayout = useGroupLayout({
+  outer: groupsOuterRef,
+  widthOf: (id) => separatorById(id)?.width,
+  foldedOf: (id) => {
+    const sep = separatorById(id)
+    return !!sep && !isOpen(sep)
+  },
+  // null, not undefined: from the web UI the change travels as JSON.
+  setWidth: (id, width) => projectStore.updateSeparator(id, { width: width ?? null }),
+})
+watch(
+  () => groupSections.value.map((sec) => [sec.sep.id, sec.sep.width ?? 0, isOpen(sec.sep), sec.sounds.length].join(':')).join('|'),
+  () => {
+    groupLayout.observe()
+    groupLayout.playFolds()
+    groupLayout.relayout()
+  },
+  { flush: 'post' },
+)
+
 const staggerIndexByKey = computed(() => {
   const map = {}
   let i = 0
@@ -432,6 +514,11 @@ const staggerIndexByKey = computed(() => {
   }
   return map
 })
+
+/** What a range selection runs over: the sounds that can be seen. */
+const openDisplaySounds = computed(() => displaySections.value
+  .filter((sec) => sec.kind === 'orphans' || isOpen(sec.sep))
+  .flatMap((sec) => sec.sounds))
 
 const allDisplaySounds = computed(() => {
   const out = []
@@ -472,11 +559,6 @@ function focusSound(path) {
   el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-const boxOf = (el) => {
-  const r = el.getBoundingClientRect()
-  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
-}
-
 function finishMove(cancel) {
   const path = appStore.movingSoundPath
   if (!path) return
@@ -503,12 +585,11 @@ async function onMoveKey(sound, e) {
   if (!dir) return
   e.preventDefault()
   e.stopPropagation()
-  const all = [...(scrollRef.value?.querySelectorAll('.Soundbtn') ?? [])]
+  // Sounds in a folded group cannot be seen, so nothing moves in between them.
+  const all = [...(scrollRef.value?.querySelectorAll('.Soundbtn') ?? [])].filter((el) => !el.closest('[inert]'))
   const self = all.find((el) => el.getAttribute('data-sound-path') === sound.path)
   if (!self) return
-  const others = all.filter((el) => el !== self)
-  const at = nextInDirection(boxOf(self), others.map(boxOf), dir)
-  let target = at >= 0 ? others[at] : null
+  let target = neighbour(self, all.filter((el) => el !== self), dir)
   // Past the end of a row the sound goes on to the next one, as the focus does.
   if (!target && (dir === 'left' || dir === 'right')) {
     const next = wrapIndex(all.length, all.indexOf(self), dir)
@@ -525,8 +606,17 @@ async function onMoveKey(sound, e) {
   focusSound(sound.path)
 }
 
+/** The width handle of the group with the focus is a Tab stop; the board would have dozens otherwise. */
+function offerResizeHandle(target) {
+  const card = target instanceof Element ? target.closest('.sound-group') : null
+  for (const el of scrollRef.value?.querySelectorAll('.sound-group__resize') ?? []) {
+    el.setAttribute('tabindex', card?.contains(el) ? '0' : '-1')
+  }
+}
+
 /** The focus went somewhere else (a click, Tab): the sound stays where it is now. */
 function onMoveFocusIn(e) {
+  offerResizeHandle(e.target)
   const path = appStore.movingSoundPath
   if (!path) return
   const el = e.target instanceof Element ? e.target.closest('.Soundbtn') : null
@@ -599,15 +689,71 @@ function layoutFromDom() {
   return { orphans, groups }
 }
 
+/** Groups beside each other trade places sideways, the others up and down. */
+function outerDirection(evt, target, dragEl) {
+  const a = target?.getBoundingClientRect?.()
+  const b = dragEl?.getBoundingClientRect?.()
+  if (!a || !b) return 'vertical'
+  return a.left >= b.right || b.left >= a.right ? 'horizontal' : 'vertical'
+}
+
 function onOuterEnd(evt) {
+  setTimeout(() => { dragGuard = false }, 0)
   const { oldIndex, newIndex } = evt
-  if (oldIndex === newIndex || oldIndex == null || newIndex == null) return
+  if (oldIndex === newIndex || oldIndex == null || newIndex == null) {
+    // As with a sound button: a press that barely moved was a click.
+    const sep = separatorById(evt.item?.getAttribute('data-sep-id'))
+    if (sep && press.wasClick()) toggleGroup(sep)
+    return
+  }
   revertDom(evt)
   const ids = groupSections.value.map((s) => s.sep.id)
   const arr = ids.slice()
   const [moved] = arr.splice(oldIndex, 1)
   arr.splice(newIndex, 0, moved)
   projectStore.moveGroupWithMembers(currentTab.value, arr)
+  nextTick(() => groupLayout.relayout())
+}
+
+/** A dragged sound that rests on a folded group this long opens it. */
+const OPEN_ON_DRAG_MS = 500
+/** The group whose header a dragged sound is over. Dropped there it goes to the top of the group. */
+const dropGroupId = ref(null)
+let hoverTimer = 0
+
+function groupHeadAt(e) {
+  if (e?.clientX == null) return null
+  const head = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.sound-group__head')
+  return head?.closest('.sound-group')?.getAttribute('data-sep-id') ?? null
+}
+
+function onDragOverGroups(e) {
+  const id = groupHeadAt(e)
+  if (id === dropGroupId.value) return
+  dropGroupId.value = id
+  clearTimeout(hoverTimer)
+  const sep = id && separatorById(id)
+  if (sep && !isOpen(sep)) {
+    hoverTimer = setTimeout(() => {
+      groupLayout.slide()
+      openedByDrag.add(id)
+    }, OPEN_ON_DRAG_MS)
+  }
+}
+
+function watchDragOverGroups(on) {
+  window.removeEventListener('pointermove', onDragOverGroups, true)
+  clearTimeout(hoverTimer)
+  dropGroupId.value = null
+  if (on) window.addEventListener('pointermove', onDragOverGroups, { capture: true, passive: true })
+}
+
+/** The drag is over: the group the sound went into stays open, the others fold again. */
+function settleOpenedGroups(intoId) {
+  if (!openedByDrag.size) return
+  groupLayout.slide()
+  if (intoId && openedByDrag.has(intoId)) projectStore.setGroupsCollapsed([intoId], false)
+  openedByDrag.clear()
 }
 
 /** Paths carried along with the dragged button (multi-select), board order, excluding it. */
@@ -618,6 +764,7 @@ const dragAwayPaths = reactive(new Set())
 
 function onInnerStart(evt) {
   dragGuard = true
+  watchDragOverGroups(true)
   dragCarried = []
   const path = evt.item?.getAttribute('data-sound-path')
   const selected = appStore.selectedSoundPaths
@@ -709,9 +856,12 @@ function withCarried(layout, draggedPath) {
 function onInnerEnd(evt) {
   const carried = dragCarried.length > 0
   endDragStack()
+  watchDragOverGroups(false)
   setTimeout(() => { dragGuard = false }, 0)
   const { oldIndex, newIndex, from, to } = evt
-  if (!carried && from === to && (oldIndex === newIndex || oldIndex == null || newIndex == null)) {
+  const headId = groupHeadAt(evt.originalEvent)
+  settleOpenedGroups(headId ?? to?.getAttribute('data-section-id'))
+  if (!carried && !headId && from === to && (oldIndex === newIndex || oldIndex == null || newIndex == null)) {
     dragCarried = []
     // Nothing moved and the pointer barely did: this was a click that
     // SortableJS took for a drag. The browser's own click is swallowed (by
@@ -725,6 +875,15 @@ function onInnerEnd(evt) {
   // Read target layout from DOM *before* revert (Sortable already moved the node).
   let layout = layoutFromDom()
   const draggedPath = evt.item?.getAttribute('data-sound-path')
+  if (headId && draggedPath) {
+    layout = {
+      orphans: layout.orphans.filter((p) => p !== draggedPath),
+      groups: layout.groups.map((g) => {
+        const paths = g.paths.filter((p) => p !== draggedPath)
+        return { id: g.id, paths: g.id === headId ? [draggedPath, ...paths] : paths }
+      }),
+    }
+  }
   if (carried && draggedPath) layout = withCarried(layout, draggedPath)
   dragCarried = []
   revertDom(evt)
@@ -771,8 +930,13 @@ function setupSortables(retry = true) {
     ...touchDrag,
     disabled: reorderDisabled(),
     draggable: '.sound-group',
-    handle: '.sound-group__name',
+    handle: '.sound-group__head',
     ghostClass: 'drag-over',
+    direction: outerDirection,
+    swapThreshold: 0.65,
+    onStart: () => { dragGuard = true },
+    // Placed before SortableJS animates the others to where they are now.
+    onChange: () => groupLayout.relayout(),
     onEnd: onOuterEnd,
   })
 
@@ -791,6 +955,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   endDragStack()
+  watchDragOverGroups(false)
   destroySortables()
   gifObserver?.disconnect()
   gifObserver = null
@@ -1324,7 +1489,7 @@ function onSoundClick(sound, e) {
 function activateSound(sound, e) {
   if (appStore.multiSelectActive) {
     if (e?.shiftKey && appStore.selectionAnchorPath) {
-      const paths = allDisplaySounds.value.map((s) => s.path)
+      const paths = openDisplaySounds.value.map((s) => s.path)
       const a = paths.indexOf(appStore.selectionAnchorPath)
       const b = paths.indexOf(sound.path)
       if (a !== -1 && b !== -1) {
@@ -1415,6 +1580,7 @@ function onBoardPointerUp() {
   if (!root) return
   const paths = []
   root.querySelectorAll('.Soundbtn[data-sound-path]').forEach((el) => {
+    if (el.closest('[inert]')) return
     const b = el.getBoundingClientRect()
     if (rectsIntersect(clientRect, b)) {
       const path = el.getAttribute('data-sound-path')

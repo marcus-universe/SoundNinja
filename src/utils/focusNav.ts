@@ -113,6 +113,52 @@ export function nextInDirection(
 }
 
 /**
+ * As {@link nextInDirection}, on a board cut into sections (the strip of
+ * loose sounds and the groups) that may stand side by side.
+ *
+ * `sectionOf[i]` is the section of `boxes[i]`, an index into `sections`.
+ * Up and down stay in the section while it has rows that way, and then go to
+ * the nearest section above or below in the same column. By rows alone the
+ * focus would jump to a neighbour whose rows happen to lie a little closer.
+ * Left and right go by what is on screen, across sections.
+ */
+export function nextInSections(
+  from: NavBox,
+  fromSection: number,
+  boxes: readonly NavBox[],
+  sectionOf: readonly number[],
+  sections: readonly NavBox[],
+  dir: NavDirection,
+  column?: number,
+): number {
+  const own = sections[fromSection]
+  if (dir === 'left' || dir === 'right' || !own) return nextInDirection(from, boxes, dir, column)
+
+  const within = (section: number) => {
+    const at = boxes.map((_, i) => i).filter((i) => sectionOf[i] === section)
+    const found = nextInDirection(from, at.map((i) => boxes[i]!), dir, column)
+    return found >= 0 ? at[found]! : -1
+  }
+  const inOwn = within(fromSection)
+  if (inOwn >= 0) return inOwn
+
+  const x = column ?? centerX(from)
+  const candidates = sections
+    .map((box, i) => ({
+      i,
+      off: gap(x, x, box.left, box.right),
+      along: dir === 'down' ? box.top - own.bottom : own.top - box.bottom,
+    }))
+    .filter((c) => c.i !== fromSection && c.along >= -EPSILON && sectionOf.includes(c.i))
+    .sort((a, b) => a.off - b.off || a.along - b.along)
+  for (const c of candidates) {
+    const at = within(c.i)
+    if (at >= 0) return at
+  }
+  return nextInDirection(from, boxes, dir, column)
+}
+
+/**
  * The column to keep while the focus moves up and down: the one it had
  * before the run of vertical moves began. Without it, going down through a
  * short row and back up lands one button off from where it started.
