@@ -3,6 +3,7 @@ import {
   createRepeater,
   createTwinFilter,
   cycleIndex,
+  inColumnsOf,
   nextInDirection,
   nextInSections,
   stickDirection,
@@ -149,6 +150,18 @@ describe('wrapIndex', () => {
     expect(wrapIndex(10, 9, 'right')).toBe(-1)
     expect(wrapIndex(10, 0, 'left')).toBe(-1)
     expect(wrapIndex(10, 2, 'down')).toBe(-1)
+  })
+})
+
+describe('inColumnsOf', () => {
+  it('leads from the board to the tabs over it, not to a navbar icon beside it', () => {
+    const board: NavBox = { left: 80, top: 120, right: 1200, bottom: 700 }
+    const group = box(90, 125, 700)
+    const search: NavBox = { left: 10, top: 70, right: 60, bottom: 122 }
+    const tab: NavBox = { left: 85, top: 72, right: 160, bottom: 113 }
+    const boxes = [search, tab]
+    expect(nextInDirection(group, boxes, 'up')).toBe(0)
+    expect(inColumnsOf(board, boxes)).toEqual([1])
   })
 })
 

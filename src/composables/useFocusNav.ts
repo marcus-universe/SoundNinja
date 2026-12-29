@@ -22,6 +22,7 @@ import {
   createRepeater,
   createTwinFilter,
   cycleIndex,
+  inColumnsOf,
   nextInSections,
   stickDirection,
   stickyColumn,
@@ -311,7 +312,13 @@ export function useFocusNav(): void {
         if (at >= 0) target = inRegion[at]!
       }
     }
-    target ??= pick(controlsIn(root))
+    if (!target) {
+      const all = controlsIn(root)
+      if (region && (dir === 'up' || dir === 'down')) {
+        target = pick(inColumnsOf(boxOf(region), all.map(boxOf)).map((i) => all[i]!))
+      }
+      target ??= pick(all)
+    }
     if (!target) return false
     if (dir === 'left' || dir === 'right') column = null
     focusControl(target)

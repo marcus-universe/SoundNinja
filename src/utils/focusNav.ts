@@ -159,6 +159,15 @@ export function nextInSections(
 }
 
 /**
+ * Which `boxes` lie in the columns `area` takes up. Up and down out of a
+ * region try these first: the board leads up to the tabs over it, not to a
+ * navbar icon beside it that happens to end a little closer.
+ */
+export function inColumnsOf(area: NavBox, boxes: readonly NavBox[]): number[] {
+  return boxes.flatMap((box, i) => (centerX(box) >= area.left && centerX(box) <= area.right ? [i] : []))
+}
+
+/**
  * The column to keep while the focus moves up and down: the one it had
  * before the run of vertical moves began. Without it, going down through a
  * short row and back up lands one button off from where it started.
