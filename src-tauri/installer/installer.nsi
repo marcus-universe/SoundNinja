@@ -37,6 +37,8 @@ ManifestDPIAwareness PerMonitorV2
 !include "FileAssociation.nsh"
 !include "Win\COM.nsh"
 !include "Win\Propkey.nsh"
+; CheckIfAppIsRunning in Tauri's utils.nsh uses it (since CLI 2.13.1)
+!include "Win\RestartManager.nsh"
 !include "StrFunc.nsh"
 !include WinMessages.nsh
 ${StrCase}
@@ -95,6 +97,10 @@ Var StemsCheckboxState
 Var LangDialog
 Var LangCombo
 Var LangChoice
+; Tauri's language files name these in their texts
+Var ExistingVersionKind
+Var Webview2DownloadResult
+Var Webview2InstallExitCode
 Var DarkAllowWindow
 Var DarkSetPref
 
@@ -584,13 +590,13 @@ Function PageReinstall
  ; Compare this installar version with the existing installation
  ; and modify the messages presented to the user accordingly
  compare_version:
- StrCpy $R4 "$(older)"
+ StrCpy $ExistingVersionKind "$(older)"
  ${If} $WixMode = 1
  ReadRegStr $R0 HKLM "$R6" "DisplayVersion"
  ${Else}
  ReadRegStr $R0 SHCTX "${UNINSTKEY}" "DisplayVersion"
  ${EndIf}
- ${IfThen} $R0 == "" ${|} StrCpy $R4 "$(unknown)" ${|}
+ ${IfThen} $R0 == "" ${|} StrCpy $ExistingVersionKind "$(unknown)" ${|}
 
  nsis_tauri_utils::SemverCompare "${VERSION}" $R0
  Pop $R0
@@ -605,7 +611,7 @@ Function PageReinstall
  StrCpy $R1 "$(olderOrUnknownVersionInstalled)"
  StrCpy $R2 "$(uninstallBeforeInstalling)"
  StrCpy $R3 "$(dontUninstall)"
- !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(choowHowToInstall)"
+ !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseHowToInstall)"
  ; Downgrading
  ${ElseIf} $R0 = -1
  StrCpy $R1 "$(newerVersionInstalled)"
@@ -615,7 +621,7 @@ Function PageReinstall
  !else
  StrCpy $R3 "$(dontUninstallDowngrade)"
  !endif
- !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(choowHowToInstall)"
+ !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseHowToInstall)"
  ${Else}
  Abort
  ${EndIf}
@@ -1129,6 +1135,7 @@ Section WebView2
  DetailPrint "$(webview2Downloading)"
  NSISdl::download "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$TEMP\MicrosoftEdgeWebview2Setup.exe"
  Pop $0
+ StrCpy $Webview2DownloadResult $0
  ${If} $0 == "success"
  DetailPrint "$(webview2DownloadSuccess)"
  ${Else}
@@ -1161,6 +1168,7 @@ Section WebView2
  DetailPrint "$(installingWebview2)"
  ; $6 holds the path to the webview2 installer
  ExecWait "$6 ${WEBVIEW2INSTALLERARGS} /install" $1
+ StrCpy $Webview2InstallExitCode $1
  ${If} $1 = 0
  DetailPrint "$(webview2InstallSuccess)"
  ${Else}
@@ -1187,6 +1195,7 @@ Section WebView2
  ; Chromium updater docs: https://source.chromium.org/chromium/chromium/src/+/main:docs/updater/user_manual.md
  ; Modified from "HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft EdgeWebView\ModifyPath"
  ExecWait `"$R1" /install appguid=${WEBVIEW2APPGUID}&needsadmin=true` $1
+ StrCpy $Webview2InstallExitCode $1
  ${If} $1 = 0
  DetailPrint "$(webview2InstallSuccess)"
  ${Else}
@@ -1207,7 +1216,7 @@ Section Install
  !insertmacro NSIS_HOOK_PREINSTALL
  !endif
 
- !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+ !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
  ; Copy main executable
  File "${MAINBINARYSRCPATH}"
@@ -1366,7 +1375,7 @@ Section Uninstall
  !insertmacro NSIS_HOOK_PREUNINSTALL
  !endif
 
- !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+ !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
  ; Delete the app directory and its content from disk
  ; Copy main executable
