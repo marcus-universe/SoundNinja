@@ -10,7 +10,7 @@ import { watch } from 'vue'
 import { useAppSettingsStore } from '~/stores/appSettings'
 import { useProjectStore } from '~/stores/project'
 import { requestPlay, requestStop, requestStopAll } from '~/utils/boardCommands'
-import { publishRemoteState } from '~/utils/remote'
+import { remoteBoard, remotePublishState } from '~/utils/remote'
 import type { Listen } from '~/utils/tauriEvents'
 import type { Teardown } from '~/utils/teardown'
 import { startWebuiHost } from '~/utils/webuiHost'
@@ -46,7 +46,7 @@ export function useRemoteControl() {
     publishTimer = setTimeout(() => {
       publishTimer = null
       if (!appSettings.remoteEnabled) return
-      publishRemoteState(projectStore.configFile?.files).catch(() => {})
+      remotePublishState(remoteBoard(projectStore.configFile)).catch(() => {})
     }, PUBLISH_DELAY_MS)
   }
 
@@ -69,7 +69,11 @@ export function useRemoteControl() {
     // Deep only while the remote is on: off, the getter yields a constant and
     // nothing is traversed when a sound starts or stops.
     teardown.add(watch(
-      () => (appSettings.remoteEnabled ? projectStore.configFile?.files : null),
+      () => {
+        if (!appSettings.remoteEnabled) return null
+        const config = projectStore.configFile
+        return [config?.files, config?.tabList, config?.separators]
+      },
       () => { schedulePublish() },
       { deep: true },
     ))

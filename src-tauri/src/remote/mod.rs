@@ -22,8 +22,9 @@ const BUS_CAP: usize = 64;
 pub const DEFAULT_PORT: u16 = 7331;
 
 /// One sound of the board as API clients see it: the id they trigger it by,
-/// its name, the tabs it is on and whether it is playing (`active`). No file
-/// path leaves the machine.
+/// its name, the tabs it is on and whether it is playing (`active`). `color`
+/// is there only when the user gave the button colors of its own. No file path
+/// leaves the machine.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteSound {
@@ -31,6 +32,51 @@ pub struct RemoteSound {
     pub name: String,
     pub tabs: Vec<String>,
     pub active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<RemoteColor>,
+}
+
+/// Colors the user set, as `#rrggbb`. What is not set is left out.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteColor {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bg: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border: Option<String>,
+}
+
+/// One group of a tab with the ids of its sounds, in board order.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteGroup {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<RemoteColor>,
+    pub sounds: Vec<String>,
+}
+
+/// One tab in the order of the tab bar, "All" first. `sounds` are the ids of
+/// the sounds outside of any group, which the board shows before the groups.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteTab {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<RemoteColor>,
+    pub sounds: Vec<String>,
+    pub groups: Vec<RemoteGroup>,
+}
+
+/// Everything the API knows about the board. `playing` holds sound ids.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Board {
+    sounds: Vec<RemoteSound>,
+    playing: Vec<String>,
+    tabs: Vec<RemoteTab>,
 }
 
 /// State of the API server as the frontend gets it. `clients` counts open
@@ -55,8 +101,7 @@ pub struct RemoteCommand {
 
 #[derive(Debug, Default)]
 struct RemoteInner {
-    sounds: Vec<RemoteSound>,
-    playing: Vec<String>,
+    board: Board,
     token: Option<String>,
     port: u16,
     running: bool,
@@ -94,18 +139,26 @@ fn ctl() -> Arc<RemoteCtl> {
     REMOTE.get_or_init(|| Arc::new(RemoteCtl::new())).clone()
 }
 
-fn snapshot_state(ctl: &RemoteCtl) -> (Vec<RemoteSound>, Vec<String>) {
+fn snapshot_state(ctl: &RemoteCtl) -> Board {
     let inner = ctl.inner.lock().unwrap_or_else(|e| e.into_inner());
-    (inner.sounds.clone(), inner.playing.clone())
+    inner.board.clone()
 }
 
-fn state_json(sounds: &[RemoteSound], playing: &[String]) -> String {
+fn state_json(board: &Board) -> String {
     serde_json::json!({
         "type": "state",
-        "sounds": sounds,
-        "playing": playing,
+        "sounds": board.sounds,
+        "playing": board.playing,
+        "tabs": board.tabs,
     })
     .to_string()
+}
+
+/// Replaces the board and sends it to every WebSocket client.
+fn publish(ctl: &RemoteCtl, board: Board) {
+    let message = state_json(&board);
+    ctl.inner.lock().unwrap_or_else(|e| e.into_inner()).board = board;
+    let _ = ctl.bus.send(message);
 }
 
 fn emit_command(ctl: &RemoteCtl, action: &str, id: Option<String>) {
@@ -228,18 +281,24 @@ fn status_now(handle: &RemoteCtl) -> RemoteStatus {
     }
 }
 
-/// Replaces the board the API hands out (`sounds`, and the ids in `playing`)
-/// and pushes it to every WebSocket client as a `state` message. The frontend
-/// calls it while the remote API is enabled. The server knows the board only
-/// from these calls: until the first one, clients get empty lists.
+/// Replaces the board the API hands out (`sounds`, the ids in `playing`, and
+/// `tabs` with their groups) and pushes it to every WebSocket client as a
+/// `state` message. The frontend calls it while the remote API is enabled. The
+/// server knows the board only from these calls: until the first one, clients
+/// get empty lists.
 #[tauri::command(async)]
-pub fn remote_publish_state(sounds: Vec<RemoteSound>, playing: Vec<String>) -> Result<(), String> {
-    let handle = ctl();
-    {
-        let mut inner = handle.inner.lock().unwrap_or_else(|e| e.into_inner());
-        inner.sounds = sounds.clone();
-        inner.playing = playing.clone();
-    }
-    let _ = handle.bus.send(state_json(&sounds, &playing));
+pub fn remote_publish_state(
+    sounds: Vec<RemoteSound>,
+    playing: Vec<String>,
+    tabs: Vec<RemoteTab>,
+) -> Result<(), String> {
+    publish(
+        &ctl(),
+        Board {
+            sounds,
+            playing,
+            tabs,
+        },
+    );
     Ok(())
 }

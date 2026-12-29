@@ -29,6 +29,7 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - A recording device that goes away ends the take and keeps what was recorded.
 - The whole window can be used with the arrow keys and with a game controller (also a Steam Deck or Steam Frame). The arrow keys move between sounds, tabs, the navbar, the player and the menu bar; F6 jumps from one area to the next. On a controller: D-pad or left stick to move, A to play or press, B to go back, X for the context menu, Y to stop all sounds, LB and RB to switch tabs, LT, RT and the right stick to scroll, View for multi-select, Menu for the settings. The controller is only read while the window has the focus, so it does nothing here while a game is in front.
 - Sounds can be moved without a mouse: "Move" in the context menu, then the arrow keys or the D-pad, Enter or A to put the sound down, Escape or B to put it back.
+- Companion and other clients of the remote API get the colours of sounds, and the tabs with their colours, groups and order. Renaming, recolouring or moving something reaches them right away. With version 1.1.0 of the Companion module, buttons keep their names and colours up to date by themselves.
 - "Move to group" in a sound's context menu puts the sound into an existing group of the tab, into a new group of its own, or out of every group. With several sounds selected, the bar at the top does the same for all of them.
 
 ### Changed

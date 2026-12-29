@@ -6,7 +6,9 @@
 //! only becomes a `remote_command` event for the frontend, which owns the
 //! board and decides what plays.
 
-use super::{bump_clients, emit_command, snapshot_state, state_json, RemoteCtl, RemoteSound};
+use super::{
+    bump_clients, emit_command, snapshot_state, state_json, Board, RemoteCtl, RemoteSound,
+};
 use crate::lan::SessionEnd;
 use axum::{
     body::Body,
@@ -120,21 +122,16 @@ async fn sounds(
     Query(query): Query<AuthQuery>,
 ) -> Result<Json<Vec<RemoteSound>>, StatusCode> {
     require_auth(&headers, &query, &state.ctl)?;
-    let (sounds, _) = snapshot_state(&state.ctl);
-    Ok(Json(sounds))
+    Ok(Json(snapshot_state(&state.ctl).sounds))
 }
 
 async fn handle_state(
     State(st): State<AppState>,
     headers: HeaderMap,
     Query(query): Query<AuthQuery>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
+) -> Result<Json<Board>, StatusCode> {
     require_auth(&headers, &query, &st.ctl)?;
-    let (sounds, playing) = snapshot_state(&st.ctl);
-    Ok(Json(serde_json::json!({
-        "sounds": sounds,
-        "playing": playing,
-    })))
+    Ok(Json(snapshot_state(&st.ctl)))
 }
 
 async fn trigger_post(
@@ -204,12 +201,12 @@ async fn ws_upgrade(
 
 async fn handle_socket(mut socket: WebSocket, state: AppState, mut session: SessionEnd) {
     bump_clients(&state.ctl, 1);
-    let (sounds, playing) = snapshot_state(&state.ctl);
-    let _ = socket
-        .send(Message::Text(state_json(&sounds, &playing).into()))
-        .await;
-
+    // Subscribed before the board is read: a change in between would otherwise
+    // reach neither the first message nor the bus of this client.
     let mut rx = state.ctl.bus.subscribe();
+    let first = state_json(&snapshot_state(&state.ctl));
+    let _ = socket.send(Message::Text(first.into())).await;
+
     loop {
         tokio::select! {
             _ = session.ended() => {
@@ -318,6 +315,7 @@ async fn serve(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::remote::{publish, RemoteColor, RemoteGroup, RemoteTab};
     use futures_util::StreamExt;
     use std::time::Duration;
     use tokio_tungstenite::{connect_async, tungstenite};
@@ -346,6 +344,59 @@ mod tests {
             };
             assert_eq!(response.status(), StatusCode::FORBIDDEN, "token {wrong:?}");
         }
+    }
+
+    /// A renamed or recolored sound reaches a connected client by itself, and
+    /// what the user has not set is missing instead of null.
+    #[tokio::test]
+    async fn changes_of_the_board_reach_open_websockets() {
+        let board = |name: &str, color: Option<RemoteColor>| Board {
+            sounds: vec![RemoteSound {
+                id: "abcd1234".into(),
+                name: name.into(),
+                tabs: vec!["Show".into()],
+                active: false,
+                color,
+            }],
+            playing: vec![],
+            tabs: vec![RemoteTab {
+                name: "Show".into(),
+                color: None,
+                sounds: vec![],
+                groups: vec![RemoteGroup {
+                    name: "Intro".into(),
+                    color: None,
+                    sounds: vec!["abcd1234".into()],
+                }],
+            }],
+        };
+        let (ctl, port, _stop) = start("abc234").await;
+        publish(&ctl, board("Horn", None));
+        let url = format!("ws://127.0.0.1:{port}/api/v1/ws?token=abc234");
+        let (mut socket, _) = connect_async(url).await.unwrap();
+        let mut next = async || -> serde_json::Value {
+            let message = socket.next().await.unwrap().unwrap();
+            serde_json::from_str(message.to_text().unwrap()).unwrap()
+        };
+
+        let first = next().await;
+        assert_eq!(first["type"], "state");
+        assert_eq!(first["sounds"][0]["name"], "Horn");
+        assert!(first["sounds"][0].get("color").is_none());
+        assert_eq!(first["tabs"][0]["groups"][0]["sounds"][0], "abcd1234");
+
+        let color = RemoteColor {
+            bg: Some("#ff8800".into()),
+            text: None,
+            border: None,
+        };
+        publish(&ctl, board("Air horn", Some(color)));
+        let second = next().await;
+        assert_eq!(second["sounds"][0]["name"], "Air horn");
+        assert_eq!(
+            second["sounds"][0]["color"],
+            serde_json::json!({ "bg": "#ff8800" })
+        );
     }
 
     /// Switching the server off, or restarting it with another token, has to

@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { SoundFile } from '~/utils/db'
+import { captureBoardLayout } from '~/utils/boardLayout'
+import { parseOverride } from '~/utils/colorOverride'
+import type { ProjectConfig } from '~/utils/db'
 
 /**
  * One IPv4 address of this machine that other devices on the network can
@@ -25,7 +27,8 @@ export interface RemoteStatus {
 
 /**
  * One sound as clients of the remote-control API see it: the id they trigger
- * it by, its name, its tabs and whether it is playing. Mirrors the Rust
+ * it by, its name, its tabs and whether it is playing. `color` is there only
+ * when the user gave the button colors of its own. Mirrors the Rust
  * `RemoteSound`. The file path is not part of it.
  */
 export interface RemoteSound {
@@ -33,6 +36,39 @@ export interface RemoteSound {
   name: string
   tabs: string[]
   active: boolean
+  color?: RemoteColor
+}
+
+/** Colors the user set, as `#rrggbb`. What is not set is left out. Mirrors the Rust `RemoteColor`. */
+export interface RemoteColor {
+  bg?: string
+  text?: string
+  border?: string
+}
+
+/** One group of a tab with the ids of its sounds, in board order. `name` is empty for a group without one. */
+export interface RemoteGroup {
+  name: string
+  color?: RemoteColor
+  sounds: string[]
+}
+
+/**
+ * One tab in the order of the tab bar, "All" first. `sounds` are the ids of the sounds
+ * outside of any group, which the board shows before the groups.
+ */
+export interface RemoteTab {
+  name: string
+  color?: RemoteColor
+  sounds: string[]
+  groups: RemoteGroup[]
+}
+
+/** Everything the remote-control API knows about the board. `playing` holds sound ids. */
+export interface RemoteBoard {
+  sounds: RemoteSound[]
+  playing: string[]
+  tabs: RemoteTab[]
 }
 
 /**
@@ -63,12 +99,11 @@ export async function remoteStatus(): Promise<RemoteStatus> {
 
 /**
  * Replaces the board the remote-control API hands out and pushes it to every
- * WebSocket client (`remote_publish_state`). `playing` holds sound ids. The
- * server knows the board only from these calls. `publishRemoteState` builds
- * both arguments from the project's sounds.
+ * WebSocket client (`remote_publish_state`). The server knows the board only
+ * from these calls. `remoteBoard` builds it from the project.
  */
-export async function remotePublishState(sounds: RemoteSound[], playing: string[]): Promise<void> {
-  await invoke('remote_publish_state', { sounds, playing })
+export async function remotePublishState(board: RemoteBoard): Promise<void> {
+  await invoke('remote_publish_state', { ...board })
 }
 
 /**
@@ -79,17 +114,61 @@ export async function getLocalIps(): Promise<LocalIp[]> {
   return invoke<LocalIp[]>('get_local_ips')
 }
 
-/** Push current board snapshot to the remote server / WS clients. */
-export async function publishRemoteState(files: SoundFile[] | undefined | null): Promise<void> {
-  const list = files || []
-  const sounds: RemoteSound[] = list
-    .filter((f) => f && f.id)
-    .map((f) => ({
-      id: f.id,
-      name: f.name,
-      tabs: Array.isArray(f.tabs) ? f.tabs : [],
-      active: !!f.active,
-    }))
-  const playing = sounds.filter((s) => s.active).map((s) => s.id)
-  await remotePublishState(sounds, playing)
+/** A stored hex color as `#rrggbb`. Undefined for none, for something else, and for fully transparent. */
+function plainHex(raw: string | undefined): string | undefined {
+  let hex = /^#([0-9a-f]{3,8})$/i.exec(raw?.trim() ?? '')?.[1]
+  if (!hex) return undefined
+  if (hex.length <= 4) hex = [...hex].map((c) => c + c).join('')
+  if (hex.length !== 6 && hex.length !== 8) return undefined
+  if (hex.slice(6) === '00') return undefined
+  return `#${hex.slice(0, 6).toLowerCase()}`
+}
+
+/** Undefined when no color is set, so that the field is missing in the answer. */
+function remoteColor(bg?: string, text?: string, border?: string): RemoteColor | undefined {
+  const color: RemoteColor = {}
+  const parts = { bg: plainHex(bg), text: plainHex(text), border: plainHex(border) }
+  for (const key of ['bg', 'text', 'border'] as const) {
+    if (parts[key]) color[key] = parts[key]
+  }
+  return Object.keys(color).length ? color : undefined
+}
+
+function overrideColor(raw: string | undefined): RemoteColor | undefined {
+  const o = parseOverride(raw)
+  return remoteColor(o.bg, o.text, o.border)
+}
+
+/** The board of `config` as the remote-control API hands it out. Empty without a project. */
+export function remoteBoard(config: ProjectConfig | null | undefined): RemoteBoard {
+  if (!config) return { sounds: [], playing: [], tabs: [] }
+  const files = (config.files ?? []).filter((f) => f?.id)
+  const sounds = files.map((f): RemoteSound => ({
+    id: f.id,
+    name: f.name,
+    tabs: Array.isArray(f.tabs) ? [...f.tabs] : [],
+    active: !!f.active,
+    color: overrideColor(f.color),
+  }))
+
+  const idByPath = new Map(files.map((f) => [f.path, f.id]))
+  const ids = (paths: string[]) => paths.flatMap((path) => idByPath.get(path) ?? [])
+  const separators = new Map((config.separators ?? []).map((s) => [s.id, s]))
+  const tabs = [{ name: 'All', color: '' }, ...(config.tabList ?? [])].map((tab): RemoteTab => {
+    const layout = captureBoardLayout(config, tab.name)
+    return {
+      name: tab.name,
+      color: overrideColor(tab.color),
+      sounds: ids(layout.orphans),
+      groups: layout.groups.map((group) => {
+        const sep = separators.get(group.id)
+        return {
+          name: sep?.name ?? '',
+          color: remoteColor(sep?.bgColor, sep?.nameColor, sep?.borderColor),
+          sounds: ids(group.paths),
+        }
+      }),
+    }
+  })
+  return { sounds, playing: sounds.filter((s) => s.active).map((s) => s.id), tabs }
 }
