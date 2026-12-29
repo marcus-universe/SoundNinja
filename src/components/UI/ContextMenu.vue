@@ -556,6 +556,7 @@
 <script setup>
 import {
   parseOverride,
+  resolveOpaqueColor,
   serializeOverride,
   overrideSwatch,
   resolveEffectiveColors,
@@ -918,7 +919,8 @@ function setGroupAlign(align) {
 
 const groupFallback = computed(() => {
   const btn = themeButtonColors()
-  return { bg: btn.bg, border: btn.border, name: btn.text }
+  const text = getComputedStyle(document.documentElement).getPropertyValue('--color-text')
+  return { bg: btn.bg, border: btn.border, name: resolveOpaqueColor(text || btn.text) }
 })
 
 const groupEffective = computed(() => ({

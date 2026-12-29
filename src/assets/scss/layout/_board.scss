@@ -372,7 +372,8 @@
         border: 0;
         border-radius: 1.1rem;
         background: none;
-        color: var(--sound-text, #{$white});
+        // On the page, not on a button: the button text can be white on a light theme.
+        color: var(--color-text, var(--sound-text, #{$white}));
         font-family: var(--font-btn, #{$fontBold});
         font-size: var(--font-size-sm, 1.2rem);
         text-align: start;

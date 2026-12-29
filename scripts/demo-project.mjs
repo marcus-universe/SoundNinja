@@ -44,12 +44,12 @@ const sweep = (from, to, len) => [`aevalsrc='0.4*sin(2*PI*(${from}*t+${(to - fro
 const RED = '#ff5d5d', ORANGE = '#ff922b', YELLOW = '#ffd43b', GREEN = '#51cf66', TEAL = '#20c997'
 const CYAN = '#22b8cf', BLUE = '#4d8dff', VIOLET = '#9775fa', PINK = '#f06595'
 
-/** Colour and, where it is not the space left over, width in twelfths of the groups. */
+/** Colour, width in twelfths where it is not the space left over, and whether the group is folded. */
 const GROUPS = {
   Classics: { color: ORANGE, width: 8 },
   Animals: { color: GREEN },
   'Quick Hits': { color: PINK, width: 6 },
-  Drums: { color: BLUE },
+  Drums: { color: BLUE, collapsed: true },
   Alerts: { color: RED, width: 6 },
   Scenes: { color: VIOLET },
   Loops: { color: CYAN, width: 8 },
@@ -67,11 +67,11 @@ const BOARD = {
         ['Air Horn', 'mp3', chord(466, 587, 698, 1.6), ['loud', 'alert'], 'flamingo-family-pew-pew-pew-airhorn-benny-shilling.webp', RED],
         ['Drum Roll', 'wav', noise('white', 2.5), ['loud', 'animals'], 'https://static.klipy.com/ii/4e7bea9f7a3371424e6c16ebc93252fe/5c/50/270RHAe5Pa0o9E6P85td.webp', YELLOW],
         ['Confetti Pop', 'mp3', tone(880, 0.9), ['loud'], 'congrats-congratulations-17.webp', PINK],
-        ['Awkward Crickets', 'ogg', [`aevalsrc='0.3*sin(2*PI*4200*t)*gt(mod(t,0.6),0.4)':d=4`], ['chill'], 'night-crickets-3.webp', GREEN],
+        ['Awkward Crickets', 'ogg', [`aevalsrc='0.3*sin(2*PI*4200*t)*gt(mod(t,0.6),0.4)':d=4`], ['chill'], null, GREEN],
         ['Sad Trombone', 'mp3', sweep(311, 180, 2.2), ['music'], null, BLUE],
       ],
       Animals: [
-        ['Vibing Cat', 'mp3', beat(96, 7), ['animals', 'music'], 'giphy_WhZqUDn0Msy2oKcXu4.gif', ORANGE],
+        ['Vibing Cat', 'mp3', beat(96, 14), ['animals', 'music'], 'giphy_WhZqUDn0Msy2oKcXu4.gif', ORANGE],
         ['Office Cat', 'wav', noise('pink', 1.4), ['animals'], 'cat-typing-28.webp', CYAN],
         ['Happy Dog', 'ogg', tone(520, 0.8), ['animals', 'loud'], 'dog-dance-brazil-dance.webp', YELLOW],
         ['Tiny Ghost', 'mp3', sweep(500, 900, 1.5), ['chill'], 'https://static.klipy.com/ii/4e7bea9f7a3371424e6c16ebc93252fe/0d/87/WQ8Q1uy5Cq04Exk.webp', VIOLET],
@@ -250,7 +250,7 @@ for (const [key, [name, color]] of Object.entries(TAGS)) insert('tags', { id: id
 for (const s of separators) {
   // A group stands before its first sound, counted along its tab.
   const before = sounds.filter((x) => x.tab === s.tab && x.index < s.first).length
-  insert('separators', { id: s.id, tab: s.tab, position: before, name: s.name, border_color: GROUPS[s.name].color, width: GROUPS[s.name].width ?? null })
+  insert('separators', { id: s.id, tab: s.tab, position: before, name: s.name, border_color: GROUPS[s.name].color, width: GROUPS[s.name].width ?? null, collapsed: GROUPS[s.name].collapsed ? 1 : 0 })
 }
 for (const s of sounds) {
   const inTab = sounds.filter((x) => x.tab === s.tab)
