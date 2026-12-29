@@ -22,7 +22,11 @@ check_deb_meta() {
     echo "::error::deb Architecture is not ${expected_arch}"
     exit 1
   }
-  dpkg-deb --contents "$deb" | grep -q soundninja || {
+  # Not piped into `grep -q`: it stops reading at the first hit, dpkg-deb then
+  # fails to write the rest, and pipefail turns that into an error.
+  local contents
+  contents="$(dpkg-deb --contents "$deb")"
+  grep -q soundninja <<<"$contents" || {
     echo "::error::deb has no soundninja path"
     exit 1
   }
