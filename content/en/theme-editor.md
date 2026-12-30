@@ -10,6 +10,21 @@ The Theme Creator is the full visual editor for your board. Open it from **Setti
 
 ![The Theme Creator beside the board, which shows the colors right away](/docs/theme-creator.webp)
 
+## Built-in themes
+
+**Settings → Appearance → Theme** shows every theme as a card with a small board in its colors and its font. A press on a card puts it on your board. **Dark** and **Light** show only themes of that kind.
+
+![The themes as cards in the settings](/docs/themes.webp)
+
+- **Catppuccin** — Latte (light), Frappé, Macchiato, Mocha
+- **Rosé Pine** — Rosé Pine, Moon, Dawn (light)
+- **Tokyo Night** — Tokyo Night, Storm, Light
+- **Neon** — Nightcall, Synthwave, Redline, Matrix
+- **Classics** — Solarized, Monokai, Dracula, Nord, Gruvbox, Cobalt
+- **Sound Ninja** — dark and light
+
+Each theme has a font that goes with it. The fonts are part of the app and need no connection.
+
 ## Three tabs
 
 1. **General** — theme name, shared colors, and font uploads (`.ttf` / `.otf`)
@@ -21,7 +36,7 @@ A live preview shows tabs and buttons as you edit.
 ## What you can change
 
 - Primary and accent colors, backgrounds, button colors, tab colors
-- Button and tab font family and size
+- Font of the interface, font family and size of buttons and tabs; the fonts of the built-in themes are in the lists
 - Button width, radius, border width, gaps, and padding
 - GIF overlay opacity (normal and hover)
 
@@ -38,6 +53,6 @@ If you close the window with unsaved changes, SoundNinja asks you to save first.
 
 In **Settings → Appearance → Theme** you can still:
 
-- Pick a theme from the list
+- Pick a theme from the cards, also one of your own
 - Edit CSS variables live (**Custom CSS**)
 - Import a theme file into the Themes folder

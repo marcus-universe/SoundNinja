@@ -30,7 +30,13 @@ Was eingeschaltet ist, steht als Chip unter dem Suchfeld. Ein Klick nimmt den Ch
 
 Mikrofon im Suchfeld drücken, den Namen eines Sounds sagen, kurz warten. Die Suche startet von selbst.
 
-Beim ersten Mal bringt dich Sound Ninja zu **Einstellungen → Leistung & Speicher → Sprachsuche**. Dort lädst du das Sprachmodell herunter (etwa 60 MB). Es ist nicht Teil der App, und du kannst es jederzeit wieder entfernen. Danach geht es ohne Internet: Was du sagst, verlässt deinen Computer nicht.
+Beim ersten Mal bringt dich Sound Ninja zu **Einstellungen → Leistung & Speicher → Sprachsuche**. Dort lädst du ein Sprachmodell herunter. Es ist nicht Teil der App, und du kannst es jederzeit wieder entfernen. Danach geht es ohne Internet: Was du sagst, verlässt deinen Computer nicht.
+
+Drei Modelle stehen zur Wahl. Sound Ninja empfiehlt eines für die Sprache der App:
+
+- **Moonshine Small** (120 bis 140 MB) — Schnell und genau. Sprachen: Deutsch, Englisch, Spanisch, Japanisch.
+- **Moonshine Tiny** (30 bis 45 MB) — Am schnellsten, für schwache Computer. Sprachen: Deutsch, Englisch, Spanisch, Japanisch, Chinesisch.
+- **Whisper Base** (etwa 60 MB) — Kann jede Sprache der App, auch Französisch; braucht ein bis zwei Sekunden. Sprachen: alle.
 
 ![Die Einstellungen der Sprachsuche mit dem Download-Knopf](/docs/voice-search.webp)
 

@@ -51,7 +51,7 @@
       },
       "themes": {
         "title": "换身衣服",
-        "description": "内置八款主题。也可以在 Theme Creator 里做自己的主题，颜色、布局和配置适配桌面、直播或 VR。"
+        "description": "内置 22 款主题，从 Catppuccin 到 Matrix，每款都有自己的字体。也可以在 Theme Creator 里做自己的主题，颜色、布局和配置适配桌面、直播或 VR。"
       },
       "recording": {
         "title": "录制新音效",
