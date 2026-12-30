@@ -45,6 +45,7 @@ fn get_or_load_session(app: &AppHandle) -> Result<(), String> {
     if !path.exists() {
         return Err("BS-RoFormer model not installed".into());
     }
+    crate::onnx::ready(app)?;
     emit_progress(app, "load", 0.0, "Loading ONNX model…");
     // Nothing but the published file goes into the runtime.
     let model = super::MODEL.read_verified(&path)?;

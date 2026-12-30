@@ -129,5 +129,8 @@ cd soundninja-bin && makepkg -si
 
 - [lucidrains/BS-RoFormer](https://github.com/lucidrains/BS-RoFormer) — Band-Split RoPE Transformer。Record Editor の AI ステム分離を支えるアーキテクチャ。MIT ライセンス。
 - 重みは viperx が学習。ONNX 書き出しは [ZFTurbo/MSS_ONNX_TensorRT](https://github.com/ZFTurbo/MSS_ONNX_TensorRT)。
+- [Moonshine](https://github.com/moonshine-ai/moonshine) と [OpenAI Whisper](https://github.com/openai/whisper)（[whisper.cpp](https://github.com/ggml-org/whisper.cpp) 経由）— 音声検索の音声認識。Moonshine とステム分離は [ONNX Runtime](https://github.com/microsoft/onnxruntime) で動きます。いずれも MIT ライセンス。
+- テーマの配色: [Catppuccin](https://catppuccin.com), [Rosé Pine](https://rosepinetheme.com), [Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme)。MIT ライセンス。
+- フォント（[Fontsource](https://fontsource.org) 経由）: Nunito, Quicksand, DM Sans, Space Grotesk, Exo 2, Oxanium, Saira Semi Condensed, IBM Plex Mono, IBM Plex Sans, Source Sans 3, Fira Sans, Outfit, Inter, Titillium Web。SIL Open Font License 1.1。
 - [KLIPY](https://klipy.com) — オンライン GIF 検索（自分の API キー）。
 - [GifSnap](https://gifsnap.com) — キー不要の GIF 検索（公開 API、best effort）。リクエストを減らすため、検索結果はローカルにキャッシュします。

@@ -4,18 +4,19 @@
 
     <SettingsSubtabs tab="appearance" :label="$t('settings.tabs.appearance')">
       <SettingsSection sub="theme" :title="$t('settings.appearance.theme')" heading="search">
-        <SettingRow :label="$t('settings.appearance.theme')" layout="field" project>
-          <div class="settings-row settings-row--nowrap">
-            <UISelect :model-value="selectedTheme" :options="themeOptions" @update:model-value="pickTheme" />
-            <button
-              v-if="!isRemote"
-              type="button"
-              class="settings-btn settings-btn--primary settings-btn--icon-only"
-              :aria-label="$t('settings.appearance.openThemeCreator')"
-              :title="$t('settings.appearance.openThemeCreator')"
-              @click="openThemeCreator"
-            >
+        <SettingRow
+          v-slot="{ labelId }"
+          :label="$t('settings.appearance.theme')"
+          :hint="$t('settings.appearance.themeHint')"
+          :keywords="themeNames"
+          layout="stacked"
+          project
+        >
+          <ThemePicker :model-value="selectedTheme" :own="ownThemes" :labelledby="labelId" @update:model-value="pickTheme" />
+          <div v-if="!isRemote" class="settings-row">
+            <button type="button" class="settings-btn settings-btn--primary settings-btn--labelled" @click="openThemeCreator">
               <Icons icon="palette" custom-class="settings-btn-icon" />
+              {{ $t('settings.appearance.openThemeCreator') }}
             </button>
           </div>
         </SettingRow>
@@ -195,15 +196,16 @@ import { normalizeTabTransition } from '~/utils/db'
 import { joinOsPath } from '~/utils/pathPortability'
 import { isRemote } from '~/utils/runtime'
 import { openSecondaryWindow, THEME_CREATOR } from '~/utils/secondaryWindows'
-import { clearInlineThemeVars, injectThemeCss, removeThemeCss } from '~/utils/themeDom'
+import { cssCard, type ThemeCard } from '~/utils/themeCards'
 import { themeFileName } from '~/utils/themeFileName'
-import { DEFAULT_THEME_ID, normalizeThemeId, THEME_PRESETS } from '~/utils/themePresets'
-import { applyThemeTokens, parseThemeName } from '~/utils/themeTokens'
+import { DEFAULT_THEME_ID, getPreset, normalizeThemeId, THEME_PRESETS } from '~/utils/themePresets'
+import { parseThemeName } from '~/utils/themeTokens'
 
 const { t } = useI18n()
 const appStore = useAppStore()
 const projectStore = useProjectStore()
 const appSettings = useAppSettingsStore()
+const { applyProjectTheme } = useAppTheme()
 
 // ── Bound settings ─────────────────────────────────────────────────────────
 const uniformButtonHeight = projectSetting('uniformButtonHeight', offUnlessOn)
@@ -253,17 +255,20 @@ async function confirmHideTitlebar() {
 }
 
 // ── Theme ──────────────────────────────────────────────────────────────────
-const savedThemes = ref<string[]>([])
+const savedThemes = ref<ThemeCard[]>([])
 const importError = ref('')
 const importSuccess = ref('')
 
 const selectedTheme = computed(() => normalizeThemeId(projectStore.configFile?.settings?.theme ?? DEFAULT_THEME_ID))
 
-const themeOptions = computed(() => [
-  ...THEME_PRESETS.map((theme) => ({ value: theme.id, label: theme.label })),
-  ...savedThemes.value.map((name) => ({ value: 'file:' + name, label: name.replace('.css', '') })),
-  { value: 'custom', label: t('settings.appearance.customCssOption') },
+/** The user's own themes. A browser cannot read them, except for the CSS in the project. */
+const ownThemes = computed(() => [
+  ...savedThemes.value,
+  cssCard('custom', t('settings.appearance.customCssOption'), projectStore.configFile?.settings?.customCss ?? ''),
 ])
+
+/** The settings search finds the row by the name of any theme. */
+const themeNames = computed(() => [...THEME_PRESETS, ...savedThemes.value].map((theme) => theme.label).join(' '))
 
 async function openThemeCreator() {
   try {
@@ -276,29 +281,23 @@ async function openThemeCreator() {
 
 function pickTheme(id: string) {
   projectStore.setTheme(id)
-  if (id === 'custom') {
-    clearInlineThemeVars()
-    return
-  }
-  if (id.startsWith('file:')) {
-    clearInlineThemeVars()
-    invoke<string>('read_text_file_abs', { path: joinOsPath(appSettings.themesPath, id.slice(5)) })
-      .then(injectThemeCss)
-      .catch((e) => console.error('Failed to load theme file', e))
-    return
-  }
-  removeThemeCss()
-  const theme = THEME_PRESETS.find((preset) => preset.id === id)
-  if (!theme) return
-  projectStore.setThemeColors(theme.tokens)
-  applyThemeTokens(projectStore.configFile?.settings as unknown as Record<string, unknown>, theme.extras)
+  const preset = getPreset(id)
+  if (preset) projectStore.setThemeColors(preset.tokens)
+  // In a browser the main window sends the theme back once it shows it.
+  // Here also for a theme that was picked already: its file may be a new one.
+  if (!isRemote) void applyProjectTheme()
 }
 
 async function loadSavedThemes() {
   if (isRemote) return
   try {
     await invoke('make_dir_abs', { path: appSettings.themesPath })
-    savedThemes.value = await invoke<string[]>('list_dir_files_abs', { dir: appSettings.themesPath, exts: ['css'] })
+    const files = await invoke<string[]>('list_dir_files_abs', { dir: appSettings.themesPath, exts: ['css'] })
+    savedThemes.value = await Promise.all(files.map(async (file) => {
+      // One that cannot be read is listed all the same, in the default colors.
+      const css = await invoke<string>('read_text_file_abs', { path: joinOsPath(appSettings.themesPath, file) }).catch(() => '')
+      return cssCard(`file:${file}`, file.replace(/\.css$/i, ''), css)
+    }))
   } catch {
     savedThemes.value = []
   }

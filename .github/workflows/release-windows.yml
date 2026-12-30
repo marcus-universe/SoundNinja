@@ -39,6 +39,6 @@ jobs:
       runner: windows-latest
       rust_targets: x86_64-pc-windows-msvc
       cache_key: windows-x64
-      args: "--target x86_64-pc-windows-msvc --bundles nsis -- --features stems,speech"
+      args: "--target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.onnxruntime.json -- --features stems,speech"
       kind: windows
     secrets: inherit

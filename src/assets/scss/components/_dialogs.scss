@@ -279,7 +279,8 @@
   width: min(44rem, calc(100dvw - 6.4rem));
 }
 
-.rename-many__modes {
+.rename-many__modes,
+.theme-picker__shades {
   display: flex;
   min-width: 0;
   margin: 0;
@@ -290,7 +291,8 @@
   background: color-mix(in srgb, var(--color-text, #{$white}) 8%, transparent);
 }
 
-.rename-many__mode {
+.rename-many__mode,
+.theme-picker__shade {
   position: relative;
   flex: 1;
   cursor: pointer;

@@ -60,3 +60,6 @@ agent
 !.perch/closed.jsonl
 !.perch/rules/
 
+
+# ONNX Runtime, fetched by scripts/onnxruntime.mjs
+/src-tauri/onnxruntime/

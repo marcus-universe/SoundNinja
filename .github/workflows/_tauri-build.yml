@@ -166,6 +166,12 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      # Goes into the package through src-tauri/tauri.onnxruntime.json, which
+      # the callers name in `args`.
+      - name: Fetch ONNX Runtime (stems, voice search)
+        if: inputs.kind != 'linux-armhf'
+        run: node scripts/onnxruntime.mjs ${{ inputs.rust_targets }}
+
       - name: Build Tauri app (Windows / ASIO)
         if: inputs.kind == 'windows'
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0

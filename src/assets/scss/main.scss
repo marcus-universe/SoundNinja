@@ -1,4 +1,5 @@
 @use 'base/base';
+@use 'base/fonts';
 @use 'layout/board';
 @use 'layout/navbar';
 @use 'pages/settings';
@@ -14,6 +15,7 @@
 @use 'pages/splash';
 @use 'components/filter-panel';
 @use 'components/tags';
+@use 'components/theme-picker';
 @use 'components/search-bar';
 @use 'remote/remote';
 @use 'base/lowfx';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { readableTextColor } from '~/utils/contrast'
+import { readableOr, readableTextColor } from '~/utils/contrast'
 import {
+  buildThemeCss,
   GIF_OVERLAY_DEFAULTS,
   THEME_TOKEN_DEFAULTS,
   lightenHex,
@@ -65,5 +66,18 @@ describe('overlay defaults', () => {
 describe('readableTextColor', () => {
   it('picks light text on dark bg', () => {
     expect(readableTextColor('#222831', '#eeeeee', '#222831')).toBe('#eeeeee')
+  })
+})
+
+describe('readableOr', () => {
+  it('keeps a text colour that can be read and replaces one that cannot', () => {
+    expect(readableOr('#eeeeee', '#222831')).toBe('#eeeeee')
+    expect(readableOr('#eeeeee', '#7df07d')).toBe('#222831')
+    expect(readableOr('#222831', '#1a1b26')).toBe('#eeeeee')
+  })
+
+  it('gives a theme file a text for the open tab', () => {
+    const css = buildThemeCss('x', { ...THEME_TOKEN_DEFAULTS, tabText: '#eeeeee', tabBorder: '#7df07d' })
+    expect(css).toContain('--tab-text-active: #222831;')
   })
 })

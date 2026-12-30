@@ -19,7 +19,7 @@
 <script setup lang="ts">
 /**
  * Speaks a search instead of typing it. The backend records until the speaker
- * pauses and turns it into text on this machine (`src-tauri/src/speech.rs`).
+ * pauses and turns it into text on this machine (`src-tauri/src/speech/`).
  *
  * Without the model a press leads to the settings, where it is downloaded.
  * Not there at all in builds without the engine and in the web UI, whose
@@ -40,7 +40,7 @@ const { t, locale } = useI18n()
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'nothing'
 const phase = ref<Phase>('idle')
-const available = ref(false)
+const { available, chosen, refresh } = useSpeechModels()
 const level = ref(0)
 let nothingTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -53,10 +53,6 @@ const statusText = computed(() => {
 const teardown = createTeardown()
 const listen = createListen(teardown)
 
-async function readStatus(): Promise<{ available: boolean, modelReady: boolean }> {
-  return invoke('get_speech_status')
-}
-
 onMounted(async () => {
   if (isRemote) return
   void listen('speech_thinking', () => {
@@ -66,7 +62,7 @@ onMounted(async () => {
     if (phase.value === 'listening') level.value = Number(e.payload) || 0
   })
   try {
-    available.value = (await readStatus()).available
+    await refresh()
   } catch (e) {
     console.error('get_speech_status failed', e)
   }
@@ -87,11 +83,13 @@ async function onClick() {
   clearTimeout(nothingTimer)
   phase.value = 'idle'
   try {
-    if (!(await readStatus()).modelReady) {
+    if (!appSettings.loaded) await appSettings.load()
+    await refresh()
+    const model = chosen.value
+    if (!model?.ready) {
       appStore.openSettingsTab('speech')
       return
     }
-    if (!appSettings.loaded) await appSettings.load()
     phase.value = 'listening'
     level.value = 0
     const names = (projectStore.configFile.files ?? []).map((f) => f.name ?? '')
@@ -100,6 +98,7 @@ async function onClick() {
     const text = await invoke<string>('speech_listen', {
       deviceName: (!loopback && appSettings.inputSource) || 'default',
       hostName: appSettings.inputHost || null,
+      model: model.id,
       language: locale.value,
       hints: [...(projectStore.configFile.tags ?? []).map((tag) => tag.name), ...names],
     })

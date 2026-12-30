@@ -23,6 +23,8 @@ mod lan;
 pub mod menu;
 pub mod midi;
 pub mod modelfile;
+#[cfg(any(feature = "stems", feature = "speech"))]
+pub mod onnx;
 pub mod paths;
 pub mod perf;
 pub mod project;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeThemeCss, THEME_LAYOUT_VARS } from './themeDom'
-import { THEME_INLINE_VARS } from './themeTokens'
+import { boldFamily, FONT_VARS, fontOfFamily, fontVars } from './themeFonts'
+import { buildThemeCss, THEME_INLINE_VARS, THEME_TOKEN_DEFAULTS } from './themeTokens'
 
 /** The declarations of one variable in a stylesheet, in order. */
 function declared(css: string, name: string): string[] {
@@ -21,6 +22,16 @@ describe('normalizeThemeCss', () => {
     expect(flat.match(/:root\s*\{/g)).toHaveLength(1)
     expect(declared(flat, '--primary_color')).toEqual(['#ff8800'])
     expect(declared(flat, '--color-bg')).toEqual(['#101418'])
+  })
+
+  it('keeps the font of the interface a saved theme names', () => {
+    const vars = fontVars('ibm-plex-mono')
+    const flat = normalizeThemeCss(buildThemeCss('Mono', THEME_TOKEN_DEFAULTS, {
+      ...vars,
+      '--font-btn': `'${boldFamily('ibm-plex-mono')}', sans-serif`,
+    }))
+    for (const name of FONT_VARS) expect(declared(flat, name), name).toEqual([vars[name]])
+    expect(fontOfFamily(declared(flat, '--font-regular')[0] ?? '')).toBe('ibm-plex-mono')
   })
 
   it('names a theme without a name comment "theme"', () => {

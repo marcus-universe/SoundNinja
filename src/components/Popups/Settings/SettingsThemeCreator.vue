@@ -76,6 +76,15 @@
             </div>
           </div>
 
+          <div class="settings-group settings-group--stacked">
+            <SettingsTipLabel fluid :tip="$t('settings.themeCreator.uiFontHint')">{{ $t('settings.themeCreator.uiFont') }}</SettingsTipLabel>
+            <UISelect
+              v-model="themeCreator.uiFont"
+              :options="uiFontOptions"
+              :aria-label="$t('settings.themeCreator.uiFont')"
+            />
+          </div>
+
           <div class="settings-row theme-creator-font-upload">
             <QuickInfo :text="$t('settings.themeCreator.uploadFontHint')">
               <button type="button" class="settings-btn" @click="uploadFont">{{ $t('settings.themeCreator.uploadFont') }}</button>
@@ -351,6 +360,7 @@ import {
   type ThemeTokenKey,
   type ThemeTokens,
 } from '~/utils/themeTokens'
+import { boldFamily, BUNDLED_FAMILIES, DEFAULT_FONT, fontOfFamily, fontVars, THEME_FONTS, type ThemeFontId } from '~/utils/themeFonts'
 import { leadHue, shiftColorRecord } from '~/utils/hue'
 import { themeFileName } from '~/utils/themeFileName'
 import { joinOsPath } from '~/utils/pathPortability'
@@ -364,6 +374,8 @@ function onUiScale(value: number) {
 
 /** Non-colour settings of a theme: fonts, sizes (rem), GIF overlay (percent). */
 interface ThemeLayout {
+  /** Of menus, dialogs and settings: one of the fonts that come with the app. */
+  uiFont: ThemeFontId
   btnFontFamily: string
   tabFontFamily: string
   fontSizeBtn: number
@@ -383,8 +395,9 @@ interface ThemeLayout {
 }
 
 const LAYOUT_DEFAULTS: ThemeLayout = {
-  btnFontFamily: 'Nunito-Bold',
-  tabFontFamily: 'Nunito-Bold',
+  uiFont: DEFAULT_FONT,
+  btnFontFamily: boldFamily(DEFAULT_FONT),
+  tabFontFamily: boldFamily(DEFAULT_FONT),
   fontSizeBtn: 1.0,
   fontSizeTab: 1.0,
   fontSizeMd: 1.2,
@@ -580,6 +593,9 @@ async function onLoadTheme() {
     if (!preset) return
     Object.assign(themeCreator, preset.tokens)
     themeCreator.name = preset.label
+    themeCreator.uiFont = preset.font
+    themeCreator.btnFontFamily = boldFamily(preset.font)
+    themeCreator.tabFontFamily = boldFamily(preset.font)
     themeCreator.gifOverlay = Math.round(preset.extras.gifOverlay * 100)
     themeCreator.gifOverlayHover = Math.round(preset.extras.gifOverlayHover * 100)
     emitPreview()
@@ -608,6 +624,8 @@ function applyParsedTheme(css: string) {
   const vars: Record<string, string> = {}
   let m: RegExpExecArray | null
   while ((m = re.exec(css)) !== null) vars[m[1]!.trim()] = m[2]!.trim()
+  // A theme from before there were theme fonts looks as it always did.
+  themeCreator.uiFont = fontOfFamily(vars['--font-regular'] ?? '') ?? DEFAULT_FONT
   if (vars['--font-btn']) themeCreator.btnFontFamily = extractFontFamily(vars['--font-btn'])
   if (vars['--font-tab']) themeCreator.tabFontFamily = extractFontFamily(vars['--font-tab'])
   if (vars['--font-size-btn']) themeCreator.fontSizeBtn = parseRem(vars['--font-size-btn'])
@@ -699,6 +717,7 @@ function applyCurrentVars(v: Record<string, string> | undefined) {
   // Legacy compat when main still has old pair vars.
   if (!v['--color-bg'] && v['--color-bg-dark']) setColor('bg', '--color-bg-dark')
   if (!v['--color-btn'] && v['--color-btn-dark']) setColor('btnBg', '--color-btn-dark')
+  themeCreator.uiFont = fontOfFamily(v['--font-regular'] ?? '') ?? DEFAULT_FONT
   if (v['--font-btn']) themeCreator.btnFontFamily = extractFontFamily(v['--font-btn'])
   if (v['--font-tab']) themeCreator.tabFontFamily = extractFontFamily(v['--font-tab'])
   setNum('fontSizeBtn', '--font-size-btn')
@@ -720,7 +739,7 @@ function applyCurrentVars(v: Record<string, string> | undefined) {
   setNum('titleChipPadY', '--title-chip-pad-y')
 }
 
-const allFonts = computed(() => [...customFonts.value, ...systemFonts.value])
+const allFonts = computed(() => [...new Set([...BUNDLED_FAMILIES, ...customFonts.value, ...systemFonts.value])])
 
 async function uploadFont() {
   fontUploadMsg.value = ''
@@ -798,6 +817,7 @@ function cancelClose() {
 }
 
 // ── Font dropdown state ───────────────────────────────────────────────────────
+const uiFontOptions = Object.entries(THEME_FONTS).map(([value, label]) => ({ value: value as ThemeFontId, label }))
 const fontOptions = computed(() => allFonts.value.map((font) => ({ value: font, label: font })))
 
 // ── Export / save ─────────────────────────────────────────────────────────────
@@ -812,6 +832,7 @@ function currentTokens(): ThemeTokens {
 function buildThemeCss() {
   const name = (themeCreator.name || 'theme').trim()
   return buildCssFromTokens(name, currentTokens(), {
+    ...fontVars(themeCreator.uiFont),
     '--font-btn': `'${themeCreator.btnFontFamily}', sans-serif`,
     '--font-tab': `'${themeCreator.tabFontFamily}', sans-serif`,
     '--font-size-btn': `${themeCreator.fontSizeBtn}rem`,

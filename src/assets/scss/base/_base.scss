@@ -35,10 +35,10 @@ body {
   --tab-border-width: 0.3rem;
 
   /* ── Font families ───────────────────────────── */
-  --font-regular: #{$fontRegular};
-  --font-bold: #{$fontBold};
-  --font-semibold: #{$fontSemiBold};
-  --font-black: #{$fontBlack};
+  --font-regular: "Nunito-Regular", sans-serif;
+  --font-bold: "Nunito-Bold", sans-serif;
+  --font-semibold: "Nunito-SemiBold", sans-serif;
+  --font-black: "Nunito-Black", sans-serif;
 
   /* ── Theme typography (overridable by themes) ── */
   --font-btn: #{$fontBold};
@@ -93,6 +93,12 @@ body {
 
 ::-webkit-scrollbar-track {
   background: var(--color-bg, #{$color-bg});
+}
+
+// Browsers give controls the system's font; where nothing else is said they
+// take the one around them, and so the theme's.
+:where(button, input, select, textarea) {
+  font-family: inherit;
 }
 
 // ########################################

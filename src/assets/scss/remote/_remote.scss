@@ -215,6 +215,7 @@ html.sn-remote .remote-banner {
   }
 
   html.sn-remote .settings-sidebar {
+    box-sizing: border-box;
     width: 100%;
     flex: 1;
     min-height: 0;

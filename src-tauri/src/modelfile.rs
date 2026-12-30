@@ -48,6 +48,11 @@ fn read_verified(path: &Path, expected_hex: &str) -> Result<Vec<u8>, String> {
 }
 
 impl ModelFile {
+    /// The file name, the last part of the address.
+    pub fn name(&self) -> &'static str {
+        self.url.rsplit('/').next().unwrap_or(self.url)
+    }
+
     /// Whether the model looks installed at `path`. Asked often, so it only
     /// looks at the size; [`Self::read_verified`] checks the content.
     pub fn is_ready(&self, path: &Path) -> bool {
@@ -163,6 +168,33 @@ impl ModelFile {
         file.sync_all().map_err(|e| e.to_string())?;
         self.check(downloaded, &to_hex(&hasher.finalize()))
     }
+}
+
+/// Downloads a model that consists of several files, each checked on its own.
+/// `progress` gets percent of all of them together. Files that are there
+/// already are kept, also those of a download that was cancelled: the next one
+/// goes on from there.
+pub fn download_all(
+    files: &[(&ModelFile, std::path::PathBuf)],
+    cancel: &AtomicBool,
+    mut progress: impl FnMut(f32),
+) -> Result<(), String> {
+    let total: u64 = files.iter().map(|(file, _)| file.bytes).sum();
+    let mut done = 0;
+    for (file, dest) in files {
+        if cancel.load(Ordering::SeqCst) {
+            return Err("cancelled".into());
+        }
+        if let Some(dir) = dest.parent() {
+            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        file.download(dest, cancel, |pct| {
+            let bytes = done as f64 + file.bytes as f64 * f64::from(pct) / 100.0;
+            progress((bytes / total as f64 * 100.0) as f32);
+        })?;
+        done += file.bytes;
+    }
+    Ok(())
 }
 
 /// Checks that a model names one revision and one checksum. For the tests of
@@ -285,6 +317,47 @@ mod tests {
             assert!(bad.download(&dest, &go, |_| {}).is_err());
             assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
         }
+    }
+
+    #[test]
+    fn a_model_of_several_files_has_one_progress() {
+        let dir = tempfile::tempdir().unwrap();
+        let (big, small) = (
+            model(serve(b"nine bytes"), b"nine bytes"),
+            model(serve(b"small"), b"small"),
+        );
+        let files = [
+            (&big, dir.path().join("de/big")),
+            (&small, dir.path().join("de/small")),
+        ];
+        let mut told = Vec::new();
+        super::download_all(&files, &AtomicBool::new(false), |pct| told.push(pct)).unwrap();
+        assert!(told.is_sorted(), "{told:?}");
+        assert!((told.last().unwrap() - 100.0).abs() < 0.01);
+        assert!(files.iter().all(|(file, path)| file.is_ready(path)));
+    }
+
+    #[test]
+    fn a_wrong_file_ends_the_download_and_the_others_stay() {
+        let dir = tempfile::tempdir().unwrap();
+        let (good, bad) = (
+            model(serve(b"good"), b"good"),
+            model(serve(b"evil"), b"fine"),
+        );
+        let files = [
+            (&good, dir.path().join("good")),
+            (&bad, dir.path().join("bad")),
+        ];
+        assert!(super::download_all(&files, &AtomicBool::new(false), |_| {}).is_err());
+        assert!(files[0].1.exists());
+        assert!(!files[1].1.exists());
+        // The next try fetches only what is missing: the server is gone.
+        let again = [(&good, files[0].1.clone())];
+        super::download_all(&again, &AtomicBool::new(false), |_| {}).unwrap();
+        // Cancelled before the second file.
+        let cancelled = super::download_all(&files, &AtomicBool::new(true), |_| {});
+        assert_eq!(cancelled, Err("cancelled".into()));
+        assert!(files[0].1.exists());
     }
 
     #[test]

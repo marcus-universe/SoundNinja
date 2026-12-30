@@ -1,0 +1,515 @@
+// ########################################
+// Fonts of the themes
+//
+// Like Nunito in _base.scss: a family of its own for each weight, so that a
+// CSS variable can name the weight. The names are listed in
+// src/utils/themeFonts.ts, and a test compares the two. A browser fetches a
+// file only once text is drawn with it.
+//
+// All under the SIL Open Font License 1.1, from the @fontsource packages. The
+// licenses ship with the app: public/font-licenses.txt, written by
+// scripts/font-licenses.mjs.
+// ########################################
+$latin: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+$latin-ext: U+0100-0130, U+0132-0151, U+0154-02BA, U+0300-0304, U+0308-0309, U+0323, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113;
+
+// Quicksand
+@font-face {
+  font-family: "Quicksand-Regular";
+  src: url('@fontsource/quicksand/files/quicksand-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Quicksand-Regular";
+  src: url('@fontsource/quicksand/files/quicksand-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Quicksand-SemiBold";
+  src: url('@fontsource/quicksand/files/quicksand-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Quicksand-SemiBold";
+  src: url('@fontsource/quicksand/files/quicksand-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Quicksand-Bold";
+  src: url('@fontsource/quicksand/files/quicksand-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Quicksand-Bold";
+  src: url('@fontsource/quicksand/files/quicksand-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// DM Sans
+@font-face {
+  font-family: "DMSans-Regular";
+  src: url('@fontsource/dm-sans/files/dm-sans-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DMSans-Regular";
+  src: url('@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DMSans-SemiBold";
+  src: url('@fontsource/dm-sans/files/dm-sans-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DMSans-SemiBold";
+  src: url('@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DMSans-Bold";
+  src: url('@fontsource/dm-sans/files/dm-sans-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DMSans-Bold";
+  src: url('@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// Space Grotesk
+@font-face {
+  font-family: "SpaceGrotesk-Regular";
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SpaceGrotesk-Regular";
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SpaceGrotesk-SemiBold";
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SpaceGrotesk-SemiBold";
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SpaceGrotesk-Bold";
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SpaceGrotesk-Bold";
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// Exo 2
+@font-face {
+  font-family: "Exo2-Regular";
+  src: url('@fontsource/exo-2/files/exo-2-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Exo2-Regular";
+  src: url('@fontsource/exo-2/files/exo-2-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Exo2-SemiBold";
+  src: url('@fontsource/exo-2/files/exo-2-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Exo2-SemiBold";
+  src: url('@fontsource/exo-2/files/exo-2-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Exo2-Bold";
+  src: url('@fontsource/exo-2/files/exo-2-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Exo2-Bold";
+  src: url('@fontsource/exo-2/files/exo-2-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// Oxanium
+@font-face {
+  font-family: "Oxanium-Regular";
+  src: url('@fontsource/oxanium/files/oxanium-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oxanium-Regular";
+  src: url('@fontsource/oxanium/files/oxanium-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oxanium-SemiBold";
+  src: url('@fontsource/oxanium/files/oxanium-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oxanium-SemiBold";
+  src: url('@fontsource/oxanium/files/oxanium-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oxanium-Bold";
+  src: url('@fontsource/oxanium/files/oxanium-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oxanium-Bold";
+  src: url('@fontsource/oxanium/files/oxanium-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// Saira Semi Condensed
+@font-face {
+  font-family: "SairaSemiCondensed-Regular";
+  src: url('@fontsource/saira-semi-condensed/files/saira-semi-condensed-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SairaSemiCondensed-Regular";
+  src: url('@fontsource/saira-semi-condensed/files/saira-semi-condensed-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SairaSemiCondensed-SemiBold";
+  src: url('@fontsource/saira-semi-condensed/files/saira-semi-condensed-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SairaSemiCondensed-SemiBold";
+  src: url('@fontsource/saira-semi-condensed/files/saira-semi-condensed-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SairaSemiCondensed-Bold";
+  src: url('@fontsource/saira-semi-condensed/files/saira-semi-condensed-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SairaSemiCondensed-Bold";
+  src: url('@fontsource/saira-semi-condensed/files/saira-semi-condensed-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// IBM Plex Mono. Letters of one width need much room: a little smaller, the
+// texts of the app fit where they do in the other fonts.
+@font-face {
+  font-family: "IBMPlexMono-Regular";
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+  size-adjust: 92%;
+}
+@font-face {
+  font-family: "IBMPlexMono-Regular";
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+  size-adjust: 92%;
+}
+@font-face {
+  font-family: "IBMPlexMono-SemiBold";
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+  size-adjust: 92%;
+}
+@font-face {
+  font-family: "IBMPlexMono-SemiBold";
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+  size-adjust: 92%;
+}
+@font-face {
+  font-family: "IBMPlexMono-Bold";
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+  size-adjust: 92%;
+}
+@font-face {
+  font-family: "IBMPlexMono-Bold";
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+  size-adjust: 92%;
+}
+
+// Source Sans 3
+@font-face {
+  font-family: "SourceSans3-Regular";
+  src: url('@fontsource/source-sans-3/files/source-sans-3-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SourceSans3-Regular";
+  src: url('@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SourceSans3-SemiBold";
+  src: url('@fontsource/source-sans-3/files/source-sans-3-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SourceSans3-SemiBold";
+  src: url('@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SourceSans3-Bold";
+  src: url('@fontsource/source-sans-3/files/source-sans-3-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "SourceSans3-Bold";
+  src: url('@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// Fira Sans
+@font-face {
+  font-family: "FiraSans-Regular";
+  src: url('@fontsource/fira-sans/files/fira-sans-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "FiraSans-Regular";
+  src: url('@fontsource/fira-sans/files/fira-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "FiraSans-SemiBold";
+  src: url('@fontsource/fira-sans/files/fira-sans-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "FiraSans-SemiBold";
+  src: url('@fontsource/fira-sans/files/fira-sans-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "FiraSans-Bold";
+  src: url('@fontsource/fira-sans/files/fira-sans-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "FiraSans-Bold";
+  src: url('@fontsource/fira-sans/files/fira-sans-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// Outfit
+@font-face {
+  font-family: "Outfit-Regular";
+  src: url('@fontsource/outfit/files/outfit-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit-Regular";
+  src: url('@fontsource/outfit/files/outfit-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit-SemiBold";
+  src: url('@fontsource/outfit/files/outfit-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit-SemiBold";
+  src: url('@fontsource/outfit/files/outfit-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit-Bold";
+  src: url('@fontsource/outfit/files/outfit-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit-Bold";
+  src: url('@fontsource/outfit/files/outfit-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// Inter
+@font-face {
+  font-family: "Inter-Regular";
+  src: url('@fontsource/inter/files/inter-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter-Regular";
+  src: url('@fontsource/inter/files/inter-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter-SemiBold";
+  src: url('@fontsource/inter/files/inter-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter-SemiBold";
+  src: url('@fontsource/inter/files/inter-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter-Bold";
+  src: url('@fontsource/inter/files/inter-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter-Bold";
+  src: url('@fontsource/inter/files/inter-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// IBM Plex Sans
+@font-face {
+  font-family: "IBMPlexSans-Regular";
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBMPlexSans-Regular";
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBMPlexSans-SemiBold";
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBMPlexSans-SemiBold";
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBMPlexSans-Bold";
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBMPlexSans-Bold";
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+
+// Titillium Web
+@font-face {
+  font-family: "TitilliumWeb-Regular";
+  src: url('@fontsource/titillium-web/files/titillium-web-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TitilliumWeb-Regular";
+  src: url('@fontsource/titillium-web/files/titillium-web-latin-400-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TitilliumWeb-SemiBold";
+  src: url('@fontsource/titillium-web/files/titillium-web-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TitilliumWeb-SemiBold";
+  src: url('@fontsource/titillium-web/files/titillium-web-latin-600-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TitilliumWeb-Bold";
+  src: url('@fontsource/titillium-web/files/titillium-web-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: $latin-ext;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TitilliumWeb-Bold";
+  src: url('@fontsource/titillium-web/files/titillium-web-latin-700-normal.woff2') format('woff2');
+  unicode-range: $latin;
+  font-display: swap;
+}

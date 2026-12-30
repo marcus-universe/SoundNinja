@@ -36,6 +36,11 @@ export function contrastRatioHex(a: string, b: string): number {
   return contrastRatio(relativeLuminance(a), relativeLuminance(b))
 }
 
+/** `textHex` where it can be read on the background, otherwise the light or dark color that can. */
+export function readableOr(textHex: string, bgHex: string): string {
+  return contrastRatioHex(textHex, bgHex) >= 3 ? textHex : readableTextColor(bgHex)
+}
+
 /**
  * Returns whichever of `lightHex` / `darkHex` has the higher contrast ratio
  * against the given solid background color.

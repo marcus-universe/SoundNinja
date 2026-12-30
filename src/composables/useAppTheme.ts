@@ -3,6 +3,7 @@
  * serve the Theme Creator, which runs in a window of its own and reaches the
  * board only through events.
  */
+import type { WatchStopHandle } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { useAppSettingsStore } from '~/stores/appSettings'
@@ -11,7 +12,7 @@ import { joinOsPath } from '~/utils/pathPortability'
 import type { Listen } from '~/utils/tauriEvents'
 import { clearInlineThemeVars, injectThemeCss, readAppliedTheme, removeThemeCss } from '~/utils/themeDom'
 import { getPreset, normalizeThemeId } from '~/utils/themePresets'
-import { applyThemeTokens } from '~/utils/themeTokens'
+import { applyThemeTokens, TOKEN_CSS_VARS } from '~/utils/themeTokens'
 import { publishThemeFromDom } from '~/utils/webuiHost'
 
 /** A theme id of this form names a CSS file in the themes folder. */
@@ -47,8 +48,21 @@ export function useAppTheme() {
     }
     // Built-in themes: the project's own color settings are what counts.
     removeThemeCss()
-    applyThemeTokens(settings as unknown as Record<string, unknown>, getPreset(theme)?.extras)
+    const preset = getPreset(theme)
+    applyThemeTokens(settings as unknown as Record<string, unknown>, preset?.extras, preset?.font)
     publishThemeFromDom()
+  }
+
+  /**
+   * Shows the theme anew whenever the project gets another one. A browser of
+   * the web UI only changes the project; showing it is up to this window.
+   */
+  function followProjectTheme(): WatchStopHandle {
+    const settings = () => (projectStore.configFile?.settings ?? {}) as unknown as Record<string, unknown>
+    return watch(
+      () => JSON.stringify(['theme', 'customCss', ...Object.keys(TOKEN_CSS_VARS)].map((key) => settings()[key])),
+      () => void applyProjectTheme(),
+    )
   }
 
   /** Answers the Theme Creator window: live preview, the theme on screen, save and apply. */
@@ -75,5 +89,5 @@ export function useAppTheme() {
     })
   }
 
-  return { applyProjectTheme, listenToThemeCreator }
+  return { applyProjectTheme, followProjectTheme, listenToThemeCreator }
 }

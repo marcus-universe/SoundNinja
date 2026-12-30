@@ -13,7 +13,7 @@ The model is **not bundled** with the app. It is a third-party ONNX model (~**15
 | **Architecture** | [lucidrains/BS-RoFormer](https://github.com/lucidrains/BS-RoFormer) |
 | **Weights** | viperx `ep_317_sdr_12.9755` (vocals SDR ≈ 12.9 dB on MUSDB18HQ) |
 | **ONNX export** | [xycld/BS-RoFormer-ONNX](https://huggingface.co/xycld/BS-RoFormer-ONNX) |
-| **Runtime** | ONNX Runtime via Rust `ort` + host STFT/iSTFT (`rustfft` / `realfft`) |
+| **Runtime** | ONNX Runtime (part of the app) via Rust `ort` + host STFT/iSTFT (`rustfft` / `realfft`) |
 | **Size** | ~158 MB (single-file uint8 quantized) |
 | **Stems** | vocals; music = residual (`mix − vocals`) |
 
@@ -31,12 +31,15 @@ Direct file: `bs_roformer_ep317_sdr12.9755_quantized_uint8.onnx`
    npm run tauri:build:stems
    ```
 
-   Release CI passes `--features stems` for all platforms.
+   Release CI passes `--features stems` for all platforms except Linux ARMv7.
 
 2. **Windows / MSVC**  
-   The stem engine loads ONNX Runtime **dynamically** (`ort` `load-dynamic` + `copy-dylibs`), so older VS 2022 toolsets can link the app. A working MSVC + Windows SDK is still required to build.
+   The stem engine loads ONNX Runtime **dynamically** (`ort` `load-dynamic`), so older VS 2022 toolsets can link the app. The library is packed into the app, see [development.md](./development.md#onnx-runtime). A working MSVC + Windows SDK is still required to build.
 
-3. **Disk space & network**  
+3. **Memory**  
+   The model works on 8 seconds at a time and needs more than 7 GB of free memory for that (measured in December 2026 with ONNX Runtime 1.24, whatever the optimization level). With less, the system ends the app.
+
+4. **Disk space & network**  
    First download is ~158 MB. Keep a stable connection.
 
 ## How users get the model

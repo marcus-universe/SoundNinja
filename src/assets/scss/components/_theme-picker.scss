@@ -1,0 +1,219 @@
+@use '../abstracts/variables' as *;
+
+// ########################################
+// Theme cards in the settings
+// ########################################
+.theme-picker {
+  // The cards go by the width of the dialog, not of the window.
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+
+  // The way to the Theme Creator.
+  + .settings-row {
+    margin-top: 1.2rem;
+  }
+}
+
+.theme-picker__shades {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.theme-picker__title {
+  margin: 1.6rem 0 0.8rem;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 75%, transparent);
+  font-family: $fontBold;
+  font-size: var(--font-size-sm);
+}
+
+.theme-picker__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1.2rem;
+}
+
+.theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  scroll-margin: 1.6rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-text, #{$white}) 8%, transparent);
+  // A shadow, not a border: the chosen card keeps its size.
+  box-shadow: inset 0 0 0 0.1rem color-mix(in srgb, var(--color-text, #{$white}) 22%, transparent);
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover {
+    background: color-mix(in srgb, var(--color-text, #{$white}) 16%, transparent);
+  }
+
+  // The frame lies over the picture, which would cover an inner shadow.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  &:has(:checked)::after {
+    box-shadow: inset 0 0 0 0.24rem var(--primary_color);
+  }
+
+  &:has(:focus-visible) {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+}
+
+// Over the whole card, so that arrows of a controller find it where it is seen.
+.theme-card__radio {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.theme-card__board {
+  display: flex;
+  height: 8.4rem;
+  background: var(--tc-bg);
+
+  i {
+    display: block;
+    border-radius: 0.2rem;
+  }
+}
+
+.theme-card__side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: 1.8rem;
+  padding-top: 0.9rem;
+  background: var(--tc-side);
+
+  i {
+    width: 0.8rem;
+    height: 0.8rem;
+    background: var(--tc-accent);
+  }
+}
+
+.theme-card__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.8rem;
+}
+
+.theme-card__tabs {
+  display: flex;
+  flex: none;
+  gap: 0.4rem;
+
+  i {
+    flex: 1;
+    height: 1rem;
+    border: 0.1rem solid var(--tc-tab-border);
+    background: var(--tc-tab);
+
+    &.is-active {
+      background: var(--tc-tab-active);
+    }
+  }
+}
+
+.theme-card__buttons {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  min-height: 0;
+
+  b {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    overflow: hidden;
+    border: 0.12rem solid var(--tc-border);
+    border-radius: 0.4rem;
+    background: var(--tc-btn);
+    color: var(--tc-text);
+    // The family is a bold one already.
+    font-weight: normal;
+    font-size: 1.05rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+}
+
+.theme-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.8rem 1rem;
+}
+
+.theme-card__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text, #{$white});
+  font-size: 1.36rem;
+  line-height: 1.25;
+}
+
+.theme-card__sun {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: currentColor;
+  color: color-mix(in srgb, var(--color-text, #{$white}) 75%, transparent);
+}
+
+.theme-card__check {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: none;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--primary_color);
+
+  svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    fill: var(--color-bg, #{$color-bg});
+  }
+
+  .theme-card:has(:checked) & {
+    display: grid;
+  }
+}
+
+// Colors of the system's own choosing take the frame away.
+@media (forced-colors: active) {
+  .theme-card:has(:checked) {
+    outline: 0.3rem solid Highlight;
+  }
+
+  .theme-card__board {
+    forced-color-adjust: none;
+  }
+}

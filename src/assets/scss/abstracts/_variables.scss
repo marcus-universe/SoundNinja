@@ -11,12 +11,13 @@ $padding_2: 0.8rem;
 
 // ########################################
 // Font Variables
-// Change $fontRegular / $fontBold to switch the app font globally
+// The font belongs to the theme (src/utils/themeFonts.ts). The values here
+// are what a theme that sets none gets.
 // ########################################
-$fontRegular: "Nunito-Regular";
-$fontBold: "Nunito-Bold";
-$fontSemiBold: "Nunito-SemiBold";
-$fontBlack: "Nunito-Black";
+$fontRegular: var(--font-regular, "Nunito-Regular");
+$fontBold: var(--font-bold, "Nunito-Bold");
+$fontSemiBold: var(--font-semibold, "Nunito-SemiBold");
+$fontBlack: var(--font-black, "Nunito-Black");
 
 // Legacy font aliases (kept for backwards compatibility)
 $Nunito-R: $fontRegular;

@@ -608,6 +608,71 @@
   white-space: nowrap;
 }
 
+// ── Models for voice search ───────────────────────────────────────────────────
+.speech-models {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.speech-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.6rem;
+  padding: 1rem 1.2rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-text, #{$white}) 6%, transparent);
+
+  &.is-off .speech-model__pick {
+    cursor: default;
+    opacity: 0.65;
+  }
+
+  .stems-progress {
+    flex: 1 1 100%;
+    order: 1;
+  }
+}
+
+.speech-model__pick {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: 1.2rem;
+  min-width: 0;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin: 0;
+    accent-color: var(--primary_color);
+  }
+}
+
+.speech-model__text {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.speech-model__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  color: var(--color-text, #{$white});
+  font-family: $fontBold;
+  font-size: var(--font-size-sm);
+}
+
+.speech-model__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
 // ── Search ────────────────────────────────────────────────────────────────────
 .settings-search {
   display: block;
@@ -972,8 +1037,7 @@
   }
 
   // Square icon buttons: same size as select on both axes.
-  &--icon,
-  &--icon-only {
+  &--icon {
     flex: 0 0 var(--settings-control-h);
     width: var(--settings-control-h);
     height: var(--settings-control-h);
@@ -983,23 +1047,22 @@
     justify-content: center;
     padding: 0;
     line-height: 1;
-  }
-
-  &--icon {
     font-size: 1.76rem;
   }
 
-  &--icon-only {
+  // An icon before the text.
+  &--labelled {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.8rem;
+
     .settings-btn-icon {
+      flex: none;
       width: 2rem;
       height: 2rem;
-      fill: var(--primary_color);
-      transition: fill 0.15s;
+      fill: currentcolor;
       pointer-events: none;
-    }
-
-    &:hover .settings-btn-icon {
-      fill: var(--color-bg, #{$color-bg});
     }
   }
 }

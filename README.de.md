@@ -129,5 +129,8 @@ Frühe Entwicklung — nicht auf jeder Distribution getestet. Bitte melde Proble
 
 - [lucidrains/BS-RoFormer](https://github.com/lucidrains/BS-RoFormer) — Band-Split RoPE Transformer, die Architektur hinter der KI-Stem-Separation von Sound Ninja im Record Editor. MIT-Lizenz.
 - Gewichte trainiert von viperx; ONNX-Export von [ZFTurbo/MSS_ONNX_TensorRT](https://github.com/ZFTurbo/MSS_ONNX_TensorRT).
+- [Moonshine](https://github.com/moonshine-ai/moonshine) und [OpenAI Whisper](https://github.com/openai/whisper) über [whisper.cpp](https://github.com/ggml-org/whisper.cpp) — Spracherkennung der Sprachsuche. [ONNX Runtime](https://github.com/microsoft/onnxruntime) führt Moonshine und die Stem-Separation aus. Alle unter MIT-Lizenz.
+- Theme-Farben: [Catppuccin](https://catppuccin.com), [Rosé Pine](https://rosepinetheme.com), [Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme), MIT-Lizenz.
+- Schriften, über [Fontsource](https://fontsource.org): Nunito, Quicksand, DM Sans, Space Grotesk, Exo 2, Oxanium, Saira Semi Condensed, IBM Plex Mono, IBM Plex Sans, Source Sans 3, Fira Sans, Outfit, Inter, Titillium Web. SIL Open Font License 1.1.
 - [KLIPY](https://klipy.com) — Online-GIF-Suche (eigener API-Key).
 - [GifSnap](https://gifsnap.com) — GIF-Suche ohne Key (öffentliche API, best effort). Suchergebnisse werden lokal gecacht, um Anfragen zu reduzieren.

@@ -109,6 +109,8 @@ export const useAppSettingsStore = defineStore('appSettings', {
     inputVolume: 1,
     /** True when the selected inputSource is a WASAPI loopback (PC Audio) device. */
     inputLoopback: false,
+    /** Id of the model for voice search. Empty: the one suggested for the language. */
+    speechModel: '',
     /** True once audio keys exist in app-config.db (or after one-time project migrate). */
     audioMigrated: false,
     loaded: false,
@@ -242,6 +244,7 @@ export const useAppSettingsStore = defineStore('appSettings', {
         this.inputLoopback = s.inputLoopback === '1' || s.inputLoopback === 'true'
       }
 
+      this.speechModel = s.speechModel ?? ''
       await this.refreshRecents()
       this.loaded = true
       this.applyNavbarSide()
@@ -689,6 +692,11 @@ export const useAppSettingsStore = defineStore('appSettings', {
       await saveSetting(d, 'inputLoopback', this.inputLoopback ? '1' : '0')
       await saveSetting(d, 'audioMigrated', '1')
       this.audioMigrated = true
+    },
+
+    async setSpeechModel(id: string) {
+      this.speechModel = id
+      await saveSetting(await this._db(), 'speechModel', id)
     },
 
     async setOutputSource(source: string) {

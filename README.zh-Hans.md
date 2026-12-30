@@ -129,5 +129,8 @@ cd soundninja-bin && makepkg -si
 
 - [lucidrains/BS-RoFormer](https://github.com/lucidrains/BS-RoFormer) — Band-Split RoPE Transformer，Sound Ninja 在 Record Editor 里做 AI 分轨用的架构。MIT 许可。
 - 权重由 viperx 训练；ONNX 导出工具来自 [ZFTurbo/MSS_ONNX_TensorRT](https://github.com/ZFTurbo/MSS_ONNX_TensorRT)。
+- [Moonshine](https://github.com/moonshine-ai/moonshine) 和 [OpenAI Whisper](https://github.com/openai/whisper)（通过 [whisper.cpp](https://github.com/ggml-org/whisper.cpp)）— 语音搜索的语音识别。Moonshine 和分轨由 [ONNX Runtime](https://github.com/microsoft/onnxruntime) 运行。均为 MIT 许可。
+- 主题配色：[Catppuccin](https://catppuccin.com), [Rosé Pine](https://rosepinetheme.com), [Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme)，MIT 许可。
+- 字体（通过 [Fontsource](https://fontsource.org)）：Nunito, Quicksand, DM Sans, Space Grotesk, Exo 2, Oxanium, Saira Semi Condensed, IBM Plex Mono, IBM Plex Sans, Source Sans 3, Fira Sans, Outfit, Inter, Titillium Web。SIL Open Font License 1.1。
 - [KLIPY](https://klipy.com) — 在线 GIF 搜索（使用你自己的 API key）。
 - [GifSnap](https://gifsnap.com) — 无需 key 的 GIF 搜索（尽力而为的公开 API）。搜索结果会缓存在本地，以减少请求。

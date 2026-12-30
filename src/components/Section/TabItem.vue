@@ -21,6 +21,7 @@
 
 <script setup>
 import { parseOverride } from '~/utils/colorOverride'
+import { readableOr } from '~/utils/contrast'
 import { withAlpha } from '~/utils/themeTokens'
 import { useLongPress } from '~/utils/longPress'
 
@@ -53,13 +54,15 @@ const tabStyle = computed(() => {
     style['--tab-bg-hover'] = withAlpha(o.border, 0.4)
     style['--tab-border'] = o.border
     style['--tab-border-hover'] = o.border
-    style['--tab-text-active'] = '#eeeeee'
+    style['--tab-text-active'] = readableOr('#eeeeee', o.border)
   } else {
     if (o.bg) style['--tab-bg'] = o.bg
     if (o.bgHover) style['--tab-bg-hover'] = o.bgHover
     if (o.text) {
       style['--tab-text'] = o.text
       style['--tab-text-active'] = o.text
+    } else if (o.border) {
+      style['--tab-text-active'] = readableOr('#eeeeee', o.border)
     }
     if (o.textHover) style['--tab-text-hover'] = o.textHover
     if (o.border) style['--tab-border'] = o.border

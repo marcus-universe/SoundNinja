@@ -16,7 +16,7 @@ npm is the package manager of record: `package-lock.json` is the only lockfile, 
 |---|---|
 | `npm run tauri:serve` | The app with hot reload. On Linux: `npm run tauri:serve:linux`. |
 | `npm run tauri:serve:stems` | The same with stem separation compiled in. Needs a one-time model download, see [stems-model.md](./stems-model.md). |
-| `npm run tauri:serve:full` | With stem separation and voice search, like the releases. Needs a C++ compiler and [CMake](https://cmake.org/). |
+| `npm run tauri:serve:full` | With stem separation and voice search, like the releases. Needs a C++ compiler and [CMake](https://cmake.org/), and fetches [ONNX Runtime](#onnx-runtime) the first time. |
 | `npm run dev` | The dev server that `tauri:serve` starts by itself. A browser shows only a notice there, see [below](#opened-in-a-browser). |
 | `npm run tauri:build` | A release build with installers. |
 | `npm run lint`, `npm run typecheck`, `npm test` | The frontend checks. |
@@ -47,7 +47,8 @@ src-tauri/src/            the backend
   project.rs              the project file
   foldersync.rs           the sounds folder of a folder project: scan, file operations, watcher
   duplicates.rs           which sound files have the same content
-  speech.rs, modelfile.rs voice search, and the download of the models it and the stems need
+  speech/, modelfile.rs   voice search, and the download of the models it and the stems need
+  onnx.rs                 loads ONNX Runtime, which stem separation and Moonshine run on
   midi.rs                 the MIDI device and its messages
   soundboard.rs, fsx.rs, paths.rs   export/import as ZIP, file access, where data lives
   remote/, webui/, lan.rs the two servers on the local network
@@ -135,13 +136,35 @@ The web view loads them as files through the asset protocol, whose scope in `tau
 
 ### Voice search
 
-Compiled in with `--features speech` (whisper.cpp through `whisper-rs`, CPU only). Without the feature the commands exist and `get_speech_status` answers `available: false`, which hides the microphone.
+Compiled in with `--features speech`, CPU only. Without the feature the commands exist and `get_speech_status` answers `available: false`, which hides the microphone.
 
-- The model (`ggml-base-q5_1`, all languages, MIT) is never shipped. `modelfile.rs` downloads one pinned revision, checks size and SHA-256, and checks again whenever the model is loaded.
+Two engines stand behind one trait (`src-tauri/src/speech/engine.rs`): Whisper `base` through `whisper-rs` (`whisper.rs`), which knows every language of the app, and [Moonshine](https://github.com/moonshine-ai/moonshine) through ONNX Runtime (`moonshine.rs`), which is several times faster but has one model per language and none for French. `models.rs` lists what there is and what is suggested.
+
+- No model is shipped. `modelfile.rs` downloads pinned revisions, checks size and SHA-256, and checks again whenever a model is loaded. Only models under the MIT license are listed.
 - `speech_listen` records through the ordinary recorder, stops when the speaker pauses (`Pause`), and loads the model meanwhile. Nothing stays in memory between two searches.
-- The names of the sounds and tags go to the model as hints. Without them "air horn" comes back as "airborne".
-- `.cargo/config.toml` fixes the CPU features whisper.cpp is built for; left alone it uses whatever the build machine has, and the app would crash elsewhere. `cpu_can` in `speech.rs` asks for the same set. Change both together.
-- The test that runs the real model is ignored by default; its comment says how to start it.
+- The names of the sounds and tags go to the model as hints. Without them "air horn" comes back as "airborne". Whisper takes them as a prompt; with Moonshine, the pieces a name is made of get a bonus while the text is put together.
+- `.cargo/config.toml` fixes the CPU features whisper.cpp is built for; left alone it uses whatever the build machine has, and the app would crash elsewhere. `cpu_can` in `speech/whisper.rs` asks for the same set. Change both together.
+- The tests that run the real models are ignored by default; their comments say how to start them.
+
+The suggestion for a language comes from a measurement in December 2026: 40 single words per language, recorded by volunteers (the [Multilingual Spoken Words Corpus](https://mlcommons.org/datasets/multilingual-spoken-words/)), with the names of 40 sounds as hints, on a desktop processor. Japanese is not in that corpus; there it was whole sentences from [FLEURS](https://huggingface.co/datasets/google/fleurs), counted by wrong characters.
+
+| | Whisper Base | Moonshine Small | Moonshine Tiny |
+|---|---|---|---|
+| Time per search, 4 threads | 1.07 s | 0.16 s | 0.07 s |
+| Time per search, 2 threads | 1.83 s | 0.14 s | 0.06 s |
+| Sounds found, German | 24 of 40 | 24 | 17 |
+| Sounds found, English | 25 | 27 | 23 |
+| Sounds found, Spanish | 26 | 25 | 31 |
+| Sounds found, Chinese | 23 | no model | 22 |
+| Wrong characters, Japanese | 18.8 % | 18.1 % | 5.1 % |
+
+The recordings are cut tight and of mixed quality, so the numbers are good for comparing the models and not for how often a search works.
+
+### ONNX Runtime
+
+Stem separation and Moonshine use the `ort` crate, which loads ONNX Runtime as a library while the app runs. `node scripts/onnxruntime.mjs [rust target]` fetches Microsoft's build of one version, checks it against a checksum and puts it into `src-tauri/onnxruntime/`; `--config src-tauri/tauri.onnxruntime.json` packs that folder into the app. The `:stems` and `:full` scripts do both, and so do the release builds.
+
+Left to itself `ort` ends the whole process when it finds no library. Everything that uses it calls `onnx::ready` first, which reports an error instead. `ORT_DYLIB_PATH` names another library, for builds that bring none along.
 
 ## Audio
 
@@ -167,6 +190,8 @@ Neither server touches the board itself. A request becomes an event for the main
 Every string the user reads comes from `i18n/locales/*.json`, in six languages. The native menu has its labels a second time in Rust (`src-tauri/src/menu/mod.rs`), because that menu is built in Rust; a test keeps both in step. `src/utils/locales.spec.ts` checks the locale files against each other and against the code.
 
 A theme is a set of CSS variables. Built-in themes and the per-project colours are set inline on `<html>` (`src/utils/themeTokens.ts`); a custom CSS theme or a theme file goes into one `<style>` tag (`src/utils/themeDom.ts`). Styles use the variables and never a fixed colour.
+
+The built-in themes are in `src/utils/themePresets.ts`, each with its family and its font. `themePresets.spec.ts` checks that text stays readable on every surface (4.5:1, borders and accents 3:1); what falls short in older themes is listed there by name. The fonts (`src/utils/themeFonts.ts`, `src/assets/scss/base/_fonts.scss`) come from [Fontsource](https://fontsource.org/) and are part of the app. Styles name them through `$fontRegular`, `$fontSemiBold`, `$fontBold` and `$fontBlack`, which are CSS variables a theme sets. There is one font family per weight, so `font-weight` does nothing. After adding a font, run `node scripts/font-licenses.mjs`; it writes the licenses the app ships in `public/font-licenses.txt`.
 
 ## Dialogs and what floats
 

@@ -142,7 +142,7 @@ const listen = createListen(teardown)
 
 // The parts of the main window that have a file of their own. Created here,
 // during setup; each is started from `onMounted` once its turn has come.
-const { applyProjectTheme, listenToThemeCreator } = useAppTheme()
+const { applyProjectTheme, followProjectTheme, listenToThemeCreator } = useAppTheme()
 const { openStartupProject } = useProjectBoot()
 const folderSync = useFolderSync()
 const midi = useMidi()
@@ -586,6 +586,7 @@ onMounted(async () => {
   watchFileDrop(teardown)
   await hotkeys.start(teardown, listen)
   watchSaves()
+  teardown.add(followProjectTheme())
   await remoteControl.start(teardown, listen)
   await folderSync.start(teardown, listen)
   void midi.start(teardown, listen)

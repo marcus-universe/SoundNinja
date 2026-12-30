@@ -89,6 +89,18 @@ check_no_bundled_wayland() {
   fi
 }
 
+# Stem separation and Moonshine voice search do nothing without it.
+check_onnxruntime() {
+  local root="$1"
+  local lib
+  lib="$(find "$root" -path '*/onnxruntime/libonnxruntime.so' | head -n1)"
+  if [[ -z "$lib" ]]; then
+    echo "::error::package has no ONNX Runtime"
+    exit 1
+  fi
+  ldd_native "$lib"
+}
+
 case "$KIND" in
   linux-x64)
     check_deb_meta "$OUT/soundninja-linux-amd64.deb" amd64
@@ -97,11 +109,13 @@ case "$KIND" in
     bin="$(find_bin "$tmp")"
     file "$bin"
     ldd_native "$bin"
+    check_onnxruntime "$tmp"
     chmod +x "$OUT/soundninja-linux-amd64.AppImage"
     extract_dir="$(mktemp -d)"
     pushd "$extract_dir" >/dev/null
     "$OUT/soundninja-linux-amd64.AppImage" --appimage-extract >/dev/null
     check_no_bundled_wayland "$extract_dir/squashfs-root"
+    check_onnxruntime "$extract_dir/squashfs-root"
     img_bin="$(find_bin "$extract_dir/squashfs-root")"
     smoke_gui "$img_bin"
     popd >/dev/null
@@ -120,11 +134,13 @@ case "$KIND" in
       exit 1
     }
     ldd_native "$bin"
+    check_onnxruntime "$tmp"
     chmod +x "$OUT/soundninja-linux-arm64.AppImage"
     extract_dir="$(mktemp -d)"
     pushd "$extract_dir" >/dev/null
     "$OUT/soundninja-linux-arm64.AppImage" --appimage-extract >/dev/null
     check_no_bundled_wayland "$extract_dir/squashfs-root"
+    check_onnxruntime "$extract_dir/squashfs-root"
     img_bin="$(find_bin "$extract_dir/squashfs-root")"
     smoke_gui "$img_bin"
     popd >/dev/null

@@ -1,7 +1,8 @@
 // Flat (dark-only) theme token model. Settings keys map 1:1 to CSS variables.
 // Legacy light/dark pair CSS is still readable via parseThemeCss().
 
-import { hexToRgb, readableTextColor } from '~/utils/contrast'
+import { hexToRgb, readableOr, readableTextColor } from '~/utils/contrast'
+import { DEFAULT_FONT, FONT_VARS, fontVars, type ThemeFontId } from '~/utils/themeFonts'
 
 /**
  * The colors of the default theme, used wherever a theme or a project leaves
@@ -70,10 +71,12 @@ export const GIF_OVERLAY_DEFAULTS: ThemeGifOverlay = {
 export const THEME_INLINE_VARS = [
   ...Object.values(TOKEN_CSS_VARS),
   '--color-text',
+  '--tab-text-active',
   '--gif-overlay',
   '--gif-overlay-hover',
   '--title-chip-pad-x',
   '--title-chip-pad-y',
+  ...FONT_VARS,
 ]
 
 /** Lighten a #rrggbb hex by `amount` (0–1). Falls back to input on parse fail. */
@@ -180,10 +183,11 @@ export function resolveThemeTokens(
   }
 }
 
-/** Apply resolved tokens as inline CSS vars on <html>. */
+/** Apply resolved tokens and the theme's font as inline CSS vars on <html>. */
 export function applyThemeTokens(
   settings: Record<string, unknown> | undefined | null,
-  overlay?: Partial<ThemeGifOverlay>
+  overlay?: Partial<ThemeGifOverlay>,
+  font: ThemeFontId = DEFAULT_FONT
 ): void {
   if (typeof document === 'undefined') return
   const tokens = resolveThemeTokens(settings)
@@ -196,10 +200,13 @@ export function applyThemeTokens(
     '--color-text',
     readableTextColor(tokens.bg, '#eeeeee', '#222831')
   )
+  // The open tab is filled with the color of its border.
+  root.style.setProperty('--tab-text-active', readableOr(tokens.tabText, tokens.tabBorder))
   const idle = overlay?.gifOverlay ?? GIF_OVERLAY_DEFAULTS.gifOverlay
   const hover = overlay?.gifOverlayHover ?? GIF_OVERLAY_DEFAULTS.gifOverlayHover
   root.style.setProperty('--gif-overlay', String(idle))
   root.style.setProperty('--gif-overlay-hover', String(hover))
+  for (const [name, value] of Object.entries(fontVars(font))) root.style.setProperty(name, value)
 }
 
 /** Build a SoundNinja theme CSS file from flat tokens (+ optional layout extras). */
@@ -212,7 +219,8 @@ export function buildThemeCss(
     ([key, cssVar]) => `  ${cssVar}: ${tokens[key as ThemeTokenKey]};`
   )
   lines.push(
-    `  --color-text: ${readableTextColor(tokens.bg, '#eeeeee', '#222831')};`
+    `  --color-text: ${readableTextColor(tokens.bg, '#eeeeee', '#222831')};`,
+    `  --tab-text-active: ${readableOr(tokens.tabText, tokens.tabBorder)};`
   )
   for (const [cssVar, value] of Object.entries(extras)) {
     lines.push(`  ${cssVar}: ${value};`)

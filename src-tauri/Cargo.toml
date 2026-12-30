@@ -22,7 +22,7 @@ stems = ["dep:ort", "dep:rustfft", "dep:realfft"]
 # compiles C++ and needs cmake. The model is never part of the app; the user
 # downloads it in the settings. Enable with:
 #   cargo tauri build --features speech
-speech = ["dep:whisper-rs"]
+speech = ["dep:whisper-rs", "dep:ort"]
 
 [build-dependencies]
 tauri-build = { version = "2.8.0", features = [] }

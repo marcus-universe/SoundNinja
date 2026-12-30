@@ -7,6 +7,7 @@
  * the tag's `:root` rule, so a CSS theme only shows once they are cleared,
  * and the color model only once the tag is gone.
  */
+import { FONT_VARS } from '~/utils/themeFonts'
 import {
   buildThemeCss,
   parseThemeCss,
@@ -24,6 +25,7 @@ export const THEME_STYLE_ID = 'sn-custom-theme'
  * Creator is handed their current values when it opens.
  */
 export const THEME_LAYOUT_VARS = [
+  ...FONT_VARS,
   '--font-btn',
   '--font-tab',
   '--font-size-btn',
