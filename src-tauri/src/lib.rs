@@ -22,6 +22,7 @@ pub mod httpx;
 mod lan;
 pub mod menu;
 pub mod midi;
+mod model_setup;
 pub mod modelfile;
 #[cfg(any(feature = "stems", feature = "speech"))]
 pub mod onnx;
@@ -183,6 +184,10 @@ fn shutdown(app: &tauri::AppHandle) {
 /// audio thread, the menu, every command the frontend may call, and the
 /// orderly shutdown. Called by `main.rs`.
 pub fn run() {
+    // The Windows installer starts the app this way, without a window.
+    if let Some(code) = model_setup::run_from_args() {
+        std::process::exit(code);
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())

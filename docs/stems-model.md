@@ -2,7 +2,7 @@
 
 SoundNinja’s Record Editor can keep **vocals** or **music** (mix − vocals) using AI stem separation.
 
-The model is **not bundled** with the app. It is a third-party ONNX model (~**158 MB**) downloaded on first use (or when the Windows installer checkbox / first-run prompt is accepted).
+The model is **not bundled** with the app. It is a third-party ONNX model (~**158 MB**) downloaded on first use (or by the Windows installer when its box is ticked, or from the first-run prompt).
 
 ## Model details
 
@@ -46,13 +46,13 @@ Direct file: `bs_roformer_ep317_sdr12.9755_quantized_uint8.onnx`
 
 ### Windows installer checkbox
 
-The NSIS installer shows a page:
+The page "Add AI models?" lists this model and the ones for voice search, each with its size, license and Hugging Face page. Default: **unchecked**.
 
-> Download the AI stem separation model on first launch (~158 MB)
+What is ticked is downloaded right after the app is installed, with a progress bar and a button to skip. The installer runs `soundninja --install-models` for it, so the files are the pinned ones the app itself downloads, checked against the same SHA-256 (see [development.md](./development.md#windows-installer)).
 
-Default: **checked**. This only writes  
+When the model was ticked but the download failed or was skipped, the installer writes  
 `HKCU\Software\com.soundninja.dev\WantStemsModel = 1`  
-— the download happens inside the app (resumable, with progress UI).
+and the app offers the download again on its first start. Silent installs (`/S`, `/P`) and updates download nothing and leave that value alone.
 
 ### Linux / macOS first-run prompt
 
@@ -93,7 +93,7 @@ Exact base follows Tauri `app_data_dir` / portable-first layout in `paths.rs`.
 | Problem | What to do |
 | --- | --- |
 | “Stem engine not compiled” / dialog says engine missing | Rebuild with `npm run tauri:serve:stems` after updating VS/MSVC. |
-| Stems button missing on Windows/Linux | Install via **Settings → Stem Separation**, or reinstall with the checkbox enabled. |
+| Stems button missing on Windows/Linux | Install via **Settings → Stem Separation**, or run the installer again and tick the model. |
 | Download stuck / fails | Check network, disk space, firewall; retry from Settings. |
 | Missing `onnxruntime.dll` / `.so` next to the exe | Rebuild with `--features stems` so `copy-dylibs` stages the runtime. |
 | Separation slow | uint8 dynamic quantization runs on **CPU** EP; first run warms ORT. |

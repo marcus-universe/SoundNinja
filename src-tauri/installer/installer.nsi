@@ -19,20 +19,22 @@ ManifestDPIAwareness PerMonitorV2
 !addplugindir "{{signed_plugins_path}}"
 {{/if}}
 
-; Always-dark installer to match the app. Must be set before MUI2.nsh
-; or MUI bakes in the default white background.
+; Always dark, like the app. Must be set before MUI2.nsh, or MUI bakes in the
+; default white background. The rest of the look is in ui.nsh.
 !define MUI_BGCOLOR "222831"
 !define MUI_TEXTCOLOR "EEEEEE"
-!define MUI_HEADER_TRANSPARENT_TEXT
-!define MUI_LICENSEPAGE_BGCOLOR "222831"
-!define MUI_DIRECTORYPAGE_BGCOLOR "222831"
-!define MUI_INSTFILESPAGE_COLORS "EEEEEE 222831"
+!define MUI_LICENSEPAGE_BGCOLOR "1B2028"
+!define MUI_INSTFILESPAGE_COLORS "EEEEEE 1B2028"
+!define MUI_CUSTOMFUNCTION_GUIINIT UiInit
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.UiInit
 !include MUI2.nsh
 !include FileFunc.nsh
 !include x64.nsh
 !include WordFunc.nsh
+!include TextFunc.nsh
 !include nsDialogs.nsh
 !include LogicLib.nsh
+!include WinVer.nsh
 !include "utils.nsh"
 !include "FileAssociation.nsh"
 !include "Win\COM.nsh"
@@ -58,10 +60,11 @@ ${StrLoc}
 !define INSTALLMODE "{{install_mode}}"
 !define LICENSE "{{license}}"
 !define INSTALLERICON "{{installer_icon}}"
+; The only way to learn where this template lies: Tauri copies it elsewhere
+; before it runs makensis, but passes on where the picture is.
 !define SIDEBARIMAGE "{{sidebar_image}}"
-!define HEADERIMAGE "{{header_image}}"
+!searchparse "${SIDEBARIMAGE}" "" INSTALLERDIR "rail-top-100.bmp"
 !define UNINSTALLERICON "{{uninstaller_icon}}"
-!define UNINSTALLERHEADERIMAGE "{{uninstaller_header_image}}"
 !define MAINBINARYNAME "{{main_binary_name}}"
 !define MAINBINARYSRCPATH "{{main_binary_path}}"
 !define BUNDLEID "{{bundle_id}}"
@@ -91,18 +94,11 @@ Var UpdateMode
 Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
-Var StemsDialog
-Var StemsCheckbox
-Var StemsCheckboxState
-Var LangDialog
-Var LangCombo
 Var LangChoice
 ; Tauri's language files name these in their texts
 Var ExistingVersionKind
 Var Webview2DownloadResult
 Var Webview2InstallExitCode
-Var DarkAllowWindow
-Var DarkSetPref
 
 Name "${PRODUCTNAME}"
 BrandingText "${PRODUCTNAME} ${VERSION}"
@@ -160,30 +156,6 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
  !define MUI_ICON "${INSTALLERICON}"
 !endif
 
-; Installer sidebar image
-!if "${SIDEBARIMAGE}" != ""
- !define MUI_WELCOMEFINISHPAGE_BITMAP "${SIDEBARIMAGE}"
- !define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH AspectFitHeight
-!endif
-
-; Enable header images for installer and uninstaller pages when either image is configured.
-!if "${HEADERIMAGE}" != ""
- !define MUI_HEADERIMAGE
-!else if "${UNINSTALLERHEADERIMAGE}" != ""
- !define MUI_HEADERIMAGE
-!endif
-
-; Installer header image
-!if "${HEADERIMAGE}" != ""
- !define MUI_HEADERIMAGE_BITMAP "${HEADERIMAGE}"
- !define MUI_HEADERIMAGE_BITMAP_NOSTRETCH
-!endif
-
-; Uninstaller header image
-!if "${UNINSTALLERHEADERIMAGE}" != ""
- !define MUI_HEADERIMAGE_UNBITMAP "${UNINSTALLERHEADERIMAGE}"
-!endif
-
 ; Uninstaller icon
 !if "${UNINSTALLERICON}" != ""
  !define MUI_UNICON "${UNINSTALLERICON}"
@@ -194,249 +166,10 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_LANGDLL_REGISTRY_KEY "${MANUPRODUCTKEY}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
 
-; Win10+ dark mode (uxtheme ordinals). Must run before any UI.
-; 135 = SetPreferredAppMode / AllowDarkModeForApp, 133 = AllowDarkModeForWindow, 136 = FlushMenuThemes.
-!define /ifndef WM_THEMECHANGED 0x031A
+AutoCloseWindow true
 
-!macro InitWin32DarkModeImpl
- Push $0
- Push $1
- StrCpy $DarkAllowWindow 0
- StrCpy $DarkSetPref 0
- System::Call 'kernel32::GetModuleHandle(t "uxtheme.dll") p.r0'
- ${If} $0 == 0
-  System::Call 'kernel32::LoadLibrary(t "uxtheme.dll") p.r0'
- ${EndIf}
- ${If} $0 != 0
-  System::Call 'kernel32::GetProcAddress(p r0, p 135) p.r1'
-  StrCpy $DarkSetPref $1
-  System::Call 'kernel32::GetProcAddress(p r0, p 133) p.r1'
-  StrCpy $DarkAllowWindow $1
-  ${If} $DarkSetPref != 0
-   StrCpy $1 $DarkSetPref
-   System::Call '::$1(i 2)'
-  ${EndIf}
-  System::Call 'kernel32::GetProcAddress(p r0, p 136) p.r1'
-  ${If} $1 != 0
-   System::Call '::$1()'
-  ${EndIf}
- ${EndIf}
- Pop $1
- Pop $0
-!macroend
-
-!macro AllowDarkModeForHwnd HWND
- Push $8
- StrCpy $8 $DarkAllowWindow
- ${If} $8 != 0
-  ${If} ${HWND} != 0
-   System::Call '::$8(p ${HWND}, i 1)'
-  ${EndIf}
- ${EndIf}
- Pop $8
-!macroend
-
-; Push buttons: Explorer dark theme. Checkbox / radio / groupbox: strip
-; visual styles so SetCtlColors can paint light text (theme leaves it black).
-!macro DarkenButtonHwnd HWND
- Push $7
- Push $8
- Push $9
- StrCpy $9 ${HWND}
- ${If} $9 != 0
-  System::Call 'user32::GetWindowLong(p r9, i -16) i .r7'
-  IntOp $7 $7 & 0xF
-  ${If} $7 <= 1
-   StrCpy $8 $DarkAllowWindow
-   ${If} $8 != 0
-    System::Call '::$8(p r9, i 1)'
-   ${EndIf}
-   System::Call 'uxtheme::SetWindowTheme(p r9, w "Explorer", p 0)'
-   SendMessage $9 ${WM_THEMECHANGED} 0 0
-  ${Else}
-   System::Call 'uxtheme::SetWindowTheme(p r9, w " ", w " ")'
-   SetCtlColors $9 "EEEEEE" "222831"
-  ${EndIf}
- ${EndIf}
- Pop $9
- Pop $8
- Pop $7
-!macroend
-
-!macro DarkenEditHwnd HWND
- Push $8
- Push $9
- StrCpy $9 ${HWND}
- ${If} $9 != 0
-  StrCpy $8 $DarkAllowWindow
-  ${If} $8 != 0
-   System::Call '::$8(p r9, i 1)'
-  ${EndIf}
-  System::Call 'uxtheme::SetWindowTheme(p r9, w "CFD", p 0)'
-  SendMessage $9 ${WM_THEMECHANGED} 0 0
-  SetCtlColors $9 "EEEEEE" "222831"
- ${EndIf}
- Pop $9
- Pop $8
-!macroend
-
-; ComboBox + inner Edit + dropped list (COMBOBOXINFO, 40 bytes on 32-bit NSIS).
-!macro DarkenCombo HWND
- Push $0
- Push $1
- Push $7
- Push $8
- Push $9
- StrCpy $9 ${HWND}
- ${If} $9 != 0
-  StrCpy $8 $DarkAllowWindow
-  ${If} $8 != 0
-   System::Call '::$8(p r9, i 1)'
-  ${EndIf}
-  System::Call 'uxtheme::SetWindowTheme(p r9, w "CFD", p 0)'
-  SendMessage $9 ${WM_THEMECHANGED} 0 0
-  System::Alloc 40
-  Pop $0
-  System::Call '*$0(i 40)'
-  System::Call 'user32::GetComboBoxInfo(p r9, p r0) i.r1'
-  ${If} $1 != 0
-   System::Call '*$0(i,i,i,i,i,i,i,i,i,i,p,p.r7,p.r8)'
-   ${If} $7 != 0
-    StrCpy $1 $DarkAllowWindow
-    ${If} $1 != 0
-     System::Call '::$1(p r7, i 1)'
-    ${EndIf}
-    System::Call 'uxtheme::SetWindowTheme(p r7, w "CFD", p 0)'
-    SendMessage $7 ${WM_THEMECHANGED} 0 0
-    SetCtlColors $7 "EEEEEE" "222831"
-   ${EndIf}
-   ${If} $8 != 0
-    StrCpy $1 $DarkAllowWindow
-    ${If} $1 != 0
-     System::Call '::$1(p r8, i 1)'
-    ${EndIf}
-    System::Call 'uxtheme::SetWindowTheme(p r8, w "CFD", p 0)'
-    SendMessage $8 ${WM_THEMECHANGED} 0 0
-    SetCtlColors $8 "EEEEEE" "222831"
-   ${EndIf}
-  ${EndIf}
-  System::Free $0
- ${EndIf}
- Pop $9
- Pop $8
- Pop $7
- Pop $1
- Pop $0
-!macroend
-
-!macro DarkenHwnd HWND
- Push $5
- Push $9
- StrCpy $9 ${HWND}
- ${If} $9 != 0
-  System::Call 'user32::GetClassName(p r9, t .r5, i 64)'
-  ${If} $5 == "Button"
-   !insertmacro DarkenButtonHwnd $9
-  ${ElseIf} $5 == "ComboBox"
-   !insertmacro DarkenCombo $9
-  ${ElseIf} $5 == "Edit"
-   !insertmacro DarkenEditHwnd $9
-  ${Else}
-   SetCtlColors $9 "EEEEEE" "222831"
-  ${EndIf}
- ${EndIf}
- Pop $9
- Pop $5
-!macroend
-
-!macro DarkenNavButton ID
- Push $1
- GetDlgItem $1 $HWNDPARENT ${ID}
- ${If} $1 != 0
-  !insertmacro DarkenButtonHwnd $1
- ${EndIf}
- Pop $1
-!macroend
-
-; Recolor every child except SS_BITMAP (sidebar/header art).
-!macro DarkenChildWindows PARENT
- Push $2
- Push $3
- Push $5
- Push $6
- StrCpy $2 ${PARENT}
- ${If} $2 != 0
-  System::Call 'user32::GetWindow(p r2, i 5) p .r3'
-  ${While} $3 != 0
-   System::Call 'user32::GetClassName(p r3, t .r5, i 64)'
-   System::Call 'user32::GetWindowLong(p r3, i -16) i .r6'
-   IntOp $6 $6 & 0xF
-   ${If} $6 != 14
-    ${If} $5 == "Button"
-     !insertmacro DarkenButtonHwnd $3
-    ${ElseIf} $5 == "ComboBox"
-     !insertmacro DarkenCombo $3
-    ${ElseIf} $5 == "Edit"
-     !insertmacro DarkenEditHwnd $3
-    ${Else}
-     SetCtlColors $3 "EEEEEE" "222831"
-    ${EndIf}
-   ${EndIf}
-   System::Call 'user32::GetWindow(p r3, i 2) p .r3'
-  ${EndWhile}
- ${EndIf}
- Pop $6
- Pop $5
- Pop $3
- Pop $2
-!macroend
-
-!macro ApplyDarkUiImpl
- SetCtlColors $HWNDPARENT "EEEEEE" "222831"
- ; Dark titlebar (20 = Win10 20H1+, 19 = older 1809 builds)
- System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 20, *i 1, i 4)'
- System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 19, *i 1, i 4)'
- !insertmacro AllowDarkModeForHwnd $HWNDPARENT
-
- FindWindow $0 "#32770" "" $HWNDPARENT
- SetCtlColors $0 "EEEEEE" "222831"
- !insertmacro AllowDarkModeForHwnd $0
- !insertmacro DarkenChildWindows $HWNDPARENT
- !insertmacro DarkenChildWindows $0
-
- GetDlgItem $1 $HWNDPARENT 1034
- SetCtlColors $1 "EEEEEE" "222831"
- GetDlgItem $1 $HWNDPARENT 1037
- SetCtlColors $1 "EEEEEE" "222831"
- GetDlgItem $1 $HWNDPARENT 1038
- SetCtlColors $1 "EEEEEE" "222831"
- GetDlgItem $1 $HWNDPARENT 1028
- SetCtlColors $1 "EEEEEE" "222831"
-
- ; Classic InstallOptions welcome IDs (no-op on nsDialogs MUI2)
- GetDlgItem $1 $HWNDPARENT 1201
- SetCtlColors $1 "EEEEEE" "222831"
- GetDlgItem $1 $HWNDPARENT 1202
- SetCtlColors $1 "EEEEEE" "222831"
- ${If} $0 != 0
-  GetDlgItem $1 $0 1201
-  SetCtlColors $1 "EEEEEE" "222831"
-  GetDlgItem $1 $0 1202
-  SetCtlColors $1 "EEEEEE" "222831"
- ${EndIf}
-
- ; Next / Cancel / Back
- !insertmacro DarkenNavButton 1
- !insertmacro DarkenNavButton 2
- !insertmacro DarkenNavButton 3
-!macroend
-
-Function ApplyDarkUi
- !insertmacro ApplyDarkUiImpl
-FunctionEnd
-Function un.ApplyDarkUi
- !insertmacro ApplyDarkUiImpl
-FunctionEnd
+!include /CHARSET=UTF8 "${INSTALLERDIR}ui.nsh"
+!include /CHARSET=UTF8 "${INSTALLERDIR}models.nsh"
 
 !macro StripOuterQuotes VAR
  Push $7
@@ -498,54 +231,102 @@ Function ResolveOldInstallDir
 FunctionEnd
 
 ; Installer pages, must be ordered as they appear
-; 1. Welcome Page
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeShow
-!insertmacro MUI_PAGE_WELCOME
+; 1. Welcome, with the language of the app
+Page custom WelcomePage WelcomeLeave
 
-Function WelcomeShow
- Call ApplyDarkUi
- Push $0
- Push $1
- Push $9
- StrCpy $1 0
- ; MUI2 nsDialogs handle (declared by MUI_PAGE_WELCOME above)
- StrCpy $1 $mui.WelcomePage.Text
- ${If} $1 == 0
-  FindWindow $0 "#32770" "" $HWNDPARENT
-  GetDlgItem $1 $0 1202
+Var Lang1
+Var Lang2
+Var Lang3
+Var Lang4
+Var Lang5
+Var Lang6
+
+!macro LangChoice OUT GROUP X Y CODE NAME
+ !define /redef /math LABEL_X ${X} + 24
+ ${Choice} ${OUT} 9 ${GROUP} ${X} ${Y} "${C_BG}" "${NAME}"
+ ${Text} $0 ${LABEL_X} ${Y} 180 24 "${C_TEXT}" "${C_BG}" "${NAME}"
+ ${Belongs} $0 ${OUT}
+ ${If} $LangChoice == "${CODE}"
+  ${NSD_Check} ${OUT}
  ${EndIf}
- ${If} $1 == 0
-  GetDlgItem $1 $HWNDPARENT 1202
+!macroend
+
+Function WelcomePage
+ ${If} $PassiveMode = 1
+ ${OrIf} ${Silent}
+  Abort
  ${EndIf}
- ${If} $1 != 0
-  System::Call 'user32::GetWindowText(p r1, t .r0, i ${NSIS_MAX_STRLEN})'
-  ${StrLoc} $9 $0 "$(installingVersion)" ">"
-  ${If} $9 == ""
-   StrCpy $0 "$0$\r$\n$\r$\n$(installingVersion)"
-   SendMessage $1 ${WM_SETTEXT} 0 "STR:$0"
+ ${Title} "$(welcomeTitle)" "$(welcomeSub)"
+ ${Step} 1
+ ${PageBegin}
+ ${Text} $0 0 4 ${PAGE_W} 40 "${C_TEXT}" "${C_BG}" "$(welcomeText)"
+ ${Text} $0 0 64 ${PAGE_W} 20 "${C_TEXT}" "${C_BG}" "$(welcomeLanguage)"
+ ${Font} $0 $FontBold
+ ${Text} $0 0 84 ${PAGE_W} 20 "${C_MUTED}" "${C_BG}" "$(welcomeLanguageHint)"
+ !insertmacro LangChoice $Lang1 ${WS_GROUP} 10 118 "en" "English"
+ !insertmacro LangChoice $Lang2 0 10 150 "de" "Deutsch"
+ !insertmacro LangChoice $Lang3 0 10 182 "es" "Español"
+ !insertmacro LangChoice $Lang4 0 244 118 "fr" "Français"
+ !insertmacro LangChoice $Lang5 0 244 150 "ja" "日本語"
+ !insertmacro LangChoice $Lang6 0 244 182 "zh-Hans" "简体中文"
+ ${Nav} "" "$(uiNext)" "$(uiCancel)"
+ ${PageShow}
+FunctionEnd
+
+Function WelcomeLeave
+ !macro LangRead BOX CODE
+  ${NSD_GetState} ${BOX} $0
+  ${If} $0 = ${BST_CHECKED}
+   StrCpy $LangChoice "${CODE}"
   ${EndIf}
-  SetCtlColors $1 "EEEEEE" "222831"
- ${EndIf}
- ${If} $mui.WelcomePage.Title != 0
-  SetCtlColors $mui.WelcomePage.Title "EEEEEE" "222831"
- ${EndIf}
- Pop $9
- Pop $1
- Pop $0
+ !macroend
+ !insertmacro LangRead $Lang1 "en"
+ !insertmacro LangRead $Lang2 "de"
+ !insertmacro LangRead $Lang3 "es"
+ !insertmacro LangRead $Lang4 "fr"
+ !insertmacro LangRead $Lang5 "ja"
+ !insertmacro LangRead $Lang6 "zh-Hans"
+ ${PageEnd}
 FunctionEnd
 
 ; 2. License Page (if defined)
 !if "${LICENSE}" != ""
  !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
- !define MUI_PAGE_CUSTOMFUNCTION_SHOW ApplyDarkUi
+ !define MUI_PAGE_CUSTOMFUNCTION_SHOW LicenseShow
+ !define MUI_LICENSEPAGE_TEXT_BOTTOM "$(licenseEnd)"
  !insertmacro MUI_PAGE_LICENSE "${LICENSE}"
+
+Function LicenseShow
+ Call PageOfNsis
+ GetDlgItem $0 $HWNDPARENT 1037
+ System::Call 'user32::GetWindowText(p r0, t.r1, i 200)'
+ ${Title} "$1" "$(licenseSub)"
+ ${Step} 2
+ GetDlgItem $0 $Dialog 1040 ; Press Page Down
+ ShowWindow $0 ${SW_HIDE}
+ GetDlgItem $0 $Dialog 1006
+ ${Place} $0 0 330 ${PAGE_W} 40
+ GetDlgItem $0 $Dialog 1000
+ ${Dark} $0
+ ${Flat} $0
+ ${Place} $0 0 0 ${PAGE_W} 320
+ ; The text would be black and its links blue. CHARFORMAT2 for all of it:
+ ; colour, 8 points, no links, and a font in which the columns line up.
+ System::Call 'user32::SendMessage(p r0, i 0x45B, p 0, p 0)' ; EM_AUTOURLDETECT
+ System::Alloc 116
+ Pop $1
+ System::Call '*$1(i 116, i 0xE0000024, i 0, i 160, i 0, i 0x00EEEEEE, &i1 1, &i1 0, &w32 "Consolas")'
+ System::Call 'user32::SendMessage(p r0, i 0x444, p 4, p r1)' ; EM_SETCHARFORMAT, SCF_ALL
+ System::Free $1
+ SendMessage $0 0xD3 3 0x000A000A ; EM_SETMARGINS
+ ${Nav} "$(uiBack)" "$(uiAgree)" "$(uiCancel)"
+FunctionEnd
 !endif
 
 ; 3. Install mode (if it is set to `both`)
 !if "${INSTALLMODE}" == "both"
  !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
- !define MUI_PAGE_CUSTOMFUNCTION_SHOW ApplyDarkUi
+ !define MUI_PAGE_CUSTOMFUNCTION_SHOW PageOfNsis
  !insertmacro MULTIUSER_PAGE_INSTALLMODE
 !endif
 
@@ -605,13 +386,13 @@ Function PageReinstall
  StrCpy $R1 "$(alreadyInstalledLong)"
  StrCpy $R2 "$(addOrReinstall)"
  StrCpy $R3 "$(uninstallApp)"
- !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
+ ${Title} "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
  ; Upgrading
  ${ElseIf} $R0 = 1
  StrCpy $R1 "$(olderOrUnknownVersionInstalled)"
  StrCpy $R2 "$(uninstallBeforeInstalling)"
  StrCpy $R3 "$(dontUninstall)"
- !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseHowToInstall)"
+ ${Title} "$(alreadyInstalled)" "$(chooseHowToInstall)"
  ; Downgrading
  ${ElseIf} $R0 = -1
  StrCpy $R1 "$(newerVersionInstalled)"
@@ -621,7 +402,7 @@ Function PageReinstall
  !else
  StrCpy $R3 "$(dontUninstallDowngrade)"
  !endif
- !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseHowToInstall)"
+ ${Title} "$(alreadyInstalled)" "$(chooseHowToInstall)"
  ${Else}
  Abort
  ${EndIf}
@@ -635,23 +416,21 @@ Function PageReinstall
  ${If} $PassiveMode = 1
  Call PageLeaveReinstall
  ${Else}
- nsDialogs::Create 1018
- Pop $R4
- ${IfThen} $(^RTL) = 1 ${|} nsDialogs::SetRTL $(^RTL) ${|}
+ ${Step} 3
+ ${PageBegin}
+ StrCpy $R4 $Dialog
+ ${Text} $R5 0 4 ${PAGE_W} 60 "${C_TEXT}" "${C_BG}" "$R1"
 
- ${NSD_CreateLabel} 0 0 100% 24u $R1
- Pop $R1
- SetCtlColors $R4 "EEEEEE" "222831"
- SetCtlColors $R1 "EEEEEE" "222831"
-
- ${NSD_CreateRadioButton} 30u 50u -30u 8u $R2
- Pop $R2
- !insertmacro DarkenHwnd $R2
+ StrCpy $R1 $R2
+ ${Choice} $R2 9 ${WS_GROUP} 10 80 "${C_BG}" "$R1"
+ ${Text} $R5 34 80 440 36 "${C_TEXT}" "${C_BG}" "$R1"
+ ${Belongs} $R5 $R2
  ${NSD_OnClick} $R2 PageReinstallUpdateSelection
 
- ${NSD_CreateRadioButton} 30u 70u -30u 8u $R3
- Pop $R3
- !insertmacro DarkenHwnd $R3
+ StrCpy $R1 $R3
+ ${Choice} $R3 9 0 10 124 "${C_BG}" "$R1"
+ ${Text} $R5 34 124 440 36 "${C_TEXT}" "${C_BG}" "$R1"
+ ${Belongs} $R5 $R3
  ; Disable this radio button if downgrading and downgrades are disabled
  !if "${ALLOWDOWNGRADES}" == "false"
  ${IfThen} $R0 = -1 ${|} EnableWindow $R3 0 ${|}
@@ -668,8 +447,8 @@ Function PageReinstall
  ${EndIf}
 
  ${NSD_SetFocus} $R2
- Call ApplyDarkUi
- nsDialogs::Show
+ ${Nav} "$(uiBack)" "$(uiNext)" "$(uiCancel)"
+ ${PageShow}
  ${EndIf}
 FunctionEnd
 Function PageReinstallUpdateSelection
@@ -682,6 +461,7 @@ Function PageReinstallUpdateSelection
 FunctionEnd
 Function PageLeaveReinstall
  ${NSD_GetState} $R2 $R1
+ ${PageEnd}
 
  ; If migrating from Wix, always uninstall
  ${If} $WixMode = 1
@@ -799,106 +579,38 @@ FunctionEnd
 
 ; 5. Choose install directory page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW ApplyDarkUi
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW DirectoryShow
+!define MUI_DIRECTORYPAGE_TEXT_TOP "$(folderText)"
 !insertmacro MUI_PAGE_DIRECTORY
 
-; 5a. Default app language
-Page custom LangPageCreate LangPageLeave
-
-Function LangPageCreate
- ${If} $PassiveMode = 1
- ${OrIf} ${Silent}
- Abort
- ${EndIf}
- !insertmacro MUI_HEADER_TEXT "Language" "Choose the default language for Sound Ninja"
- nsDialogs::Create 1018
- Pop $LangDialog
- ${If} $LangDialog == error
- Abort
- ${EndIf}
- ${NSD_CreateLabel} 0 0 100% 28u "Select the language used when Sound Ninja first starts. You can change this later in Settings."
- Pop $0
- SetCtlColors $LangDialog "EEEEEE" "222831"
- SetCtlColors $0 "EEEEEE" "222831"
-
- ${NSD_CreateDropList} 0 40u 70% 12u ""
- Pop $LangCombo
- ${NSD_CB_AddString} $LangCombo "English"
- ${NSD_CB_AddString} $LangCombo "Deutsch"
- ${NSD_CB_AddString} $LangCombo "Español"
- ${NSD_CB_AddString} $LangCombo "Français"
- ${NSD_CB_AddString} $LangCombo "日本語"
- ${NSD_CB_AddString} $LangCombo "简体中文"
-
- ${If} $LangChoice == "de"
-  ${NSD_CB_SelectString} $LangCombo "Deutsch"
- ${ElseIf} $LangChoice == "es"
-  ${NSD_CB_SelectString} $LangCombo "Español"
- ${ElseIf} $LangChoice == "fr"
-  ${NSD_CB_SelectString} $LangCombo "Français"
- ${ElseIf} $LangChoice == "ja"
-  ${NSD_CB_SelectString} $LangCombo "日本語"
- ${ElseIf} $LangChoice == "zh-Hans"
-  ${NSD_CB_SelectString} $LangCombo "简体中文"
- ${Else}
-  ${NSD_CB_SelectString} $LangCombo "English"
- ${EndIf}
-
- !insertmacro DarkenCombo $LangCombo
- Call ApplyDarkUi
- nsDialogs::Show
+Function DirectoryShow
+ Call PageOfNsis
+ ${Title} "$(folderTitle)" "$(folderSub)"
+ ${Step} 3
+ GetDlgItem $0 $Dialog 1006
+ ${Place} $0 0 4 ${PAGE_W} 60
+ GetDlgItem $0 $Dialog 1020 ; the frame around the folder
+ ShowWindow $0 ${SW_HIDE}
+ GetDlgItem $0 $Dialog 1019
+ ${Flat} $0
+ SetCtlColors $0 "${C_TEXT}" "${C_RAIL}"
+ ${Place} $0 12 90 344 18
+ ; A field with a thin border, in place of the sunken one
+ ${Box} $1 $Dialog 1 81 366 34 "${C_RAIL}"
+ ${Box} $1 $Dialog 0 80 368 36 "7A8699"
+ GetDlgItem $0 $Dialog 1001
+ ${Place} $0 380 80 108 36
+ GetDlgItem $0 $Dialog 1023
+ SetCtlColors $0 "${C_MUTED}" "${C_BG}"
+ ${Place} $0 0 130 ${PAGE_W} 18
+ GetDlgItem $0 $Dialog 1024
+ SetCtlColors $0 "${C_MUTED}" "${C_BG}"
+ ${Place} $0 0 150 ${PAGE_W} 18
+ ${Nav} "$(uiBack)" "$(uiNext)" "$(uiCancel)"
 FunctionEnd
 
-Function LangPageLeave
- ${NSD_GetText} $LangCombo $0
- ${If} $0 == "Deutsch"
-  StrCpy $LangChoice "de"
- ${ElseIf} $0 == "Español"
-  StrCpy $LangChoice "es"
- ${ElseIf} $0 == "Français"
-  StrCpy $LangChoice "fr"
- ${ElseIf} $0 == "日本語"
-  StrCpy $LangChoice "ja"
- ${ElseIf} $0 == "简体中文"
-  StrCpy $LangChoice "zh-Hans"
- ${Else}
-  StrCpy $LangChoice "en"
- ${EndIf}
-FunctionEnd
-
-; 5b. Optional AI stem model download (on first app launch)
-Page custom StemsPageCreate StemsPageLeave
-
-Function StemsPageCreate
- ${If} $PassiveMode = 1
- ${OrIf} ${Silent}
- Abort ; skip page in silent/passive mode — default checked via $StemsCheckboxState
- ${EndIf}
- !insertmacro MUI_HEADER_TEXT "AI Stem Separation" "Optional model download on first launch"
- nsDialogs::Create 1018
- Pop $StemsDialog
- ${If} $StemsDialog == error
- Abort
- ${EndIf}
- ${NSD_CreateLabel} 0 0 100% 36u "Sound Ninja can separate vocals from music in the Record Editor using an AI model (BS-RoFormer, ~158 MB). The model is downloaded the first time you open the app — not during this install."
- Pop $0
- SetCtlColors $StemsDialog "EEEEEE" "222831"
- SetCtlColors $0 "EEEEEE" "222831"
-
- ${NSD_CreateCheckbox} 0 50u 100% 12u "Download the AI stem separation model on first launch (~158 MB)"
- Pop $StemsCheckbox
- !insertmacro DarkenHwnd $StemsCheckbox
- ; Default: checked
- ${NSD_Check} $StemsCheckbox
- StrCpy $StemsCheckboxState 1
-
- Call ApplyDarkUi
- nsDialogs::Show
-FunctionEnd
-
-Function StemsPageLeave
- ${NSD_GetState} $StemsCheckbox $StemsCheckboxState
-FunctionEnd
+; 5a. AI models to download with the installation
+Page custom ModelsPage ModelsLeave
 
 ; 6. Start menu shortcut page
 Var AppStartMenuFolder
@@ -908,35 +620,58 @@ Var AppStartMenuFolder
 !else
  !define MUI_PAGE_CUSTOMFUNCTION_PRE Skip
 !endif
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW ApplyDarkUi
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW PageOfNsis
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
-; 7. Installation page
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW ApplyDarkUi
+; 7. Installation page. Goes on by itself when all went well.
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW InstallPageShow
 !insertmacro MUI_PAGE_INSTFILES
 
-; 8. Finish page
-;
-; Don't auto jump to finish page after installation page,
-; because the installation page has useful info that can be used debug any issues with the installer.
-!define MUI_FINISHPAGE_NOAUTOCLOSE
-; Use show readme button in the finish page as a button create a desktop shortcut
-!define MUI_FINISHPAGE_SHOWREADME
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(createDesktop)"
-!define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateOrUpdateDesktopShortcut
-; Show run app after installation.
-!define MUI_FINISHPAGE_RUN
-!define MUI_FINISHPAGE_RUN_FUNCTION RunMainBinary
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
-!insertmacro MUI_PAGE_FINISH
+Function InstallPageShow
+ Call InstallShow
+ ${Title} "$(stepInstall)" "$(installSub)"
+ ${Step} 5
+FunctionEnd
 
-Function FinishShow
- Call ApplyDarkUi
- !insertmacro DarkenHwnd $mui.FinishPage.Title
- !insertmacro DarkenHwnd $mui.FinishPage.Text
- !insertmacro DarkenHwnd $mui.FinishPage.Run
- !insertmacro DarkenHwnd $mui.FinishPage.ShowReadme
+; 7a. Download of the models that were chosen
+Page custom LoadPage LoadLeave
+
+; 8. Finish page
+Page custom DonePage DoneLeave
+
+Var DoneRun
+Var DoneShortcut
+
+Function DonePage
+ ${If} $PassiveMode = 1
+ ${OrIf} ${Silent}
+  Abort
+ ${EndIf}
+ ${Title} "$(doneTitle)" "$(doneSub)"
+ ${Step} 6
+ ${PageBegin}
+ ${Choice} $DoneRun 3 0 10 8 "${C_BG}" "$(doneRun)"
+ ${Text} $0 34 8 440 24 "${C_TEXT}" "${C_BG}" "$(doneRun)"
+ ${Belongs} $0 $DoneRun
+ ${NSD_Check} $DoneRun
+ ${Choice} $DoneShortcut 3 0 10 42 "${C_BG}" "$(doneShortcut)"
+ ${Text} $0 34 42 440 24 "${C_TEXT}" "${C_BG}" "$(doneShortcut)"
+ ${Belongs} $0 $DoneShortcut
+ ${NSD_Check} $DoneShortcut
+ ${Nav} "" "$(uiFinish)" ""
+ ${PageShow}
+FunctionEnd
+
+Function DoneLeave
+ ${PageEnd}
+ ${NSD_GetState} $DoneShortcut $0
+ ${If} $0 = ${BST_CHECKED}
+  Call CreateOrUpdateDesktopShortcut
+ ${EndIf}
+ ${NSD_GetState} $DoneRun $0
+ ${If} $0 = ${BST_CHECKED}
+  Call RunMainBinary
+ ${EndIf}
 FunctionEnd
 
 Function RunMainBinary
@@ -947,49 +682,56 @@ FunctionEnd
 ; 1. Confirm uninstall page
 Var DeleteAppDataCheckbox
 Var DeleteAppDataCheckboxState
-!define /ifndef WS_EX_LAYOUTRTL 0x00400000
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ConfirmShow
-Function un.ConfirmShow ; Add add a `Delete app data` check box
- Call un.ApplyDarkUi
- ; $1 inner dialog HWND
- ; $2 window DPI
- ; $3 style
- ; $4 x
- ; $5 y
- ; $6 width
- ; $7 height
- FindWindow $1 "#32770" "" $HWNDPARENT ; Find inner dialog
- System::Call "user32::GetDpiForWindow(p r1) i .r2"
- ${If} $(^RTL) = 1
- StrCpy $3 "${__NSD_CheckBox_EXSTYLE} | ${WS_EX_LAYOUTRTL}"
- IntOp $4 50 * $2
- ${Else}
- StrCpy $3 "${__NSD_CheckBox_EXSTYLE}"
- IntOp $4 0 * $2
- ${EndIf}
- IntOp $5 100 * $2
- IntOp $6 400 * $2
- IntOp $7 25 * $2
- IntOp $4 $4 / 96
- IntOp $5 $5 / 96
- IntOp $6 $6 / 96
- IntOp $7 $7 / 96
- System::Call 'user32::CreateWindowEx(i r3, w "${__NSD_CheckBox_CLASS}", w "$(deleteAppData)", i ${__NSD_CheckBox_STYLE}, i r4, i r5, i r6, i r7, p r1, i0, i0, i0) i .s'
- Pop $DeleteAppDataCheckbox
- SendMessage $HWNDPARENT ${WM_GETFONT} 0 0 $1
- SendMessage $DeleteAppDataCheckbox ${WM_SETFONT} $1 1
- !insertmacro DarkenHwnd $DeleteAppDataCheckbox
-FunctionEnd
-!define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.ConfirmLeave
-Function un.ConfirmLeave
- SendMessage $DeleteAppDataCheckbox ${BM_GETCHECK} 0 0 $DeleteAppDataCheckboxState
-FunctionEnd
-!define MUI_PAGE_CUSTOMFUNCTION_PRE un.SkipIfPassive
-!insertmacro MUI_UNPAGE_CONFIRM
+UninstPage custom un.ConfirmPage un.ConfirmLeave
 
-; 2. Uninstalling Page
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ApplyDarkUi
+Function un.ConfirmPage
+ ${If} $PassiveMode = 1
+ ${OrIf} ${Silent}
+  Abort
+ ${EndIf}
+ ${Title} "$(unTitle)" "$(unSub)"
+ ${PageBegin}
+ ${Text} $0 0 4 ${PAGE_W} 20 "${C_TEXT}" "${C_BG}" "$(unFolder)"
+ ${Text} $0 0 26 ${PAGE_W} 36 "${C_MUTED}" "${C_BG}" "$INSTDIR"
+ ${Choice} $DeleteAppDataCheckbox 3 0 10 80 "${C_BG}" "$(unData)"
+ ${Text} $0 34 80 440 36 "${C_TEXT}" "${C_BG}" "$(unData)"
+ ${Belongs} $0 $DeleteAppDataCheckbox
+ ${Nav} "" "$(uiUninstall)" "$(uiCancel)"
+ ${PageShow}
+FunctionEnd
+
+Function un.ConfirmLeave
+ ${NSD_GetState} $DeleteAppDataCheckbox $DeleteAppDataCheckboxState
+ ${PageEnd}
+FunctionEnd
+
+; 2. Uninstalling Page. Goes on by itself when all went well.
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.RemoveShow
 !insertmacro MUI_UNPAGE_INSTFILES
+
+Function un.RemoveShow
+ Call un.InstallShow
+ ${Title} "$(unTitle)" "$(installSub)"
+FunctionEnd
+
+; 3. Done
+UninstPage custom un.DonePage un.DoneLeave
+
+Function un.DonePage
+ ${If} $PassiveMode = 1
+ ${OrIf} $UpdateMode = 1
+ ${OrIf} ${Silent}
+  Abort
+ ${EndIf}
+ ${Title} "$(unDone)" "$(unDoneSub)"
+ ${PageBegin}
+ ${Nav} "" "$(uiFinish)" ""
+ ${PageShow}
+FunctionEnd
+
+Function un.DoneLeave
+ ${PageEnd}
+FunctionEnd
 
 ;Languages
 {{#each languages}}
@@ -1000,37 +742,23 @@ FunctionEnd
  !include "{{this}}"
 {{/each}}
 
-!ifdef LANG_ENGLISH
- LangString installingVersion ${LANG_ENGLISH} "This will install ${PRODUCTNAME} ${VERSION}."
-!endif
-!ifdef LANG_GERMAN
- LangString installingVersion ${LANG_GERMAN} "Diese Installation richtet ${PRODUCTNAME} ${VERSION} ein."
-!endif
-!ifdef LANG_SPANISH
- LangString installingVersion ${LANG_SPANISH} "Se instalará ${PRODUCTNAME} ${VERSION}."
-!endif
-!ifdef LANG_FRENCH
- LangString installingVersion ${LANG_FRENCH} "Ceci installera ${PRODUCTNAME} ${VERSION}."
-!endif
-!ifdef LANG_JAPANESE
- LangString installingVersion ${LANG_JAPANESE} "${PRODUCTNAME} ${VERSION} をインストールします。"
-!endif
-!ifdef LANG_SIMPCHINESE
- LangString installingVersion ${LANG_SIMPCHINESE} "将安装 ${PRODUCTNAME} ${VERSION}。"
-!endif
-!ifdef LANG_TRADCHINESE
- LangString installingVersion ${LANG_TRADCHINESE} "將安裝 ${PRODUCTNAME} ${VERSION}。"
-!endif
-!ifdef LANG_SPANISHINTERNATIONAL
- LangString installingVersion ${LANG_SPANISHINTERNATIONAL} "Se instalará ${PRODUCTNAME} ${VERSION}."
-!endif
-; Fallback when current MUI language has no LangString
-LangString installingVersion 0 "This will install ${PRODUCTNAME} ${VERSION}."
+!include /CHARSET=UTF8 "${INSTALLERDIR}strings.nsh"
+; Segoe UI has no Japanese and Chinese letters of its own. One for each language:
+; a SetFont for all of them would win over these.
+SetFont /LANG=${LANG_ENGLISH} "Segoe UI" 9
+SetFont /LANG=${LANG_GERMAN} "Segoe UI" 9
+SetFont /LANG=${LANG_SPANISH} "Segoe UI" 9
+SetFont /LANG=${LANG_FRENCH} "Segoe UI" 9
+SetFont /LANG=${LANG_JAPANESE} "Yu Gothic UI" 9
+SetFont /LANG=${LANG_SIMPCHINESE} "Microsoft YaHei UI" 9
 
 Function .onInit
- !insertmacro InitWin32DarkModeImpl
- ; Default: download stem model on first launch (checkbox page can uncheck).
- StrCpy $StemsCheckboxState 1
+ Call DarkInit
+ ; Nothing is downloaded that nobody ticked.
+ StrCpy $Pick1 0
+ StrCpy $Pick2 0
+ StrCpy $Pick3 0
+ StrCpy $Pick4 0
  StrCpy $LangChoice "en"
  ${If} $LANGUAGE = 1031
   StrCpy $LangChoice "de"
@@ -1096,6 +824,7 @@ Function .onInit
 FunctionEnd
 
 Section EarlyChecks
+ Call HideBack
  ; Abort silent installer if downgrades is disabled
  !if "${ALLOWDOWNGRADES}" == "false"
  ${If} ${Silent}
@@ -1133,7 +862,8 @@ Section WebView2
  !if "${INSTALLWEBVIEW2MODE}" == "downloadBootstrapper"
  Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
  DetailPrint "$(webview2Downloading)"
- NSISdl::download "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$TEMP\MicrosoftEdgeWebview2Setup.exe"
+ ; Quiet: its own progress bar would be light, with black text on dark
+ NSISdl::download_quiet "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$TEMP\MicrosoftEdgeWebview2Setup.exe"
  Pop $0
  StrCpy $Webview2DownloadResult $0
  ${If} $0 == "success"
@@ -1255,26 +985,18 @@ Section Install
  ; Save $INSTDIR in registry for future installations
  WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" $INSTDIR
 
- ; Stem model install intent (read by the app on first launch).
- ; Always write under HKCU so per-user app can read it without elevation.
- ${If} $StemsCheckboxState == 1
-  WriteRegDWORD HKCU "Software\com.soundninja.dev" "WantStemsModel" 1
- ${Else}
-  WriteRegDWORD HKCU "Software\com.soundninja.dev" "WantStemsModel" 0
+ ; Whether the app should offer the model for stems on its first start. The
+ ; download page corrects it once the model is there. Not while updating: then
+ ; nobody was asked.
+ ${If} $PassiveMode <> 1
+ ${AndIfNot} ${Silent}
+  Call StemsNote
  ${EndIf}
 
  ${If} $LangChoice == ""
   StrCpy $LangChoice "en"
  ${EndIf}
  WriteRegStr HKCU "Software\com.soundninja.dev" "DefaultLanguage" $LangChoice
-
- ; Silent/passive installs: default to wanting the model if state was never set
- ${If} $PassiveMode = 1
- ${OrIf} ${Silent}
-  ${If} $StemsCheckboxState == ""
-   WriteRegDWORD HKCU "Software\com.soundninja.dev" "WantStemsModel" 1
-  ${EndIf}
- ${EndIf}
 
  !if "${INSTALLMODE}" == "both"
  ; Save install mode to be selected by default for the next installation such as updating
@@ -1349,7 +1071,7 @@ Function .onInstSuccess
 FunctionEnd
 
 Function un.onInit
- !insertmacro InitWin32DarkModeImpl
+ Call un.DarkInit
  !insertmacro SetContext
 
  !if "${INSTALLMODE}" == "both"
@@ -1370,6 +1092,8 @@ Function un.onInit
 FunctionEnd
 
 Section Uninstall
+ Call un.HideBack
+ SetAutoClose true ; on to the last page
 
  !ifmacrodef NSIS_HOOK_PREUNINSTALL
  !insertmacro NSIS_HOOK_PREUNINSTALL
@@ -1474,6 +1198,9 @@ Section Uninstall
  DeleteRegKey /ifempty HKCU "${MANUPRODUCTKEY}"
  DeleteRegKey /ifempty HKCU "${MANUKEY}"
 
+ ; What the installer left for the first start
+ DeleteRegKey HKCU "Software\com.soundninja.dev"
+
  SetShellVarContext current
  RmDir /r "$APPDATA\${BUNDLEID}"
  RmDir /r "$LOCALAPPDATA\${BUNDLEID}"
@@ -1526,9 +1253,6 @@ Function Skip
 FunctionEnd
 
 Function SkipIfPassive
- ${IfThen} $PassiveMode = 1 ${|} Abort ${|}
-FunctionEnd
-Function un.SkipIfPassive
  ${IfThen} $PassiveMode = 1 ${|} Abort ${|}
 FunctionEnd
 

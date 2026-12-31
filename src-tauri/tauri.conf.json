@@ -84,8 +84,15 @@
         "template": "installer/installer.nsi",
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
-        "headerImage": "installer/header.bmp",
-        "sidebarImage": "installer/sidebar.bmp"
+        "sidebarImage": "installer/rail-top-100.bmp",
+        "languages": [
+          "English",
+          "German",
+          "Spanish",
+          "French",
+          "Japanese",
+          "SimpChinese"
+        ]
       }
     }
   },

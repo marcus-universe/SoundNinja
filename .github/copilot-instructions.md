@@ -154,7 +154,7 @@ Supported locales: **en, de, es, fr, ja, zh-Hans**. Default is English.
   2. Native menu labels in `src-tauri/src/menu/mod.rs` (`labels_for()`); they equal `menu.*` in the JSON, and a Rust test checks it
 - Product name in text: "Sound Ninja" (two words).
 - `src/utils/locales.spec.ts` fails on a key missing in one locale, a placeholder mismatch, a key named in code that does not exist, and a key no code names.
-- Installer language: the NSIS page writes `HKCU\Software\com.soundninja.dev\DefaultLanguage`. It is applied on first launch only when `app-config.db` has no locale. Linux / fallback: in-app first-run picker.
+- Installer language: the welcome page of the NSIS installer writes `HKCU\Software\com.soundninja.dev\DefaultLanguage`. It is applied on first launch only when `app-config.db` has no locale. Linux / fallback: in-app first-run picker. The installer's own texts are in `src-tauri/installer/strings.nsh`, in the same six languages.
 
 ---
 

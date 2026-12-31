@@ -22,6 +22,7 @@ i18n:
 - Product name in text: "Sound Ninja" (two words). Sentence case, except native menus, native dialog titles, window titles.
 - `src/utils/locales.spec.ts` fails on: key missing in a locale, placeholder mismatch, key named in code but absent, key no code names.
 - Installer default language: NSIS `DefaultLanguage` registry (Windows). First-run picker when no saved locale (Linux / fallback).
+- Installer texts: `src-tauri/installer/strings.nsh`, same six languages.
 
 Browser support:
 - Targets: WebView2 (Windows, evergreen), WKWebView (macOS), WebKitGTK (Linux). Not one browser; features arrive at different times.

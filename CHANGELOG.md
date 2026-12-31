@@ -22,6 +22,7 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - 14 new themes: Catppuccin (Latte, Frappé, Macchiato, Mocha), Rosé Pine (also Moon and Dawn), Tokyo Night (also Storm and Light), Nightcall, Synthwave, Redline and Matrix.
 - Every theme has a font of its own, for the main window and the web UI. The fonts are part of the app. The Theme Creator can set the font of the interface too, offers the built-in fonts, and a theme loaded there brings its font along.
 - Themes are picked from cards that show a small board in the colours and the font of each theme, sorted by family, with a filter for dark and light ones. Theme files of your own have a card as well.
+- The Windows installer can download the AI models along with the app: stem separation, and Moonshine or Whisper for voice search. A page shows each with its size, its license and a link to where it comes from on Hugging Face. Nothing is ticked at the start, the download can be skipped, and the settings offer the same models later.
 - MIDI controllers. Settings › Controls › MIDI picks the device and binds keys, pads, knobs and faders to play / pause, stop all, repeat, volume and the tabs. "Set MIDI…" in a sound's right-click menu waits for the key or pad that is to play it. The bindings of sounds belong to the project. A controller that is plugged in later is picked up by itself.
 - "Find Duplicate Sounds…" in the File menu finds files with the same content and merges their buttons into one, which appears in all tabs and groups the others were in. In a folder project the extra copies go to its `.trash` folder and links take their place.
 - A folder from elsewhere, for instance on another disk, can be linked into a folder project instead of copied. Importing into a folder project asks which of the two is wanted.
@@ -63,11 +64,14 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - Sound buttons show the focus ring in the text colour, so that it stands out from their border.
 - In multi-select, the ring around a selected sound has the colour of that sound's border instead of the theme colour.
 - Sounds start faster, durations are exact, and waveforms cost less to draw. Scrolling the board with a mouse wheel or controller stick is smoother.
+- The Windows installer and uninstaller have a new look: dark throughout, larger, with the steps at the side, and sharp on high-resolution screens. They speak all six languages of the app. The page before this offered the stem model with its box ticked; now nothing is downloaded unless it is ticked, and silent installs download nothing.
 - All dependencies were updated.
 
 ### Fixed
 
 - The names in the list of missing sounds were black on the dark theme.
+- Text in the Windows installer could not be read: the license was black on dark, and the version had a grey frame around it.
+- Removing Sound Ninja from Windows together with its settings left an entry in the registry.
 - A sound that was to be linked into a project folder disappeared from the board when the link could not be written. It is copied in instead.
 - A copy of a project folder opened while the original still existed kept using the sounds of the original.
 - A search found "Café" only with the accent, and names in Japanese and Chinese only now and then.

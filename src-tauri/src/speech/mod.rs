@@ -80,8 +80,23 @@ fn cpu_can() -> bool {
     }
 }
 
-fn available() -> bool {
+/// Whether this build has the engines and this computer can run them.
+pub(crate) fn available() -> bool {
     cfg!(feature = "speech") && cpu_can()
+}
+
+/// The files of a model for a locale and where they belong below `models`, for
+/// the installer. None when there is no such model or it does not know the
+/// language.
+pub(crate) fn files_of(
+    id: &str,
+    models: &std::path::Path,
+    locale: &str,
+) -> Vec<(&'static modelfile::ModelFile, PathBuf)> {
+    match Kind::from_id(id) {
+        Some(kind) => kind.installed(models, locale),
+        None => Vec::new(),
+    }
 }
 
 /// The folder all models are in.

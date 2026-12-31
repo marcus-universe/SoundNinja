@@ -48,6 +48,7 @@ src-tauri/src/            the backend
   foldersync.rs           the sounds folder of a folder project: scan, file operations, watcher
   duplicates.rs           which sound files have the same content
   speech/, modelfile.rs   voice search, and the download of the models it and the stems need
+  model_setup.rs          downloads models for the Windows installer, without a window
   onnx.rs                 loads ONNX Runtime, which stem separation and Moonshine run on
   midi.rs                 the MIDI device and its messages
   soundboard.rs, fsx.rs, paths.rs   export/import as ZIP, file access, where data lives
@@ -248,6 +249,17 @@ Touch: a long press (`useLongPress` in `src/utils/longPress.ts`) opens the conte
 `src-tauri/src/midi.rs` knows one device by name, looks for it every two seconds, and sends each message as `midi_message`. `src/composables/useMidi.ts` decides in the main window what it does. Device and app actions are app settings (`midiInput`, `midiBindings`); the keys of sounds are the project setting `soundMidi`. While the settings page is listening, `midiInput.capture` takes the messages and nothing is triggered. Knobs and buttons that send control changes count as pressed when they pass the middle upwards (`createPressDetector`).
 
 A new action goes into `MIDI_ACTIONS` in `src/utils/midi.ts`; the compiler then asks for it in `useMidi`, and the locale test for its name.
+
+## Windows installer
+
+`src-tauri/installer/installer.nsi` is Tauri's [NSIS](https://nsis.sourceforge.io/) template with pages of its own; compare it with the template of the new version when the Tauri CLI is updated. Next to it:
+
+- `ui.nsh`: the window, its colours and the helpers that place and colour controls. Sizes are written for 96 dpi and scaled to the screen.
+- `models.nsh`: the page with the AI models, and the one that downloads them.
+- `strings.nsh`: every text in the six languages. Windows decides which one is shown; the language picked on the welcome page is that of the app.
+- `rail-*.bmp`: the logo and the wave at the side, drawn by `scripts/installer-art.sh`.
+
+The installer has no download code. It starts the app it has just installed as `soundninja --install-models <models folder> <language> <status file> <ids>` (`src-tauri/src/model_setup.rs`), which opens no window, writes the progress of each model into the status file and stops when a file named `<status file>.cancel` appears. The sizes, languages and links on the page stand in `models.nsh`; `cargo test --features stems,speech` fails when they differ from the models the app has.
 
 ## Tests
 

@@ -26,7 +26,7 @@ pub fn model_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .app_data_dir()
         .map_err(|e| e.to_string())?
         .join("models")
-        .join("bs_roformer");
+        .join(super::FOLDER);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }

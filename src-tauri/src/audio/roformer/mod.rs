@@ -25,6 +25,8 @@ pub const MODEL: ModelFile = ModelFile {
 /// longer audio goes through in chunks of one length. Measured in December
 /// 2026: 8.1 GB for one run of the model, the rest is room for the audio.
 pub const MEMORY_NEEDED: u64 = 8_500_000_000;
+/// Folder of the model inside the one for all models.
+pub const FOLDER: &str = "bs_roformer";
 /// Name of the model file inside [`model_dir`]. The build without the stem
 /// engine looks for the same name to report an installed model (`stems.rs`,
 /// `model_ready_status`).
