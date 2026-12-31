@@ -14,7 +14,7 @@ const TURN_MS = 5000
 const EXTRA = 2
 
 const { t } = useI18n()
-const { chosen, calm, wanted } = useMotionChoice()
+const { chosen, calm, wanted, loops } = useMotionChoice()
 
 const root = useTemplateRef<HTMLElement>('root')
 const track = useTemplateRef<HTMLElement>('track')
@@ -116,7 +116,7 @@ function onFocusOut(event: FocusEvent) {
 }
 /** Pressing play means go, even though the button that was pressed has the focus now. */
 function onMotionButton() {
-  chosen.value = !wanted.value
+  chosen.value = !loops.value
   if (chosen.value) focused.value = false
 }
 function onPointer(event: PointerEvent, over: boolean) {
@@ -220,11 +220,11 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="round"
-        :aria-label="t(wanted ? 'common.pauseMotion' : 'common.playMotion')"
-        :title="t(wanted ? 'common.pauseMotion' : 'common.playMotion')"
+        :aria-label="t(loops ? 'common.pauseMotion' : 'common.playMotion')"
+        :title="t(loops ? 'common.pauseMotion' : 'common.playMotion')"
         @click="onMotionButton"
       >
-        <Icon :name="wanted ? 'ri:pause-fill' : 'ri:play-fill'" aria-hidden="true" />
+        <Icon :name="loops ? 'ri:pause-fill' : 'ri:play-fill'" aria-hidden="true" />
       </button>
       <button
         v-for="(theme, index) in THEMES"

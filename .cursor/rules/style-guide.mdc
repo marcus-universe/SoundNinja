@@ -36,5 +36,5 @@ alwaysApply: false
 
 - Focus-visible rings required on interactive elements
 - Slideshow: `aria-roledescription`, live region, keyboard arrows, pause on hover/focus
-- Respect `prefers-reduced-motion` (disable autoplay)
+- Respect `prefers-reduced-motion`: no carousel turn, no page or scroll animation. The small silent loops in app pictures still play; their pause button stops them
 - External links: `rel="noopener noreferrer"`

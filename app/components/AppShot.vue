@@ -2,8 +2,8 @@
 /**
  * A picture of the app. If it has a loop (see `SHOT_LOOPS`), the loop is laid
  * over the picture once that comes into view, and stops when it leaves it.
- * The picture stays for browsers without WebM, without scripts, and for people
- * who want less motion or less data; they can still start the loop.
+ * The picture stays for browsers without WebM or without scripts, and for
+ * people who want less data; they can still start the loop.
  */
 const props = withDefaults(
   defineProps<{
@@ -32,15 +32,15 @@ const loop = computed(() => SHOT_LOOPS[props.src])
 const root = useTemplateRef<HTMLElement>('root')
 const video = useTemplateRef<HTMLVideoElement>('video')
 
-const { chosen, wanted } = useMotionChoice()
+const { chosen, loops } = useMotionChoice()
 const supported = ref(false)
 const inView = ref(false)
-/** The browser did not let the loop start by itself (iOS in low power mode). */
+/** The browser did not let the loop start by itself (iOS in low power mode): it starts with the first tap or key. */
 const refused = ref(false)
 /** The first frame is there, the loop can cover the picture. */
 const shown = ref(false)
 
-const moving = computed(() => wanted.value && !refused.value)
+const moving = computed(() => loops.value && !refused.value)
 // Stays loaded after the first time, so that it goes on where it stopped.
 const loaded = ref(false)
 
@@ -83,6 +83,21 @@ watch(
   },
   { flush: 'post' },
 )
+
+const GESTURES = ['pointerup', 'keydown'] as const
+function onGesture(event: Event) {
+  // The button of the picture decides for itself.
+  if (event.target instanceof Element && event.target.closest('.shot-toggle')) return
+  refused.value = false
+}
+function listen(on: boolean) {
+  for (const name of GESTURES) {
+    if (on) window.addEventListener(name, onGesture)
+    else window.removeEventListener(name, onGesture)
+  }
+}
+watch(refused, listen)
+onBeforeUnmount(() => listen(false))
 
 function toggle() {
   const next = !moving.value
