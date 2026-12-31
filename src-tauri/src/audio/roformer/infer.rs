@@ -1,5 +1,6 @@
 //! ONNX Runtime inference + chunked overlap-add for BS-RoFormer.
 
+use ort::ep::CPU;
 use ort::session::Session;
 use ort::value::Tensor;
 use std::sync::Mutex;
@@ -29,8 +30,16 @@ fn emit_progress(app: &AppHandle, stage: &str, percent: f32, message: &str) {
 
 /// Builds the session from the model's bytes, which the caller has checked.
 /// Not from the file: see [`crate::modelfile::ModelFile::read_verified`].
+///
+/// Without the arena and the memory pattern, tensors go back to the system as
+/// soon as they are done with. That takes 1 GB off the peak, see
+/// [`super::MEMORY_NEEDED`].
 fn load_session(model: &[u8]) -> Result<Session, String> {
     Session::builder()
+        .map_err(|e| e.to_string())?
+        .with_execution_providers([CPU::default().with_arena_allocator(false).build()])
+        .map_err(|e| e.to_string())?
+        .with_memory_pattern(false)
         .map_err(|e| e.to_string())?
         .commit_from_memory(model)
         .map_err(|e| format!("Failed to load ONNX model: {e}"))
@@ -54,6 +63,18 @@ fn get_or_load_session(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Takes the model out of memory when a separation ends, however it ends.
+/// Loading it again takes less than a second.
+struct Unload;
+
+impl Drop for Unload {
+    fn drop(&mut self) {
+        if let Ok(mut session) = SESSION.lock() {
+            *session = None;
+        }
+    }
+}
+
 /// Separate vocals from interleaved PCM. Returns the vocals interleaved at
 /// the rate and with the channel count of `samples`, and exactly as long:
 /// the caller puts them in the place of what it handed in, or takes them
@@ -64,6 +85,7 @@ pub fn separate_vocals(
     sample_rate: u32,
     channels: u16,
 ) -> Result<Vec<f32>, String> {
+    let _unload = Unload;
     get_or_load_session(app)?;
 
     // Resample to 44.1 kHz stereo for the model.

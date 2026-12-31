@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStemsEngineMissing, stemsStatusLine } from './stemsStatus'
+import { isStemsEngineMissing, stemsMemoryShort, stemsStatusLine } from './stemsStatus'
 
 const event = (stage: string, percent = 0, message = '') => ({ stage, percent, message })
 
@@ -34,5 +34,16 @@ describe('isStemsEngineMissing', () => {
   it('knows the answer of a build without the engine', () => {
     expect(isStemsEngineMissing('STEMS_ENGINE_UNAVAILABLE: Stem separation engine is not compiled into this build.')).toBe(true)
     expect(isStemsEngineMissing(new Error('disk full'))).toBe(false)
+  })
+})
+
+describe('stemsMemoryShort', () => {
+  it('reads both numbers out of the error', () => {
+    expect(stemsMemoryShort('STEMS_LOW_MEMORY:3200000000:8500000000')).toEqual({ free: 3.2e9, needed: 8.5e9 })
+  })
+
+  it('leaves other errors alone', () => {
+    expect(stemsMemoryShort('Stem separation already running')).toBeNull()
+    expect(stemsMemoryShort(null)).toBeNull()
   })
 })

@@ -17,7 +17,7 @@ default = []
 # BS-RoFormer stem separation via ONNX Runtime (ort, load-dynamic) + rustfft STFT.
 # Off by default to keep contributor builds light. Enable with:
 #   cargo tauri build --features stems
-stems = ["dep:ort", "dep:rustfft", "dep:realfft"]
+stems = ["dep:ort", "dep:rustfft", "dep:realfft", "dep:sysinfo"]
 # Speech input for the search field through whisper.cpp. Off by default: it
 # compiles C++ and needs cmake. The model is never part of the app; the user
 # downloads it in the settings. Enable with:
@@ -78,6 +78,8 @@ rubato = "0.16"
 ort = { version = "=2.0.0-rc.11", optional = true, default-features = false, features = ["std", "ndarray", "download-binaries", "copy-dylibs", "load-dynamic", "tls-rustls"] }
 rustfft = { version = "6.2", optional = true }
 realfft = { version = "3.4", optional = true }
+# Free memory, asked before the stem model runs.
+sysinfo = { version = "0.40", default-features = false, features = ["system"], optional = true }
 # Optional speech engine (gated by the `speech` feature). CPU only.
 whisper-rs = { version = "0.16", optional = true }
 # reqwest / zip versions match what tauri and tauri-plugin-updater already pull,

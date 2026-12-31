@@ -37,7 +37,7 @@ Direct file: `bs_roformer_ep317_sdr12.9755_quantized_uint8.onnx`
    The stem engine loads ONNX Runtime **dynamically** (`ort` `load-dynamic`), so older VS 2022 toolsets can link the app. The library is packed into the app, see [development.md](./development.md#onnx-runtime). A working MSVC + Windows SDK is still required to build.
 
 3. **Memory**  
-   The model works on 8 seconds at a time and needs more than 7 GB of free memory for that (measured in December 2026 with ONNX Runtime 1.24, whatever the optimization level). With less, the system ends the app.
+   The model works on 8 seconds at a time and takes 8.1 GB at its peak (measured in December 2026 with ONNX Runtime 1.24), however long the recording is. When less than `MEMORY_NEEDED` (`roformer/mod.rs`) is free, `split_session` fails with `STEMS_LOW_MEMORY` before it loads the model and the Record Editor asks what to do, because the system may end an app that takes more than there is. The model leaves memory when a separation is over.
 
 4. **Disk space & network**  
    First download is ~158 MB. Keep a stable connection.

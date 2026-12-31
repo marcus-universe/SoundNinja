@@ -50,3 +50,15 @@ export const STEMS_ENGINE_UNAVAILABLE = 'STEMS_ENGINE_UNAVAILABLE'
 export function isStemsEngineMissing(error: unknown): boolean {
   return String(error).includes(STEMS_ENGINE_UNAVAILABLE)
 }
+
+/** Memory in bytes: what is free and what a separation needs. */
+export interface StemsMemory {
+  free: number
+  needed: number
+}
+
+/** The numbers in the error of a separation that did not start for lack of memory, `null` for any other error. */
+export function stemsMemoryShort(error: unknown): StemsMemory | null {
+  const found = /STEMS_LOW_MEMORY:(\d+):(\d+)/.exec(String(error))
+  return found ? { free: Number(found[1]), needed: Number(found[2]) } : null
+}

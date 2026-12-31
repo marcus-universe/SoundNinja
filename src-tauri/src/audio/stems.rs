@@ -200,7 +200,31 @@ pub async fn ensure_stems_model(app: AppHandle) -> Result<(), String> {
     .await
 }
 
+/// The error of a split that was not started for lack of memory, `None` when
+/// there is enough. The frontend reads the two numbers, bytes free and bytes
+/// needed (`stemsMemoryShort` in `src/utils/stemsStatus.ts`). A system that
+/// does not tell what is free (0) does not stand in the way.
+#[cfg(feature = "stems")]
+fn memory_short(free: u64, needed: u64) -> Option<String> {
+    (free > 0 && free < needed).then(|| format!("STEMS_LOW_MEMORY:{free}:{needed}"))
+}
+
+/// Memory programs can still have without the system swapping, in bytes. 0
+/// when the system does not tell.
+#[cfg(feature = "stems")]
+fn free_memory() -> u64 {
+    let Ok(mut system) = sysinfo::System::new() else {
+        return 0;
+    };
+    system.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
+    system.available_memory()
+}
+
 /// ONNX inference runs for minutes on long clips — strictly blocking pool.
+///
+/// The model needs so much memory that the system may end the app when there
+/// is too little. The split then fails before it starts, see
+/// [`memory_short`], unless `ignore_memory` is set.
 #[cfg(feature = "stems")]
 #[tauri::command]
 pub async fn split_session(
@@ -209,8 +233,15 @@ pub async fn split_session(
     mode: String,
     start_sec: Option<f64>,
     end_sec: Option<f64>,
+    ignore_memory: Option<bool>,
 ) -> Result<SessionInfo, String> {
     crate::task::run_blocking(move || {
+        if !ignore_memory.unwrap_or(false) && !BUSY.load(Ordering::SeqCst) {
+            let needed = crate::audio::roformer::MEMORY_NEEDED;
+            if let Some(short) = memory_short(free_memory(), needed) {
+                return Err(short);
+            }
+        }
         split_session_blocking(app, session_id, mode, start_sec, end_sec)
     })
     .await
@@ -308,6 +339,7 @@ pub fn split_session(
     _mode: String,
     _start_sec: Option<f64>,
     _end_sec: Option<f64>,
+    _ignore_memory: Option<bool>,
 ) -> Result<SessionInfo, String> {
     Err(
         "STEMS_ENGINE_UNAVAILABLE: Stem separation engine is not compiled into this build. \
@@ -329,3 +361,27 @@ pub fn stems_busy() -> bool {
 #[cfg(not(feature = "stems"))]
 #[tauri::command(async)]
 pub fn cancel_stems_model_download() {}
+
+#[cfg(all(test, feature = "stems"))]
+mod tests {
+    use super::{free_memory, memory_short};
+
+    #[test]
+    fn too_little_memory_is_told_with_both_numbers() {
+        assert_eq!(
+            memory_short(3_000, 8_500).as_deref(),
+            Some("STEMS_LOW_MEMORY:3000:8500")
+        );
+        assert_eq!(memory_short(8_500, 8_500), None);
+    }
+
+    #[test]
+    fn a_system_that_does_not_tell_is_no_obstacle() {
+        assert_eq!(memory_short(0, 8_500), None);
+    }
+
+    #[test]
+    fn this_system_tells_what_is_free() {
+        assert!(free_memory() > 1_000_000);
+    }
+}

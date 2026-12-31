@@ -21,6 +21,10 @@ pub const MODEL: ModelFile = ModelFile {
     bytes: super::stems::STEMS_MODEL_BYTES,
     sha256: "b86b6224ff34d6d34c2530e0d41495b6a2c12db46acc1a7a5c7f64d2352807e9",
 };
+/// Memory a separation takes at its peak, in bytes. Always the same, because
+/// longer audio goes through in chunks of one length. Measured in December
+/// 2026: 8.1 GB for one run of the model, the rest is room for the audio.
+pub const MEMORY_NEEDED: u64 = 8_500_000_000;
 /// Name of the model file inside [`model_dir`]. The build without the stem
 /// engine looks for the same name to report an installed model (`stems.rs`,
 /// `model_ready_status`).

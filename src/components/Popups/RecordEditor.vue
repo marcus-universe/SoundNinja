@@ -279,6 +279,16 @@
       </div>
     </DialogField>
 
+    <DialogField v-if="stemsShort" :title="$t('recordEditor.stemsMemoryTitle')" @close="stemsShort = null">
+      <p class="settings-hint">{{ $t('recordEditor.stemsMemoryHint', stemsShortText) }}</p>
+      <p class="settings-hint">{{ $t('recordEditor.stemsMemoryRisk') }}</p>
+      <div class="settings-row" style="margin-top: 1rem; gap: 0.6rem">
+        <button class="settings-btn" type="button" autofocus @click="retryStems(false)">{{ $t('recordEditor.stemsMemoryRetry') }}</button>
+        <button class="settings-btn settings-btn--warn" type="button" @click="retryStems(true)">{{ $t('recordEditor.stemsMemoryAnyway') }}</button>
+        <button class="settings-btn" type="button" @click="stemsShort = null">{{ $t('recordEditor.cancel') }}</button>
+      </div>
+    </DialogField>
+
     <DialogField
       v-if="stemsPrompt"
       :title="$t('recordEditor.stemsDownloadTitle')"
@@ -357,7 +367,8 @@ import { platform } from '@tauri-apps/plugin-os'
 import { formatLostSeconds, parseSoundError, soundErrorText } from '~/utils/audioAlerts'
 import { modalOpen } from '~/utils/overlayHost'
 import { pressesFocusedControl } from '~/utils/keyTarget'
-import { isStemsEngineMissing, stemsStatusLine, type StemsProgress } from '~/utils/stemsStatus'
+import { formatBytes } from '~/utils/formatBytes'
+import { isStemsEngineMissing, stemsMemoryShort, stemsStatusLine, type StemsMemory, type StemsProgress } from '~/utils/stemsStatus'
 
 const { t, locale } = useI18n()
 
@@ -415,6 +426,12 @@ const takeNotes = ref<string[]>([])
 const stemsOpen = ref(false)
 const stemsPrompt = ref(false)
 const stemsPendingMode = ref<string | null>(null)
+/** A separation that did not start for lack of memory. */
+const stemsShort = ref<(StemsMemory & { mode: string }) | null>(null)
+const stemsShortText = computed(() => ({
+  free: formatBytes(stemsShort.value?.free ?? 0, locale.value),
+  needed: formatBytes(stemsShort.value?.needed ?? 0, locale.value),
+}))
 const stemsStatus = ref<StemsStatus | null>(null)
 const stemsDownloading = ref(false)
 const stemsDownloadPct = ref<number | null>(null)
@@ -1237,16 +1254,34 @@ async function confirmStemsDownload() {
   }
 }
 
-async function runStemsSplit(mode: string) {
+/** `ignoreMemory` starts it even when the backend finds too little memory free. */
+async function runStemsSplit(mode: string, ignoreMemory = false) {
   if (!session.value) return
+  let short: StemsMemory | null = null
   await withBusy(async () => {
-    session.value = await invoke<SessionInfo>('split_session', {
-      sessionId: session.value!.session_id,
-      mode,
-      ...effectRange(),
-    })
+    try {
+      session.value = await invoke<SessionInfo>('split_session', {
+        sessionId: session.value!.session_id,
+        mode,
+        ignoreMemory,
+        ...effectRange(),
+      })
+    } catch (e) {
+      short = stemsMemoryShort(e)
+      throw e
+    }
     await refreshPeaks()
   }, t('recordEditor.stemsPreparing'))
+  if (short) {
+    statusText.value = ''
+    stemsShort.value = { ...(short as StemsMemory), mode }
+  }
+}
+
+async function retryStems(ignoreMemory: boolean) {
+  const mode = stemsShort.value?.mode
+  stemsShort.value = null
+  if (mode) await runStemsSplit(mode, ignoreMemory)
 }
 
 async function doDeleteSelection() {

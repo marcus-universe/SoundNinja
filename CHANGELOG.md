@@ -99,7 +99,7 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - "Open Themes Folder" and "Open Projects Folder" did nothing in the title bar menu, and in the native menu opened the default folders instead of the ones set in the settings.
 - Jumping to a position in a sound that was still loading could swap the left and right channel.
 - A global sound shortcut that could not be registered (taken by another program) kept the ones after it from working.
-- Stem separation closed the whole app on computers without ONNX Runtime, a library the packages did not bring along. It is part of the app now. The separation itself needs a lot of memory, about 8 GB free.
+- Stem separation closed the whole app on computers without ONNX Runtime, a library the packages did not bring along. It is part of the app now. The separation needs about 8.5 GB of free memory, 1 GB less than before; with less than that free, the app says so and asks before it starts, because the system may end the app. Afterwards it gives all of that memory back, which it used to keep until it was closed.
 - Web UI: choosing a theme there changed nothing.
 - Some buttons, such as those of the Record Editor, were in the system's font.
 - Web UI: on a narrow screen the list of settings was cut off on the right.
