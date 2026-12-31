@@ -451,7 +451,8 @@ Function ${UN}UiInit
  ShowWindow $1 ${SW_HIDE}
 
  ; Heading, in the font of the app
- File "/oname=$PLUGINSDIR\heading.ttf" "${INSTALLERDIR}../../src/assets/FONTS/Nunito-Black.ttf"
+ ; Backslashes: makensis on Windows finds no file behind a mix of both.
+ File "/oname=$PLUGINSDIR\heading.ttf" "${INSTALLERDIR}..\..\src\assets\FONTS\Nunito-Black.ttf"
  System::Call 'gdi32::AddFontResourceEx(t "$PLUGINSDIR\heading.ttf", i 0x10, p 0) i.r0'
  ${If} $LANGUAGE = 1041
  ${OrIf} $LANGUAGE = 2052
