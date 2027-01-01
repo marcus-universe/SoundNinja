@@ -52,6 +52,20 @@ Nach Tag und Dateityp filtern und das Board sortieren: [Suche und Filter](/docs/
 
 Drag-and-Drop in **Einstellungen → Steuerung → Verhalten** einschalten (**Umsortieren per Ziehen**). Dann Sounds und Gruppen ziehen. Neu anordnen gilt bei **Eigene Reihenfolge**.
 
+### Buttons frei platzieren
+
+Schalte **Buttons frei platzieren** in **Einstellungen → Steuerung → Verhalten** ein. Die Buttons bleiben dann dort, wo du sie ablegst, und jede Gruppe behält ihre eigene Anordnung.
+
+- Beim Ziehen rastet ein Button an seinen Nachbarn ein. Mit gedrückter **Alt-Taste** nicht.
+- Zieh am unteren Rand einer Gruppe, um ihre Höhe festzulegen. Ein Doppelklick stellt wieder auf automatisch.
+- Rechtsklick auf leeren Board-Bereich → **Buttons wieder aufreihen** stellt sie zurück in Reihen.
+
+Plätze und Höhen speichert das Projekt. Schaltest du die Einstellung aus, reihen sich die Buttons wie vorher auf; schaltest du sie ein, kehren sie an ihre Plätze zurück. Während einer Suche und in der Web-Steuerung stehen die Buttons in Reihen.
+
+### Schmalere Buttons
+
+Schalte **Buttonbreite an den Namen anpassen** in **Einstellungen → Darstellung → Buttons** ein. Buttons mit kurzem Namen werden schmaler, statt daneben Leerraum zu lassen.
+
 ## Mehrfachauswahl
 
 Du musst vorher nichts einschalten. Taste halten und klicken:

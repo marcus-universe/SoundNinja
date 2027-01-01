@@ -28,6 +28,12 @@ Choisis le guide de ta distribution :
 
 Pour toute autre distro, prends l’**AppImage**. Des builds existent pour x86_64 et ARM64, le `.deb` aussi pour ARMv7. SoundNinja a besoin de PipeWire ou PulseAudio pour le son.
 
+Les scripts d’installation de ces guides demandent à la fin si tu veux les modèles d’IA facultatifs pour la séparation de stems et la recherche vocale. Chacun est affiché avec sa taille et un lien vers sa page Hugging Face ; appuie sur Entrée pour n’en prendre aucun. Tu peux les ajouter ou les supprimer plus tard dans les paramètres. Pour reposer la question :
+
+```bash
+curl -fsSL https://soundninja.marcus-universe.com/install/models.sh | sh
+```
+
 ## Mises à jour
 
 Dans l’app, ouvre **Aide → Rechercher les mises à jour**. Tu peux aussi laisser SoundNinja vérifier au démarrage dans les Paramètres.

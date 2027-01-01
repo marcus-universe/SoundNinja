@@ -51,6 +51,17 @@ DESKTOP
   else
     echo "Start Sound Ninja from the app menu."
   fi
+
+  if [ "${needs_runner:-0}" = 0 ]; then
+    offer_models appimage-run "$app"
+  fi
+}
+
+# Asks which AI models to download too, if any. Given the command that starts
+# the app. Whatever goes wrong here, Sound Ninja is installed.
+offer_models() {
+  models=$(curl -fsSL "https://soundninja.marcus-universe.com/install/models.sh") || return 0
+  sh -c "$models" models.sh "$@" || true
 }
 
 fail() {

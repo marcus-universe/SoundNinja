@@ -6,7 +6,7 @@ order: 6
 
 # Aufnahme-Editor
 
-Nimm einen Clip in SoundNinja auf, schneide ihn zu und importiere ihn in einen Tab. Öffnen über **Aufnahme** in der Player-Leiste.
+Nimm einen Clip in SoundNinja auf, schneide ihn zu und importiere ihn in einen Tab oder speichere ihn als Datei. Öffnen über **Aufnahme** in der Player-Leiste.
 
 ![Eine Aufnahme im Aufnahme-Editor mit Auswahl und zwei vorgemerkten Clips](/docs/record-editor.webp)
 
@@ -22,22 +22,25 @@ Der Aufnahme-Button nutzt das hier gewählte Gerät.
 
 ## Take bearbeiten
 
-- Aufnehmen und stoppen
-- Pegelmesser beobachten
-- **Normalisieren** oder **Rauschunterdrückung**
-- Ganzen Clip trimmen, auf Auswahl trimmen oder Auswahl löschen
-- Rückgängig / Wiederholen
-- Rein- und rauszoomen
+- Ziehen über die Wellenform wählt aus, Klicken setzt die Abspielposition, Scrollen zoomt. Darunter siehst du die ganze Aufnahme in klein.
+- **Vollbild** (F) zeigt nur die Wellenform und ihre Werkzeuge.
+- Tasten: Leertaste spielt ab, I und O setzen Anfang und Ende der Auswahl, die Pfeiltasten bewegen die Abspielposition.
+- Auf die Auswahl zuschneiden oder sie löschen, normalisieren, Rauschen mindern.
+- Rückgängig und Wiederholen über mehrere Schritte.
 
-## Stagen und importieren
+## Speichern oder importieren
 
-1. Auswahl oder ganzen Track zur Staging-Liste hinzufügen.
-2. Die Liste startet leer: aufnehmen, bearbeiten, dann Clip hinzufügen.
-3. **Auswahl importieren** oder **Alle importieren** in den aktuellen oder einen gewählten Tab.
+1. Die ganze Aufnahme oder eine Auswahl zur Clip-Liste hinzufügen und jedem Clip einen Namen geben.
+2. Unter der Liste Tab und Gruppe wählen. **Neuer Tab…** und **Neue Gruppe…** legen sie gleich mit an.
+3. **Importieren** drücken.
+
+**Als Datei speichern…** schreibt Aufnahme, Auswahl oder Clip stattdessen in eine WAV-Datei. Aufs Board kommt dabei nichts.
 
 ## Stem-Trennung (optional)
 
 Offizielle Windows-, macOS- und Linux-Release-Builds enthalten das **Stems**-Feature. Der Aufnahme-Editor kann **Gesang** oder **Musik** mit BS-RoFormer behalten.
+
+Öffne **Stems** und wähle, was bleiben soll. Ein Balken zeigt den Fortschritt und die ungefähre Restzeit, **Abbrechen** hält an. Nötig sind etwa 2,5 GB freier Arbeitsspeicher; ist viel frei, nutzt die App mehr für ein besseres Ergebnis.
 
 Das Modell ist etwa 158 MB und **nicht** im Installer. Download unter **Einstellungen → Leistung & Speicher → Stem-Trennung** oder über den Erststart-Hinweis. Der Windows-Installer kann den Download beim ersten Start anbieten.
 

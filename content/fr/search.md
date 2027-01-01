@@ -28,7 +28,7 @@ Ce qui est actif s’affiche en puces sous le champ de recherche. Un clic retire
 
 ## Rechercher à la voix
 
-Appuie sur le micro dans le champ de recherche, dis le nom d’un son et fais une pause. La recherche démarre toute seule.
+Appuie sur le micro dans le champ de recherche, dis le nom d’un son et fais une pause. La recherche démarre toute seule. Si elle n’entend rien pendant environ quatre secondes, elle s’arrête. Appuie sur le micro pour arrêter l’écoute tout de suite ; `Échap`, ou simplement taper du texte, annule la reconnaissance.
 
 La première fois, Sound Ninja t’amène à **Paramètres → Performances et stockage → Recherche vocale**. Télécharges-y un modèle vocal. Il ne fait pas partie de l’app et tu peux le supprimer à tout moment. Ensuite, tout marche hors ligne : ce que tu dis ne quitte pas ton ordinateur.
 
@@ -36,7 +36,7 @@ Il y a trois modèles. Sound Ninja en recommande un pour la langue de l’app. E
 
 - **Moonshine Small** (120 à 140 Mo) — Rapide et précis. Langues : anglais, allemand, espagnol, japonais.
 - **Moonshine Tiny** (30 à 45 Mo) — Le plus rapide, pour les ordinateurs peu puissants. Langues : anglais, allemand, espagnol, japonais, chinois.
-- **Whisper Base** (environ 60 Mo) — Connaît toutes les langues de l’app ; prend une à deux secondes. Langues : toutes.
+- **Whisper Base** (environ 60 Mo) — Connaît toutes les langues de l’app ; prend environ une seconde. Langues : toutes.
 
 ![Les paramètres de la recherche vocale avec le bouton de téléchargement](/docs/voice-search.webp)
 

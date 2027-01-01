@@ -28,6 +28,12 @@ order: 2
 
 其他发行版请使用 **AppImage**。提供 x86_64 和 ARM64 构建，`.deb` 还提供 ARMv7。SoundNinja 需要 PipeWire 或 PulseAudio 才能出声。
 
+这些指南中的安装脚本会在最后询问是否下载用于音轨分离和语音搜索的可选 AI 模型。每个模型都会显示大小和 Hugging Face 页面链接；直接按回车则不下载。之后也可以在设置中添加或删除。要再次询问：
+
+```bash
+curl -fsSL https://soundninja.marcus-universe.com/install/models.sh | sh
+```
+
 ## 更新
 
 在应用中打开 **帮助 → 检查更新**。也可以在设置中让 SoundNinja 启动时检查。

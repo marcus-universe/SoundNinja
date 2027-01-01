@@ -6,7 +6,7 @@ order: 6
 
 # Editor de grabación
 
-Graba un clip dentro de SoundNinja, recórtalo e impórtalo a una pestaña. Abre el editor con el botón **Grabar** en la barra del reproductor.
+Graba un clip dentro de SoundNinja, recórtalo e impórtalo a una pestaña o guárdalo como archivo. Abre el editor con el botón **Grabar** en la barra del reproductor.
 
 ![Una grabación en el editor con una selección y dos clips preparados](/docs/record-editor.webp)
 
@@ -22,22 +22,25 @@ El botón Grabar usa el dispositivo que eliges aquí.
 
 ## Editar la toma
 
-- Grabar y detener
-- Observar el medidor de nivel de entrada
-- **Normalizar** o **Cancelación de ruido**
-- Recortar todo el clip, recortar a una selección o borrar una selección
-- Deshacer / rehacer
-- Acercar y alejar
+- Arrastra sobre la forma de onda para seleccionar, haz clic para colocar el cursor y desplázate para ampliar. Debajo se ve la grabación entera en pequeño.
+- **Pantalla completa** (F) deja solo la forma de onda y sus herramientas.
+- Teclas: Espacio reproduce, I y O ponen el inicio y el final de la selección, las flechas mueven el cursor.
+- Recortar a la selección o eliminarla, normalizar, reducir el ruido.
+- Deshacer y rehacer varios pasos.
 
-## Preparar e importar
+## Guardar o importar
 
-1. Añade la selección o la pista completa a la lista de staging.
-2. La lista empieza vacía: graba, edita y luego añade un clip.
-3. **Importar selección** o **Importar todo** en la pestaña actual o en una pestaña que elijas.
+1. Añade la grabación completa o una selección a la lista de clips y ponle nombre a cada uno.
+2. Elige pestaña y grupo debajo de la lista. **Nueva pestaña…** y **Grupo nuevo…** los crean al momento.
+3. Pulsa **Importar**.
+
+**Guardar como archivo…** escribe la grabación, la selección o un clip en un archivo WAV. No se añade nada al tablero.
 
 ## Separación de stems (opcional)
 
 Las builds oficiales de Windows, macOS y Linux incluyen la función **stems**. El Record Editor puede conservar **voces** o **música** con BS-RoFormer.
+
+Abre **Stems** y elige qué conservar. Una barra muestra el progreso y el tiempo restante aproximado, y **Cancelar** lo detiene. Necesita unos 2,5 GB de memoria libre y usa más, con mejor resultado, cuando hay de sobra.
 
 El modelo pesa unos 158 MB y **no** viene en el instalador. Descárgalo desde **Ajustes → Rendimiento y almacenamiento → Separación de stems**, o acepta el aviso del primer arranque. El instalador de Windows también puede ofrecer descargar el modelo al primer inicio.
 

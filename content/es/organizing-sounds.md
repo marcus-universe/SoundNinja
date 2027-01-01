@@ -52,6 +52,20 @@ Filtrar por etiqueta o tipo de archivo y ordenar el tablero: [Búsqueda y filtro
 
 Activa arrastrar y soltar en **Ajustes → Controles → Comportamiento** (**Permitir reordenar arrastrando**). Luego arrastra sonidos y grupos a su sitio. Reordenar aplica con **Orden personalizado**.
 
+### Colocar los botones libremente
+
+Activa **Colocar los botones libremente** en **Ajustes → Controles → Comportamiento**. Los botones se quedan donde los sueltas y cada grupo conserva su propia disposición.
+
+- Al arrastrar, un botón se ajusta a sus vecinos. Mantén pulsada la tecla **Alt** para evitarlo.
+- Tira del borde inferior de un grupo para fijar su altura. Un doble clic vuelve a automático.
+- Clic derecho en el espacio vacío del tablero → **Volver a alinear los botones** los devuelve a sus filas.
+
+El proyecto guarda los lugares y las alturas. Si desactivas el ajuste, los botones se alinean como antes; si lo activas de nuevo, vuelven a su sitio. Durante una búsqueda y en la interfaz web, los botones van en filas.
+
+### Botones más estrechos
+
+Activa **Ajustar el ancho del botón al nombre** en **Ajustes → Apariencia → Botones**. Los botones con nombre corto se estrechan en lugar de dejar espacio vacío al lado.
+
 ## Selección múltiple
 
 No hace falta activar nada antes. Mantén una tecla y haz clic:

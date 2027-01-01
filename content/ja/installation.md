@@ -28,6 +28,12 @@ macOS 10.15以降向けの.dmg。チップ別に用意: Apple SiliconまたはIn
 
 その他のディストリでは**AppImage**を使ってください。x86_64とARM64向けのビルドがあり、`.deb`はARMv7向けもあります。SoundNinjaの音声にはPipeWireまたはPulseAudioが必要です。
 
+これらのガイドのインストールスクリプトは、最後にステム分離と音声検索用のAIモデル（任意）をダウンロードするか尋ねます。それぞれのサイズとHugging Faceのページへのリンクが表示され、Enterキーだけを押すと何もダウンロードしません。あとから設定で追加や削除もできます。もう一度尋ねるには：
+
+```bash
+curl -fsSL https://soundninja.marcus-universe.com/install/models.sh | sh
+```
+
 ## アップデート
 
 アプリ内で **ヘルプ → アップデートを確認** を開きます。設定で起動時にSoundNinjaが確認するようにもできます。

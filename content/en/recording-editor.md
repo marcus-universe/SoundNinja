@@ -6,7 +6,7 @@ order: 6
 
 # Recording Editor
 
-Record a clip inside SoundNinja, trim it, then import it onto a tab. Open the editor with the **Record** button in the player bar.
+Record a clip inside SoundNinja, trim it, then import it onto a tab or save it as a file. Open the editor with the **Record** button in the player bar.
 
 ![A recording in the Record Editor with a selection and two staged clips](/docs/record-editor.webp)
 
@@ -22,22 +22,25 @@ The Record button uses the device you pick here.
 
 ## Edit the take
 
-- Record and stop
-- Watch the input level meter
-- **Normalize** or **Noise Cancelation**
-- Trim the whole clip, trim to a selection, or delete a selection
-- Undo / redo
-- Zoom in and out
+- Drag across the waveform to select a part, click to place the playhead, scroll to zoom. Below it the whole recording is shown in small.
+- **Full screen** (F) leaves only the waveform and its tools.
+- Keys: Space plays, I and O set the start and the end of the selection, the arrow keys move the playhead.
+- Trim to the selection or delete it, normalize, reduce noise.
+- Undo and redo, several steps back.
 
-## Stage and import
+## Save or import
 
-1. Add the selection or the full track to the staging list.
-2. The list starts empty: record, edit, then add a clip.
-3. **Import selected** or **Import all** into the current tab or a tab you choose.
+1. Add the whole recording or a selection to the list of clips and give each clip a name.
+2. Pick a tab and a group below the list. **New tab…** and **New group…** make one on the way.
+3. Press **Import**.
+
+**Save as file…** writes a recording, a selection or a clip to a WAV file instead. Nothing is added to the board.
 
 ## Stem separation (optional)
 
 Official Windows, macOS, and Linux release builds ship the **stems** feature. The Record Editor can keep **vocals** or **music** using BS-RoFormer.
+
+Open **Stems** and choose what to keep. A bar shows how far it is and about how long the rest takes, **Cancel** stops it. It needs about 2.5 GB of free memory and uses more for better results when there is plenty.
 
 The model is about 158 MB and is **not** bundled with the installer. Download it from **Settings → Performance & storage → Stem separation**, or accept the first-run prompt. The Windows installer can also offer to download the model on first launch.
 

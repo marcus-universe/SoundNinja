@@ -52,6 +52,20 @@ How to filter by tag, by file type and how to sort the board: [Search and filter
 
 Turn on drag-and-drop in **Settings → Controls → Behavior** (**Allow drag reordering**). Then drag sounds and groups into place. Reorder applies in **Custom order**.
 
+### Place buttons freely
+
+Turn on **Place buttons freely** in **Settings → Controls → Behavior**. Buttons then stay where you drop them, and every group keeps its own arrangement.
+
+- A button snaps to its neighbors while you drag. Hold **Alt** to switch that off.
+- Pull the bottom edge of a group to set its height. A double click goes back to automatic.
+- Right-click empty board space → **Line up buttons again** puts them back into rows.
+
+Places and heights are saved in the project. Switch the setting off and the buttons line up as before; switch it on again and they return to their places. While you search, and in the web UI, buttons stand in rows.
+
+### Narrower buttons
+
+Turn on **Fit button width to the name** in **Settings → Appearance → Buttons**. Buttons with a short name shrink instead of leaving empty space beside it.
+
 ## Multi-select
 
 No mode to switch on first. Hold a key and click:

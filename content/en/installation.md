@@ -28,6 +28,12 @@ Pick the guide for your distribution:
 
 Any other distro: take the **AppImage**. Builds exist for x86_64 and ARM64, the `.deb` also for ARMv7. SoundNinja needs PipeWire or PulseAudio for sound.
 
+The install scripts in these guides ask at the end whether you want the optional AI models for stem separation and voice search. Each comes with its size and a link to its page on Hugging Face; press Enter for none. You can add or remove them later in the settings. To be asked again:
+
+```bash
+curl -fsSL https://soundninja.marcus-universe.com/install/models.sh | sh
+```
+
 ## Updates
 
 In the app, open **Help → Check for Updates**. You can also let SoundNinja check on startup in Settings.

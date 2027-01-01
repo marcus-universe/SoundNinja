@@ -52,6 +52,20 @@ Filtrer par tag ou type de fichier et trier le board : [Recherche et filtres](/d
 
 Active le glisser-déposer dans **Paramètres → Commandes → Comportement** (**Réorganiser par glisser-déposer**). Puis glisse sons et groupes en place. Le réordonnancement s’applique en **Ordre personnalisé**.
 
+### Placer les boutons librement
+
+Active **Placer les boutons librement** dans **Paramètres → Commandes → Comportement**. Les boutons restent alors là où tu les déposes, et chaque groupe garde sa propre disposition.
+
+- Pendant le glissement, un bouton s’aligne sur ses voisins. Maintiens **Alt** pour l’éviter.
+- Tire le bord inférieur d’un groupe pour régler sa hauteur. Un double-clic revient à l’automatique.
+- Clic droit sur l’espace vide du board → **Réaligner les boutons** les remet en rangées.
+
+Le projet enregistre les places et les hauteurs. Si tu désactives le réglage, les boutons s’alignent comme avant ; si tu le réactives, ils reprennent leur place. Pendant une recherche et dans l’interface web, les boutons sont en rangées.
+
+### Boutons plus étroits
+
+Active **Adapter la largeur des boutons au nom** dans **Paramètres → Apparence → Boutons**. Les boutons au nom court rétrécissent au lieu de laisser du vide à côté.
+
 ## Sélection multiple
 
 Aucun mode à activer avant. Maintiens une touche et clique :
