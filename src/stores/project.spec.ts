@@ -1292,6 +1292,43 @@ describe('project store board edits', () => {
     expect(store.undoStack.length).toBe(afterLoop)
   })
 
+  describe('sounds added to a place of their own', () => {
+    const groupOf = (store: ReturnType<typeof boot>, tab: string) =>
+      store.captureBoardLayout(tab).groups.map(({ id, paths }) => ({ id, paths }))
+
+    it('go into an existing group of a tab', () => {
+      const store = boot()
+      store.addTab('Memes')
+      store.configFile.separators = [{ id: 'g1', tab: 'Memes', position: 0, name: 'Horns' }]
+      store.addFiles([sound('/a.wav', { tabs: ['All', 'Memes'] })], { tab: 'Memes', group: { id: 'g1' } })
+      expect(groupOf(store, 'Memes')).toEqual([{ id: 'g1', paths: ['/a.wav'] }])
+    })
+
+    it('make the tab and the group they name, in one undo step', () => {
+      const store = boot()
+      const steps = store.undoStack.length
+      store.addFiles(
+        [sound('/a.wav', { tabs: ['All', 'Party'] }), sound('/b.wav', { tabs: ['All', 'Party'] })],
+        { tab: 'Party', group: { id: 'g9', create: true }, groupName: 'Horns' },
+      )
+      expect(store.configFile.tabList.map((t) => t.name)).toEqual(['Party'])
+      expect(store.configFile.separators).toMatchObject([{ id: 'g9', tab: 'Party', name: 'Horns' }])
+      expect(groupOf(store, 'Party')).toEqual([{ id: 'g9', paths: ['/a.wav', '/b.wav'] }])
+      expect(store.undoStack.length).toBe(steps + 1)
+      store.undo()
+      expect(store.configFile.tabList).toEqual([])
+      expect(store.configFile.files).toEqual([])
+    })
+
+    it('stay out of the groups when none is wanted', () => {
+      const store = boot()
+      store.addTab('Memes')
+      store.configFile.separators = [{ id: 'g1', tab: 'Memes', position: 0 }]
+      store.addFiles([sound('/a.wav', { tabs: ['All', 'Memes'] })], { tab: 'Memes', group: null })
+      expect(store.captureBoardLayout('Memes').orphans).toEqual(['/a.wav'])
+    })
+  })
+
   describe('changes to several sounds', () => {
     const paths = ['/a.wav', '/b.wav']
     function three() {
@@ -1415,6 +1452,44 @@ describe('project store board edits', () => {
       orphans: [],
       groups: [{ id: 'g1', paths: ['/b.wav', '/c.wav'] }, { id: 'g2', paths: ['/d.wav', '/a.wav'] }],
     })
+  })
+
+  it('keeps buttons where they are put, until they change their group', () => {
+    const store = boot()
+    store.configFile.files = [
+      sound('/a.wav', { index: 1 }),
+      sound('/b.wav', { id: 'bbbbbbbb', index: 2 }),
+      sound('/c.wav', { id: 'cccccccc', index: 4 }),
+    ]
+    store.configFile.separators = [
+      { id: 'g1', tab: 'All', position: 0 },
+      { id: 'g2', tab: 'All', position: 3 },
+    ]
+    const layout = { orphans: [], groups: [{ id: 'g1', paths: ['/b.wav', '/a.wav'] }, { id: 'g2', paths: ['/c.wav'] }] }
+    store.placeSounds('All', layout, {
+      '/a.wav': { x: 20, y: 0 }, '/b.wav': { x: 0, y: 4 }, '/c.wav': { x: 8, y: 2 }, '/gone.wav': { x: 1, y: 1 },
+    })
+    store.updateSeparator('g2', { height: 30 })
+    const spots = () => store.configFile.files.map((f) => f.tabSpots?.All)
+    expect(store.captureBoardLayout('All')).toEqual(layout)
+    expect(spots()).toEqual([{ x: 20, y: 0 }, { x: 0, y: 4 }, { x: 8, y: 2 }])
+
+    // Sorting inside a group leaves the places alone, moving out of it does not.
+    store.applyBoardLayout('All', { orphans: [], groups: [{ id: 'g1', paths: ['/a.wav'] }, { id: 'g2', paths: ['/b.wav', '/c.wav'] }] })
+    expect(spots()).toEqual([{ x: 20, y: 0 }, undefined, { x: 8, y: 2 }])
+    store.undo()
+
+    store.resetPlacement('All', 'g1')
+    expect(spots()).toEqual([undefined, undefined, { x: 8, y: 2 }])
+    expect(store.separators.map((s) => s.height)).toEqual([undefined, 30])
+    store.resetPlacement('All')
+    expect(spots()).toEqual([undefined, undefined, undefined])
+    expect(store.separators.map((s) => s.height)).toEqual([undefined, undefined])
+    store.undo()
+
+    // What was in a group that is gone is now in the one before it.
+    store.removeSeparator('g2')
+    expect(spots()[2]).toBeUndefined()
   })
 
   it('undoes and redoes one edit, and caps the undo stack', () => {

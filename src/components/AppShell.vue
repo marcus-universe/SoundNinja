@@ -81,7 +81,7 @@ import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialo
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useAppHotkeys } from '~/composables/useAppHotkeys'
-import { useAppTheme } from '~/composables/useAppTheme'
+import { followMainTheme, useAppTheme } from '~/composables/useAppTheme'
 import { useFolderSync } from '~/composables/useFolderSync'
 import { useProjectBoot } from '~/composables/useProjectBoot'
 import { RESOLVE_CONFLICT_EVENT } from '~/composables/useProjectStatus'
@@ -116,6 +116,7 @@ import {
   buildPortableExport,
   uniqueProjectFolderName,
 } from '~/utils/soundboardZip'
+import { THEME_CREATOR } from '~/utils/secondaryWindows'
 import { createListen } from '~/utils/tauriEvents'
 import { createTeardown } from '~/utils/teardown'
 import { bootRemoteSession } from '~/utils/webuiHost'
@@ -142,7 +143,7 @@ const listen = createListen(teardown)
 
 // The parts of the main window that have a file of their own. Created here,
 // during setup; each is started from `onMounted` once its turn has come.
-const { applyProjectTheme, followProjectTheme, listenToThemeCreator } = useAppTheme()
+const { applyProjectTheme, followProjectTheme, listenToToolWindows } = useAppTheme()
 const { openStartupProject } = useProjectBoot()
 const folderSync = useFolderSync()
 const midi = useMidi()
@@ -415,6 +416,10 @@ async function startToolWindow() {
   if (appSettings.locale) setLocale(appSettings.locale)
   appSettings.applyNavbarSide()
   await appSettings.applyChromeCss()
+  if (getCurrentWindow().label === THEME_CREATOR.label) return
+  // A theme can name one of the user's own fonts.
+  loadCustomFonts(appSettings.fontsPath).catch(() => {})
+  await followMainTheme(listen)
 }
 
 /** The language the user chose; on a first start the installer's, else the user is asked. */
@@ -591,7 +596,7 @@ onMounted(async () => {
   await folderSync.start(teardown, listen)
   void midi.start(teardown, listen)
   guardWindowClose(teardown)
-  listenToThemeCreator(listen)
+  listenToToolWindows(listen)
   listenToRecordEditor(listen)
 
   // Optional silent update check after startup settles (popup only if update exists).

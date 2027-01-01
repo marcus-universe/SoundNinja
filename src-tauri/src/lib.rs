@@ -237,7 +237,10 @@ pub fn run() {
                 "record-editor" => {
                     // The session map can be busy with a long edit; do not
                     // make the event loop wait for it.
-                    std::thread::spawn(audio::dsp::close_all_edit_sessions);
+                    let app = window.app_handle().clone();
+                    std::thread::spawn(move || audio::dsp::close_all_edit_sessions(&app));
+                    // Nobody is left to see the result of a separation.
+                    audio::stems::cancel_split();
                 }
                 _ => {}
             }
@@ -297,6 +300,7 @@ pub fn run() {
             audio::stems::cancel_stems_model_download,
             audio::stems::dismiss_stems_intent,
             audio::stems::split_session,
+            audio::stems::cancel_split,
             audio::stems::stems_busy,
             duplicates::find_duplicate_files,
             midi::midi_inputs,

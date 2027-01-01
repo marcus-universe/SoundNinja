@@ -100,7 +100,7 @@ export default defineNuxtConfig({
     },
   },
 
-  modules: ['@pinia/nuxt', '@nuxtjs/i18n', '@nuxt/eslint'],
+  modules: ['@pinia/nuxt', '@nuxtjs/i18n', '@nuxt/eslint', '@ui-sdk/vue'],
 
   i18n: {
     strategy: 'no_prefix',
@@ -129,6 +129,7 @@ export default defineNuxtConfig({
   },
 
   css: [
+    '@ui-sdk/core/web.css',
     '~/assets/scss/main.scss',
   ],
 
@@ -184,6 +185,9 @@ export default defineNuxtConfig({
           // Settings stay lazy via LazySettingsOverlay.
           manualChunks(id) {
             if (!id.includes('node_modules')) return
+            // Only tool windows use it: stays with them, out of the main
+            // window's start. Its path has /vue/ in it, see below.
+            if (id.includes('@ui-sdk')) return
             if (id.includes('sortablejs')) return 'vendor-sortable'
             if (id.includes('@tauri-apps')) return 'vendor-tauri'
             if (id.includes('vue-i18n') || id.includes('@intlify')) return 'vendor-i18n'

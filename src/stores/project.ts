@@ -14,10 +14,12 @@ import {
 import { mergeDuplicates, type DuplicateGroup } from '~/utils/duplicates'
 import { createSaveGate, reportProjectPhase, runCopy, runProjectOp } from '~/utils/projectSession'
 import {
-  applyBoardLayout, captureBoardLayout, mergeHiddenIntoLayout, moveToGroup,
-  newSeparatorId, normalizeBoardIndexes, removeTabFrom, renameTabIn, setSoundOrderOnTab, soundOrderOnTab,
+  applyBoardLayout, boardTabNames, captureBoardLayout, changingGroups, groupMembership, mergeHiddenIntoLayout, moveToGroup,
+  newSeparatorId, normalizeBoardIndexes, removeTabFrom, renameTabIn, setSoundOrderOnTab, setSoundSpotOnTab,
+  soundOrderOnTab,
   type BoardLayout, type GroupTarget,
 } from '~/utils/boardLayout'
+import { normalizeGroupHeight, type Spot } from '~/utils/freePlacement'
 import { normalizeGroupWidth } from '~/utils/groupPacking'
 import { dirOf, toRelativePath } from '~/utils/pathPortability'
 import { locateMovedSounds, unpackEmbeddedSounds } from '~/utils/soundLocate'
@@ -1410,8 +1412,16 @@ export const useProjectStore = defineStore('project', {
     },
 
     // ── Sounds ────────────────────────────────────────────────────────────────
-    addFiles(files: SoundFile[]) {
+    /**
+     * Adds sounds at the end of the board. With `group` they go into that
+     * group of `tab`, an existing one or a new one, or into none (`null`).
+     * A tab they name that does not exist yet is made. All of it is one step
+     * to undo.
+     */
+    addFiles(files: SoundFile[], place?: { tab: string; group: GroupTarget; groupName?: string }) {
       this.pushBeforeChange()
+      const known = new Set(boardTabNames(this.configFile))
+      if (place && !known.has(place.tab)) this.configFile.tabList.push({ name: place.tab })
       const indexByPath = new Map<string, number>()
       this.configFile.files.forEach((f, i) => {
         if (f.path && !indexByPath.has(f.path)) indexByPath.set(f.path, i)
@@ -1441,6 +1451,7 @@ export const useProjectStore = defineStore('project', {
       if (fresh.length) this.configFile.files = [...this.configFile.files, ...fresh]
       dedupeSoundsByPath(this.configFile)
       this.normalizeIndexes()
+      if (place) this.placeInGroup(place.tab, files.map((f) => f.path), place.group, place.groupName)
       this.applyBoardFilter()
       this.writeConfig()
       void this.warmDurations()
@@ -1950,8 +1961,12 @@ export const useProjectStore = defineStore('project', {
     },
 
     removeSeparator(id: string) {
+      const sep = (this.configFile.separators ?? []).find((s) => s.id === id)
+      if (!sep) return
       this.pushBeforeChange()
-      this.configFile.separators = (this.configFile.separators ?? []).filter((s) => s.id !== id)
+      changingGroups(this.configFile, sep.tab, () => {
+        this.configFile.separators = this.configFile.separators.filter((s) => s.id !== id)
+      })
       this.writeConfig()
     },
 
@@ -1993,6 +2008,11 @@ export const useProjectStore = defineStore('project', {
         const width = normalizeGroupWidth(patch.width)
         if (width) sep.width = width
         else delete sep.width
+      }
+      if ('height' in patch) {
+        const height = normalizeGroupHeight(patch.height)
+        if (height) sep.height = height
+        else delete sep.height
       }
       if ('position' in patch && typeof patch.position === 'number') {
         sep.position = patch.position
@@ -2054,6 +2074,34 @@ export const useProjectStore = defineStore('project', {
       this.writeConfig()
     },
 
+    /**
+     * Put buttons where they were dropped: the layout of the tab, and the
+     * spot of each sound in `spots` by path, in rem. One undo step.
+     */
+    placeSounds(tab: string, layout: BoardLayout, spots: Record<string, Spot>) {
+      const merged = mergeHiddenIntoLayout(captureBoardLayout(this.configFile, tab), layout)
+      this.pushBeforeChange()
+      applyBoardLayout(this.configFile, tab, merged)
+      for (const f of this.soundsAt(Object.keys(spots))) {
+        if (f.tabs.includes(tab)) setSoundSpotOnTab(f, tab, spots[f.path])
+      }
+      this.writeConfig()
+    },
+
+    /** Line the buttons of a group up again and give it its own height, or of the whole tab without one. */
+    resetPlacement(tab: string, groupId?: string | null) {
+      const members = groupMembership(this.configFile, tab)
+      const files = this.configFile.files
+        .filter((f) => f.tabSpots?.[tab] && (!groupId || members.get(f.path) === groupId))
+      const groups = (this.configFile.separators ?? [])
+        .filter((s) => s.tab === tab && s.height != null && (!groupId || s.id === groupId))
+      if (!files.length && !groups.length) return
+      this.pushBeforeChange()
+      for (const f of files) setSoundSpotOnTab(f, tab, undefined)
+      for (const s of groups) delete s.height
+      this.writeConfig()
+    },
+
     /** Snapshot orphans + groups with member paths from current positions. */
     captureBoardLayout(tab: string): BoardLayout {
       return captureBoardLayout(this.configFile, tab)
@@ -2084,17 +2132,23 @@ export const useProjectStore = defineStore('project', {
      * Returns false when nothing could be moved.
      */
     moveSoundsToGroup(tab: string, paths: string[], target: GroupTarget, name?: string): boolean {
-      const next = moveToGroup(captureBoardLayout(this.configFile, tab), paths, target)
-      if (!next) return false
+      if (!moveToGroup(captureBoardLayout(this.configFile, tab), paths, target)) return false
       this.pushBeforeChange()
+      this.placeInGroup(tab, paths, target, name)
+      this.writeConfig()
+      return true
+    },
+
+    /** The change `moveSoundsToGroup` makes, without an undo step and without saving. */
+    placeInGroup(tab: string, paths: string[], target: GroupTarget, name?: string) {
+      const next = moveToGroup(captureBoardLayout(this.configFile, tab), paths, target)
+      if (!next) return
       if (target?.create) {
         if (!this.configFile.separators) this.configFile.separators = []
         const label = name?.trim()
         this.configFile.separators.push({ id: target.id, tab, position: 0, ...(label ? { name: label } : {}) })
       }
       applyBoardLayout(this.configFile, tab, next)
-      this.writeConfig()
-      return true
     },
 
     // ── Bulk / misc ───────────────────────────────────────────────────────────

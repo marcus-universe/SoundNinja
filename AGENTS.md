@@ -29,6 +29,11 @@ Browser support:
 - Baseline "widely available": use freely. Anything newer: feature-detect, with a fallback that works.
 - Never load-bearing: CSS anchor positioning, `focusgroup`, `closedby`, invoker commands.
 
+ui-sdk:
+- Before using ui-sdk: follow the ui-sdk skill if it is installed, and read `node_modules/@ui-sdk/vue/docs/llms.txt`.
+- To build a new component, also search `node_modules/@ui-sdk/vue/docs/core.md` by heading, and read `rendering.md` next to it.
+- Theme colours reach its parts through the `--ui-*` tokens in `src/assets/scss/base/_ui-sdk.scss`.
+
 Docs:
 - Architecture, project-file rules, audio, LAN servers: `docs/development.md`.
 - Checks before a PR, conventions: `CONTRIBUTING.md`. User-visible changes go in `CHANGELOG.md` under "Unreleased".

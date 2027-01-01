@@ -59,6 +59,8 @@
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-sql": "^2.7.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
+    "@ui-sdk/core": "^0.1.0-beta.26",
+    "@ui-sdk/vue": "^0.1.0-beta.26",
     "@vue/devtools-api": "^8.2.1",
     "nuxt": "4.7.1",
     "pinia": "^4.1.1",

@@ -6,7 +6,7 @@ const PROJECT_ACTIONS = new Set([
   'setSoundGif', 'toggleSoundTab', 'setSoundColorMany', 'setSoundTabsMany',
   'removeSoundsMany', 'reorderSounds', 'addTab', 'removeTab', 'renameTab', 'setTabColor',
   'reorderTabs', 'addSeparator', 'removeSeparator', 'setSeparatorPosition', 'updateSeparator', 'setGroupsCollapsed',
-  'moveSoundsToGroup', 'setTabButtonAlign', 'applyBoardLayout', 'setTheme', 'setCustomCss', 'setOutSource',
+  'moveSoundsToGroup', 'setTabButtonAlign', 'applyBoardLayout', 'placeSounds', 'resetPlacement', 'setTheme', 'setCustomCss', 'setOutSource',
   'setStopOnRetrigger', 'setOverlapSounds', 'setCacheConfig', 'setOutputVolume', 'setOutputHost',
   'setAsioChannels', 'setUniformButtonHeight', 'setAllowReorder', 'setGifPlayOnHover',
   'setPreloadGifs', 'setSetting', 'setThemeColors', 'addTag', 'removeTag', 'updateTag',

@@ -333,6 +333,16 @@ html.sn-remote .remote-banner {
     width: 100%;
   }
 
+  html.sn-remote .SoundTab--fit .sound-section-body.button-gaps {
+    display: flex;
+  }
+
+  html.sn-remote .main .SoundContainer .SoundTab--fit .Soundbtn {
+    width: auto;
+    min-width: min(100%, 8rem);
+    max-width: 100%;
+  }
+
   html.sn-remote .sound-group,
   html.sn-remote .tab-separator.sound-group {
     box-sizing: border-box;

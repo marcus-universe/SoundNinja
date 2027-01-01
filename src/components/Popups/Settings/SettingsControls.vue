@@ -33,6 +33,14 @@
         >
           <UICheckbox v-model="allowReorder" />
         </SettingRow>
+
+        <SettingRow
+          :label="$t('settings.controls.freePlacement')"
+          :hint="$t('settings.controls.freePlacementHint')"
+          project
+        >
+          <UICheckbox v-model="freePlacement" />
+        </SettingRow>
       </SettingsSection>
 
       <SettingsHotkeys v-if="!searching" />
@@ -47,6 +55,7 @@ import { isRemote } from '~/utils/runtime'
 const stopOnRetrigger = projectSetting('stopOnRetrigger', onUnlessOff)
 const overlapSounds = projectSetting('overlapSounds', offUnlessOn)
 const allowReorder = projectSetting('allowReorder', onUnlessOff)
+const freePlacement = projectSetting('freePlacement', offUnlessOn)
 
 const searching = computed(() => !!useSettingsSubtabs()?.searching.value)
 </script>

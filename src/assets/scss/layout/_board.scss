@@ -512,10 +512,31 @@
         }
       }
 
-      .sound-group--resizing {
-        border-color: var(--group-accent);
+      // The bottom edge, where the height can be changed.
+      .sound-group__resize--height {
+        inset: auto 0 -0.7rem;
+        width: auto;
+        height: 1.4rem;
+        cursor: ns-resize;
 
-        .sound-group__resize::after {
+        &::after {
+          width: min(4.8rem, 60%);
+          height: 0.4rem;
+        }
+      }
+
+      .sound-group--resizing,
+      .sound-group--resizing-height {
+        border-color: var(--group-accent);
+      }
+
+      .sound-group--resizing-height .sound-group__resize--height::after {
+        opacity: 1;
+      }
+
+      .sound-group--resizing {
+
+        .sound-group__resize:not(.sound-group__resize--height)::after {
           opacity: 1;
         }
       }
@@ -582,6 +603,49 @@
         }
       }
 
+      // Short names on narrow buttons.
+      &--fit {
+        --btn-least-width: min(6.4rem, var(--btn_width));
+      }
+
+      // Buttons placed by hand. `useFreeLayout` sets where they are and how
+      // high the part with the buttons is.
+      &--free {
+        position: relative;
+
+        .sound-section-body {
+          position: relative;
+        }
+
+        .sound-section-body:not(.sound-orphans--empty) {
+          height: var(--free-height, auto);
+        }
+
+        .sound-section-body > .Soundbtn {
+          position: absolute;
+          top: var(--free-y, 0);
+          left: var(--free-x, 0);
+          width: max-content;
+        }
+      }
+
+      .sound-free-origin {
+        opacity: 0.35;
+      }
+
+      // Where the dragged button goes.
+      .sound-free-slot {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 3;
+        box-sizing: border-box;
+        border: 0.2rem dashed var(--btn-border, var(--primary_color));
+        border-radius: var(--border-radius, 0.8rem);
+        background: color-mix(in srgb, var(--btn-border, var(--primary_color)) 15%, transparent);
+        pointer-events: none;
+      }
+
       // Legacy bare separator line (no longer used for new groups).
       .tab-separator:not(.sound-group) {
         flex: 0 0 100%;
@@ -614,7 +678,7 @@
         padding: var(--btn_padding, #{$padding_1});
         border-radius: var(--border-radius, 0.8rem);
         max-width: var(--btn_width);
-        min-width: var(--btn_width);
+        min-width: var(--btn-least-width, var(--btn_width));
         // P8: uniform button height (0/auto = natural). Set via --btn-min-height
         // on the .SoundTab container from the component.
         min-height: var(--btn-min-height, auto);
@@ -804,6 +868,8 @@
 }
 
 body > .Soundbtn.sortable-fallback {
+  // A copy, as wide as its button: outside the board it cannot know by itself.
+  min-width: 0;
   cursor: grabbing;
   opacity: 0.92 !important;
 

@@ -62,6 +62,9 @@ struct ActiveRecording {
     channels: u16,
     /// Samples the collector could not take in time. See [`Capture::push`].
     dropped: Arc<AtomicU64>,
+    /// How many buffers the device has delivered.
+    #[cfg(feature = "speech")]
+    delivered: Arc<AtomicU64>,
     /// Stream thread (owns cpal stream + chunk sender).
     _stream_join: Option<thread::JoinHandle<()>>,
     /// Appends channel chunks into `samples`.
@@ -117,6 +120,23 @@ fn current_input_volume() -> f32 {
 
 fn write_level(peak: f32) {
     LEVEL.store(peak.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+}
+
+/// How much sound the device hands over at once. A PulseAudio server that is
+/// not told gives two seconds at a time: the level stands still for so long,
+/// voice search hears everything late, and the end of a take is missing.
+/// The other hosts have a short time of their own.
+fn capture_buffer(device: &cpal::Device, sample_rate: u32) -> cpal::BufferSize {
+    #[cfg(target_os = "linux")]
+    if device
+        .id()
+        .is_ok_and(|id| id.host() == cpal::HostId::PulseAudio)
+    {
+        // As long as playback has it.
+        return cpal::BufferSize::Fixed(sample_rate / 20);
+    }
+    let _ = (device, sample_rate);
+    cpal::BufferSize::Default
 }
 
 /// Copies one device buffer into `chunk` the way the take stores it: as f32,
@@ -488,7 +508,8 @@ pub(crate) fn start_recording_blocking(
     };
 
     let sample_format = supported.sample_format();
-    let config: cpal::StreamConfig = supported.into();
+    let mut config: cpal::StreamConfig = supported.into();
+    config.buffer_size = capture_buffer(&device, config.sample_rate);
     let sample_rate: u32 = config.sample_rate;
     let hw_channels: u16 = config.channels;
     let extract = super::channel_map::input_enabled() && !loopback;
@@ -498,6 +519,8 @@ pub(crate) fn start_recording_blocking(
     let stop_flag = Arc::new(AtomicBool::new(false));
     let dropped = Arc::new(AtomicU64::new(0));
     let delivered = Arc::new(AtomicU64::new(0));
+    #[cfg(feature = "speech")]
+    let delivered_so_far = Arc::clone(&delivered);
     let health = Arc::new(StreamHealth::default());
     write_level(0.0);
 
@@ -597,6 +620,8 @@ pub(crate) fn start_recording_blocking(
         sample_rate,
         channels,
         dropped,
+        #[cfg(feature = "speech")]
+        delivered: delivered_so_far,
         _stream_join: Some(stream_join),
         _collector_join: Some(collector_join),
     });
@@ -621,6 +646,29 @@ pub(crate) struct Take {
     pub samples: Vec<f32>,
     pub sample_rate: u32,
     pub channels: u16,
+}
+
+/// Peak of the buffer the device delivered last, and None before the first.
+/// Zero is silence then: a microphone with a noise gate has no other.
+#[cfg(feature = "speech")]
+pub(crate) fn level_once_delivered() -> Option<f32> {
+    let guard = active().lock().ok()?;
+    let delivered = guard.as_ref()?.delivered.load(Ordering::Relaxed);
+    (delivered > 0).then(get_record_level)
+}
+
+/// What was captured so far. The recording goes on. None when there is
+/// nothing yet.
+#[cfg(feature = "speech")]
+pub(crate) fn peek_take() -> Option<Take> {
+    let guard = active().lock().ok()?;
+    let rec = guard.as_ref()?;
+    let samples = rec.samples.lock().ok()?.clone();
+    (!samples.is_empty()).then_some(Take {
+        samples,
+        sample_rate: rec.sample_rate,
+        channels: rec.channels,
+    })
 }
 
 /// Ends the recording and hands over what was captured.
@@ -783,9 +831,9 @@ pub fn is_recording() -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        dropped_secs, fill_chunk, live_peaks, pool_plan, spawn_collector, to_f32, watch_capture,
-        Capture, LiveTake, PeakAcc, CHUNK_BUFFERS, CHUNK_QUEUE, EARLY_BUFFERS, LEAST_ROOM_CAP,
-        LIVE_PEAK_MAX_WINDOWS, LIVE_PEAK_WINDOW_FRAMES,
+        capture_buffer, dropped_secs, fill_chunk, live_peaks, pool_plan, spawn_collector, to_f32,
+        watch_capture, Capture, LiveTake, PeakAcc, CHUNK_BUFFERS, CHUNK_QUEUE, EARLY_BUFFERS,
+        LEAST_ROOM_CAP, LIVE_PEAK_MAX_WINDOWS, LIVE_PEAK_WINDOW_FRAMES,
     };
     use crate::audio::health::StreamHealth;
     use rodio::cpal::{self, ErrorKind};
@@ -804,6 +852,47 @@ mod tests {
         let peak = fill_chunk(&mut chunk, &[0.25f32, -0.5, 0.75], same, 2.0, None);
         assert_eq!(chunk, vec![0.5, -1.0, 1.0]);
         assert_eq!(peak, 1.0);
+    }
+
+    /// Needs a microphone, or the monitor of a null sink:
+    /// `cargo test -- --ignored --nocapture sound_arrives`.
+    #[test]
+    #[ignore = "needs a recording device"]
+    fn sound_arrives_in_short_steps_and_complete() {
+        use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+        let device = cpal::default_host().default_input_device().unwrap();
+        let supported = device.default_input_config().unwrap();
+        let format = supported.sample_format();
+        let mut config: cpal::StreamConfig = supported.into();
+        config.buffer_size = capture_buffer(&device, config.sample_rate);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let stream = device
+            .build_input_stream_raw(
+                config,
+                format,
+                move |data: &cpal::Data, _: &_| {
+                    let _ = tx.send((Instant::now(), data.len()));
+                },
+                |e| eprintln!("{e}"),
+                None,
+            )
+            .unwrap();
+        stream.play().unwrap();
+        std::thread::sleep(Duration::from_secs(4));
+        drop(stream);
+        let steps: Vec<(Instant, usize)> = rx.iter().collect();
+        let (first, last) = (steps[0].0, steps[steps.len() - 1].0);
+        let longest = steps.windows(2).map(|w| w[1].0 - w[0].0).max().unwrap();
+        let frames: usize =
+            steps[1..].iter().map(|s| s.1).sum::<usize>() / config.channels as usize;
+        let sound = frames as f64 / config.sample_rate as f64;
+        let time = (last - first).as_secs_f64();
+        println!(
+            "{} steps, longest {longest:?}, {sound:.3} s of sound in {time:.3} s",
+            steps.len()
+        );
+        assert!(longest < Duration::from_millis(250));
+        assert!((sound - time).abs() < 0.15);
     }
 
     #[test]
@@ -976,8 +1065,8 @@ mod tests {
 
         let taken = samples.lock().unwrap();
         assert_eq!(taken.len(), chunks * 2);
-        for (i, pair) in taken.chunks_exact(2).enumerate() {
-            assert_eq!(pair, [i as f32 / chunks as f32; 2], "chunk {i}");
+        for (i, pair) in taken.as_chunks::<2>().0.iter().enumerate() {
+            assert_eq!(pair, &[i as f32 / chunks as f32; 2], "chunk {i}");
         }
     }
 
@@ -1197,7 +1286,11 @@ mod tests {
         let (duration, peaks) = live_peaks(&take(&samples, 1), 8_000, 4, Some(0.5), Some(1.0));
         assert!((duration - 1.0).abs() < 1e-9);
         assert!(
-            peaks.chunks_exact(2).all(|p| p[1] < 0.2 && p[1] > 0.0),
+            peaks
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .all(|p| p[1] < 0.2 && p[1] > 0.0),
             "{peaks:?}"
         );
     }

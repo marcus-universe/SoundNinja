@@ -4,13 +4,17 @@
 -->
 <template>
   <div class="theme-picker">
-    <fieldset class="theme-picker__shades">
-      <legend class="visually-hidden">{{ $t('settings.appearance.themeShade') }}</legend>
-      <label v-for="option in SHADES" :key="option.value" class="theme-picker__shade">
-        <input v-model="shade" type="radio" class="visually-hidden" :name="`${uid}-shade`" :value="option.value">
-        <span>{{ $t(option.label) }}</span>
-      </label>
-    </fieldset>
+    <div class="theme-picker__bar">
+      <fieldset class="theme-picker__shades">
+        <legend class="visually-hidden">{{ $t('settings.appearance.themeShade') }}</legend>
+        <label v-for="option in SHADES" :key="option.value" class="theme-picker__shade">
+          <input v-model="shade" type="radio" class="visually-hidden" :name="`${uid}-shade`" :value="option.value">
+          <span>{{ $t(option.label) }}</span>
+        </label>
+      </fieldset>
+      <!-- What else there is to do with themes. -->
+      <slot />
+    </div>
 
     <div role="radiogroup" :aria-labelledby="labelledby">
       <div

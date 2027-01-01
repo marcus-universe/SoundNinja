@@ -15,14 +15,21 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - Groups can stand side by side. Pull the right edge of a group, or pick a width in its right-click menu; the other groups fill the space that is left without gaps. A double click on the edge sets the width back to automatic.
 - Several sounds can be selected without switching to multi-select first: Ctrl (Cmd on macOS) and a click takes sounds one by one, Shift and a click everything from the last one to this one. Multi-select ends by itself when nothing is selected any more, for instance after a click on empty space.
 - A right-click on a selection opens the menu for all of it: volume, loop, tabs, tags, group, colors, background image, remove and rename. Rename gives each sound a field of its own, or all of them one name with a number. Each change is one undo step.
+- Buttons can be placed freely: Settings › Controls › Behavior › "Place buttons freely". They stay where they are dropped instead of lining up, snap to their neighbours on the way (Alt switches that off), and every group keeps its arrangement. Pulling the bottom edge of a group sets its height, a double click sets it back to automatic. "Line up buttons again" in the right-click menu of the board puts them back into rows. The setting is off at the start.
+- "Fit button width to the name" in Settings › Appearance › Buttons: buttons with a short name get narrower instead of leaving empty space beside it.
 - Groups can be folded with a click on their name, one by one or all at once from the right-click menu. A folded group shows how many sounds it holds and whether one of them is playing, opens when a sound is dragged over it, and shows what a search finds in it. The project remembers what is folded.
 - Search and filters are one thing now. The search field opens with the filters beside the board: tags, file types (MP3, WAV, OGG, …) with the number of sounds that have each, and the order of the board. In a narrow window the filters slide over the board. What is switched on shows as chips below the search field; a press takes a chip off. The filter button in the navbar is gone.
 - Suggestions while typing in the search field, taken from the project: words that several sounds share, sounds, tags and file types.
-- Search by voice. The microphone in the search field listens until you pause and searches for what you said. Recognition runs on this computer with a model that is not part of the app: Settings › Performance & storage › Voice search downloads one and removes it again. There are three to choose from. Moonshine Small and Moonshine Tiny answer in a fraction of a second, also on weak hardware, and know German, English, Spanish, Japanese and Chinese (Tiny only for Chinese). Whisper takes about a second or two and knows French as well. The app suggests one for its language. Not in the Linux ARMv7 build.
+- Search by voice. The microphone in the search field listens until you pause and searches for what you said. Recognition runs on this computer with a model that is not part of the app: Settings › Performance & storage › Voice search downloads one and removes it again. There are three to choose from. Moonshine Small and Moonshine Tiny answer in a fraction of a second, also on weak hardware, and know German, English, Spanish, Japanese and Chinese (Tiny only for Chinese). Whisper takes about a second and knows French as well. The app suggests one for its language. The model begins to work in the first short pause, so the text is often there when you are done. Listening ends after four seconds without a word, and Escape, typing or a press on the microphone while it recognises gives up at once. Not in the Linux ARMv7 build.
 - 14 new themes: Catppuccin (Latte, Frappé, Macchiato, Mocha), Rosé Pine (also Moon and Dawn), Tokyo Night (also Storm and Light), Nightcall, Synthwave, Redline and Matrix.
 - Every theme has a font of its own, for the main window and the web UI. The fonts are part of the app. The Theme Creator can set the font of the interface too, offers the built-in fonts, and a theme loaded there brings its font along.
 - Themes are picked from cards that show a small board in the colours and the font of each theme, sorted by family, with a filter for dark and light ones. Theme files of your own have a card as well.
 - The Windows installer can download the AI models along with the app: stem separation, and Moonshine or Whisper for voice search. A page shows each with its size, its license and a link to where it comes from on Hugging Face. Nothing is ticked at the start, the download can be skipped, and the settings offer the same models later.
+- The install scripts for Linux ask at the end whether to download the AI models, with the size of each and a link to its page on Hugging Face. Enter downloads none.
+- The Record Editor puts clips into any tab and into any group of it, and makes a new tab or a new group for them on the way.
+- "Save as file…" in the Record Editor writes the recording, the selection or a clip of the list to a WAV file, without adding it to the board.
+- Full screen for the waveform in the Record Editor (F): it leaves only the waveform and its tools. Below the waveform the whole recording is shown in small; the marked part of it can be dragged.
+- The Record Editor shows how far a stem separation is and about how long the rest takes, and can stop it.
 - MIDI controllers. Settings › Controls › MIDI picks the device and binds keys, pads, knobs and faders to play / pause, stop all, repeat, volume and the tabs. "Set MIDI…" in a sound's right-click menu waits for the key or pad that is to play it. The bindings of sounds belong to the project. A controller that is plugged in later is picked up by itself.
 - "Find Duplicate Sounds…" in the File menu finds files with the same content and merges their buttons into one, which appears in all tabs and groups the others were in. In a folder project the extra copies go to its `.trash` folder and links take their place.
 - A folder from elsewhere, for instance on another disk, can be linked into a folder project instead of copied. Importing into a folder project asks which of the two is wanted.
@@ -48,6 +55,8 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - Quit from the menu and installing an update now go through the same path as closing the window: unsaved changes are saved or asked about first, and a save that is running finishes.
 - The web UI and the Companion server check their access tokens in constant time, and the web UI's token comes from the operating system's random source. The web UI can read files only inside the folders the desktop shares with it. A server that is switched off ends the connections it had.
 - Wording was revised in all six languages so that one thing has one name, and every message the app can show is translated, including the Record Editor and file dialogs.
+- The Record Editor was rebuilt. It follows the theme of the board, as does the Now Playing window. Every control has its name above it, undo takes back more than one step, the waveform stays sharp at any zoom, and the wheel zooms smoothly. Playing from inside a selection ends where the selection does. Keys: Space plays, I and O set the ends of the selection, the arrow keys move the playhead, + and - zoom, Escape leaves full screen or clears the selection.
+- The Theme Creator opens from a button beside the All / Dark / Light filter of the theme cards.
 - The built-in themes are listed as "Sound Ninja" and "Sound Ninja Light".
 - The name of the open tab is dark where white could not be read on the colour of the tab.
 - Solarized, Monokai, Dracula, Nord, Gruvbox and Cobalt keep their colours but have a font of their own now, so projects with one of them look a little different.
@@ -69,6 +78,8 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ### Fixed
 
+- Recording over PulseAudio got its sound in pieces of two seconds: the level meter jumped, and up to two seconds were missing at the end of a take.
+- With "Uniform button height" all buttons were taller than the tallest one needs.
 - The names in the list of missing sounds were black on the dark theme.
 - Text in the Windows installer could not be read: the license was black on dark, and the version had a grey frame around it.
 - Removing Sound Ninja from Windows together with its settings left an entry in the registry.
@@ -103,7 +114,12 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - "Open Themes Folder" and "Open Projects Folder" did nothing in the title bar menu, and in the native menu opened the default folders instead of the ones set in the settings.
 - Jumping to a position in a sound that was still loading could swap the left and right channel.
 - A global sound shortcut that could not be registered (taken by another program) kept the ones after it from working.
-- Stem separation closed the whole app on computers without ONNX Runtime, a library the packages did not bring along. It is part of the app now. The separation needs about 8.5 GB of free memory, 1 GB less than before; with less than that free, the app says so and asks before it starts, because the system may end the app. Afterwards it gives all of that memory back, which it used to keep until it was closed.
+- Stem separation closed the whole app on computers without ONNX Runtime, a library the packages did not bring along. It is part of the app now.
+- Stem separation closed the whole app after the first seconds of almost every recording.
+- Stem separation adapts to the memory that is free: about 2.5 GB are enough now, up to 8.8 GB are used when there is plenty. With less than that, the app says so before it starts and asks whether to go on. Afterwards it gives all of that memory back, which it used to keep until the app was closed.
+- Every time a recording was played in the Record Editor, a copy of it stayed on the disk.
+- The playhead of the Record Editor jumped to the start when a sound on the board ended.
+- A tooltip whose text changed while it was open could run out of the window.
 - Web UI: choosing a theme there changed nothing.
 - Some buttons, such as those of the Record Editor, were in the system's font.
 - Web UI: on a narrow screen the list of settings was cut off on the right.

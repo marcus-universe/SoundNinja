@@ -14,30 +14,78 @@ use super::decode::SampleSource;
 use super::peaks::PeakAcc;
 use super::playback::{pause_all, resume_all, stop_all};
 
-/// One recording open in the record editor, decoded into memory in full.
-/// Kept in the session map under the id [`load_edit_session`] handed out,
-/// until [`close_edit_session`]. The edit commands rewrite `samples`.
-#[derive(Clone)]
-pub struct EditSession {
+/// Audio of a session, as it was before or after an edit.
+struct Take {
     /// Interleaved f32 samples in [-1, 1].
-    pub samples: Vec<f32>,
-    pub sample_rate: u32,
-    pub channels: u16,
-    /// Previous buffer for one-level undo (stems / destructive ops).
-    pub undo: Option<(Vec<f32>, u32, u16)>,
-    /// Buffer restored by redo after an undo.
-    pub redo: Option<(Vec<f32>, u32, u16)>,
+    samples: Vec<f32>,
+    sample_rate: u32,
+    channels: u16,
 }
 
-const MAX_UNDO_SAMPLES: usize = 8 * 1024 * 1024; // ~32 MiB of f32
+/// One recording open in the record editor, decoded into memory in full.
+/// Kept in the session map under the id [`load_edit_session`] handed out,
+/// until [`close_edit_session`]. An edit puts new audio in the place of
+/// `samples`, see [`EditSession::replace`].
+struct EditSession {
+    /// Interleaved f32 samples in [-1, 1].
+    samples: Vec<f32>,
+    sample_rate: u32,
+    channels: u16,
+    /// What the edits replaced, the latest one last.
+    undo: Vec<Take>,
+    /// What undo replaced, the latest one last.
+    redo: Vec<Take>,
+}
 
-fn push_undo(sess: &mut EditSession) {
-    sess.redo = None;
-    if sess.samples.len() > MAX_UNDO_SAMPLES {
-        sess.undo = None;
-        return;
+/// Samples kept for undo, over all steps: 256 MB of f32, 11 minutes of stereo
+/// at 48 kHz. The oldest steps go first. An edit of a longer recording cannot
+/// be taken back.
+const MAX_UNDO_SAMPLES: usize = 64 * 1024 * 1024;
+
+impl EditSession {
+    fn new(samples: Vec<f32>, sample_rate: u32, channels: u16) -> Self {
+        Self {
+            samples,
+            sample_rate,
+            channels,
+            undo: Vec::new(),
+            redo: Vec::new(),
+        }
     }
-    sess.undo = Some((sess.samples.clone(), sess.sample_rate, sess.channels));
+
+    /// Carries out an edit: `samples` take the place of the audio, which
+    /// becomes the step to undo.
+    fn replace(&mut self, samples: Vec<f32>) {
+        let before = self.swap(Take {
+            samples,
+            sample_rate: self.sample_rate,
+            channels: self.channels,
+        });
+        self.redo.clear();
+        self.undo.push(before);
+        let mut kept = self
+            .undo
+            .iter()
+            .map(|take| take.samples.len())
+            .sum::<usize>();
+        while kept > MAX_UNDO_SAMPLES {
+            kept -= self.undo.remove(0).samples.len();
+        }
+    }
+
+    /// Puts `take` in place and returns what was there.
+    fn swap(&mut self, take: Take) -> Take {
+        Take {
+            samples: std::mem::replace(&mut self.samples, take.samples),
+            sample_rate: std::mem::replace(&mut self.sample_rate, take.sample_rate),
+            channels: std::mem::replace(&mut self.channels, take.channels),
+        }
+    }
+
+    /// The audio with `part` in the place of `start..end`.
+    fn spliced(&self, start: usize, end: usize, part: &[f32]) -> Vec<f32> {
+        [&self.samples[..start], part, &self.samples[end..]].concat()
+    }
 }
 
 /// What the commands that load or edit a session return: the id to pass to
@@ -49,6 +97,8 @@ pub struct SessionInfo {
     pub sample_rate: u32,
     pub channels: u16,
     pub duration_secs: f64,
+    pub can_undo: bool,
+    pub can_redo: bool,
 }
 
 static SESSIONS: OnceLock<Mutex<HashMap<String, EditSession>>> = OnceLock::new();
@@ -99,6 +149,8 @@ fn info_of(session_id: &str, sess: &EditSession) -> SessionInfo {
         channels: sess.channels,
         duration_secs: sess.samples.len() as f64
             / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
+        can_undo: !sess.undo.is_empty(),
+        can_redo: !sess.redo.is_empty(),
     }
 }
 
@@ -138,19 +190,42 @@ fn write_wav(path: &Path, samples: &[f32], sample_rate: u32, channels: u16) -> R
     writer.finalize().map_err(|e| e.to_string())
 }
 
+/// Name of a preview file: [`PREVIEW_PREFIX`], the time, [`PREVIEW_SUFFIX`].
+const PREVIEW_PREFIX: &str = "preview_";
+const PREVIEW_SUFFIX: &str = ".wav";
+
+fn preview_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(data.join("recordings"))
+}
+
+/// Path for the next preview. Each has a name of its own, so that the sound
+/// cache never serves an older one. The ones before it are deleted: each is
+/// as large as the recording.
 fn temp_preview_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("recordings");
+    let dir = preview_dir(app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    // Unique name each preview so the sound cache never serves a stale rewrite.
-    let ts = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    remove_previews(&dir);
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    Ok(dir.join(format!("preview_{ts}.wav")))
+    Ok(dir.join(format!("{PREVIEW_PREFIX}{ts}{PREVIEW_SUFFIX}")))
+}
+
+/// Deletes the preview files in `dir`. One that cannot be deleted now, for
+/// instance because it still plays, goes the next time.
+fn remove_previews(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(PREVIEW_PREFIX) && name.ends_with(PREVIEW_SUFFIX) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 fn denoise_channel(mono: &[f32], sample_rate: u32) -> Result<Vec<f32>, String> {
@@ -213,27 +288,18 @@ pub async fn load_edit_session(path: String) -> Result<SessionInfo, String> {
 
 fn load_edit_session_blocking(path: String) -> Result<SessionInfo, String> {
     let (samples, sample_rate, channels) = decode_file(&path)?;
-    let duration_secs = samples.len() as f64 / (sample_rate as f64 * channels.max(1) as f64);
+    let session = EditSession::new(samples, sample_rate, channels);
     let session_id = new_session_id();
-    let info = SessionInfo {
-        session_id: session_id.clone(),
-        sample_rate,
-        channels,
-        duration_secs,
-    };
-    sessions().lock().map_err(|e| e.to_string())?.insert(
-        session_id,
-        EditSession {
-            samples,
-            sample_rate,
-            channels,
-            undo: None,
-            redo: None,
-        },
-    );
+    let info = info_of(&session_id, &session);
+    sessions()
+        .lock()
+        .map_err(|e| e.to_string())?
+        .insert(session_id, session);
     Ok(info)
 }
 
+/// The lowest and the highest sample of each of `buckets` equal parts of the
+/// range, over all channels, as `[min, max]` pairs.
 fn peaks_from_samples(
     samples: &[f32],
     sample_rate: u32,
@@ -257,34 +323,22 @@ fn peaks_from_samples(
         return vec![0.0; buckets * 2];
     }
     let span = end_frame - start_frame;
-    let mut peaks = Vec::with_capacity(buckets * 2);
-    for b in 0..buckets {
-        let start = start_frame + b * span / buckets;
-        let end = (start_frame + (b + 1) * span / buckets)
-            .max(start + 1)
-            .min(end_frame);
-        if end <= start {
-            peaks.push(0.0);
-            peaks.push(0.0);
-            continue;
-        }
-        let mut min_v = 0.0f32;
-        let mut max_v = 0.0f32;
-        for frame in start..end {
-            let mut frame_peak = 0.0f32;
-            for c in 0..ch {
-                let s = samples[frame * ch + c].abs();
-                if s > frame_peak {
-                    frame_peak = s;
-                }
-            }
-            min_v = min_v.min(-frame_peak);
-            max_v = max_v.max(frame_peak);
-        }
-        peaks.push(min_v);
-        peaks.push(max_v);
-    }
-    peaks
+    (0..buckets)
+        .into_par_iter()
+        .with_min_len(64)
+        .flat_map_iter(|b| {
+            let start = start_frame + b * span / buckets;
+            let end = (start_frame + (b + 1) * span / buckets)
+                .max(start + 1)
+                .min(end_frame);
+            let (min, max) = samples[start * ch..end * ch]
+                .iter()
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(min, max), s| {
+                    (min.min(*s), max.max(*s))
+                });
+            [min, max]
+        })
+        .collect()
 }
 
 /// Folds the visible range of the session; long takes make this too heavy
@@ -590,8 +644,7 @@ fn trim_session_blocking(
         // past the end (stale selection after an undo), and slicing out of
         // bounds would abort the whole app in a release build.
         let (start, end) = resolve_sample_range(sess, Some(start_sec), Some(end_sec));
-        push_undo(sess);
-        sess.samples = sess.samples[start..end].to_vec();
+        sess.replace(sess.samples[start..end].to_vec());
         Ok(info_of(&session_id, sess))
     })
 }
@@ -617,8 +670,7 @@ fn delete_range_blocking(
     with_session_mut(&session_id, |sess| {
         let (start, end) = resolve_sample_range(sess, Some(start_sec), Some(end_sec));
         if start < end {
-            push_undo(sess);
-            sess.samples.drain(start..end);
+            sess.replace(sess.spliced(start, end, &[]));
         }
         Ok(info_of(&session_id, sess))
     })
@@ -658,19 +710,14 @@ fn normalize_session_blocking(
             .map(|s| s.abs())
             .fold(0.0f32, f32::max);
         if peak > 1e-9 {
-            push_undo(sess);
             let gain = target / peak;
-            for s in &mut sess.samples[start..end] {
+            let mut louder = sess.samples.clone();
+            for s in &mut louder[start..end] {
                 *s = (*s * gain).clamp(-1.0, 1.0);
             }
+            sess.replace(louder);
         }
-        Ok(SessionInfo {
-            session_id: session_id.clone(),
-            sample_rate: sess.sample_rate,
-            channels: sess.channels,
-            duration_secs: sess.samples.len() as f64
-                / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
-        })
+        Ok(info_of(&session_id, sess))
     })
 }
 
@@ -694,7 +741,6 @@ fn denoise_session_blocking(
         if end <= start {
             return Err("Denoise range is empty".into());
         }
-        push_undo(sess);
         let slice = &sess.samples[start..end];
         let planes = deinterleave(slice, sess.channels);
         let sample_rate = sess.sample_rate;
@@ -707,31 +753,14 @@ fn denoise_session_blocking(
         for p in &mut out_planes {
             p.truncate(min_len);
         }
-        let denoised = interleave(&out_planes);
-        if start == 0 && end == sess.samples.len() {
-            sess.samples = denoised;
-        } else {
-            let mut new_samples =
-                Vec::with_capacity(sess.samples.len() - (end - start) + denoised.len());
-            new_samples.extend_from_slice(&sess.samples[..start]);
-            new_samples.extend_from_slice(&denoised);
-            new_samples.extend_from_slice(&sess.samples[end..]);
-            sess.samples = new_samples;
-        }
-        Ok(SessionInfo {
-            session_id: session_id.clone(),
-            sample_rate: sess.sample_rate,
-            channels: sess.channels,
-            duration_secs: sess.samples.len() as f64
-                / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
-        })
+        sess.replace(sess.spliced(start, end, &interleave(&out_planes)));
+        Ok(info_of(&session_id, sess))
     })
 }
 
 /// Put back the audio from before the last edit; what it replaces becomes
-/// the redo step. There is one level: a second undo in a row fails with
-/// `Nothing to undo`. So does an undo after an edit of a session longer than
-/// `MAX_UNDO_SAMPLES`, of which no copy is kept.
+/// the redo step. Fails with `Nothing to undo` when there is no step left,
+/// which `can_undo` of [`SessionInfo`] tells beforehand.
 #[tauri::command]
 pub async fn undo_session(session_id: String) -> Result<SessionInfo, String> {
     run_blocking(move || undo_session_blocking(session_id)).await
@@ -739,18 +768,10 @@ pub async fn undo_session(session_id: String) -> Result<SessionInfo, String> {
 
 fn undo_session_blocking(session_id: String) -> Result<SessionInfo, String> {
     with_session_mut(&session_id, |sess| {
-        let (samples, sr, ch) = sess.undo.take().ok_or("Nothing to undo")?;
-        sess.redo = Some((sess.samples.clone(), sess.sample_rate, sess.channels));
-        sess.samples = samples;
-        sess.sample_rate = sr;
-        sess.channels = ch;
-        Ok(SessionInfo {
-            session_id: session_id.clone(),
-            sample_rate: sess.sample_rate,
-            channels: sess.channels,
-            duration_secs: sess.samples.len() as f64
-                / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
-        })
+        let before = sess.undo.pop().ok_or("Nothing to undo")?;
+        let after = sess.swap(before);
+        sess.redo.push(after);
+        Ok(info_of(&session_id, sess))
     })
 }
 
@@ -763,39 +784,36 @@ pub async fn redo_session(session_id: String) -> Result<SessionInfo, String> {
 
 fn redo_session_blocking(session_id: String) -> Result<SessionInfo, String> {
     with_session_mut(&session_id, |sess| {
-        let (samples, sr, ch) = sess.redo.take().ok_or("Nothing to redo")?;
-        sess.undo = Some((sess.samples.clone(), sess.sample_rate, sess.channels));
-        sess.samples = samples;
-        sess.sample_rate = sr;
-        sess.channels = ch;
-        Ok(SessionInfo {
-            session_id: session_id.clone(),
-            sample_rate: sess.sample_rate,
-            channels: sess.channels,
-            duration_secs: sess.samples.len() as f64
-                / (sess.sample_rate as f64 * sess.channels.max(1) as f64),
-        })
+        let after = sess.redo.pop().ok_or("Nothing to redo")?;
+        let before = sess.swap(after);
+        sess.undo.push(before);
+        Ok(info_of(&session_id, sess))
     })
 }
 
-/// Write the whole session to `out_path` as a 16-bit PCM WAV at the session's
-/// sample rate and channel count; samples beyond full scale are clipped.
-/// Fails for an unknown session id or when the file cannot be written. The
-/// session map stays locked for the length of the write.
+/// Write the session, or the range of it, to `out_path` as a 16-bit PCM WAV
+/// at the session's sample rate and channel count; samples beyond full scale
+/// are clipped. Fails for an unknown session id, an empty range or when the
+/// file cannot be written.
 #[tauri::command]
-pub async fn export_session(session_id: String, out_path: String) -> Result<(), String> {
-    run_blocking(move || export_session_blocking(session_id, out_path)).await
+pub async fn export_session(
+    session_id: String,
+    out_path: String,
+    start_sec: Option<f64>,
+    end_sec: Option<f64>,
+) -> Result<(), String> {
+    run_blocking(move || export_session_blocking(&session_id, &out_path, start_sec, end_sec)).await
 }
 
-fn export_session_blocking(session_id: String, out_path: String) -> Result<(), String> {
-    with_session_mut(&session_id, |sess| {
-        write_wav(
-            Path::new(&out_path),
-            &sess.samples,
-            sess.sample_rate,
-            sess.channels,
-        )
-    })
+fn export_session_blocking(
+    session_id: &str,
+    out_path: &str,
+    start_sec: Option<f64>,
+    end_sec: Option<f64>,
+) -> Result<(), String> {
+    // A copy, so that the session is not locked while a slow disk writes.
+    let (samples, sample_rate, channels) = clone_session_range(session_id, start_sec, end_sec)?;
+    write_wav(Path::new(out_path), &samples, sample_rate, channels)
 }
 
 /// A clip written by [`stage_session_clip`]: the path of its WAV and its
@@ -863,6 +881,9 @@ fn stage_session_clip_blocking(
     })
 }
 
+/// Plays the session from `start_sec` to `end_sec`, each missing one meaning
+/// the end on its side.
+///
 /// Writes the preview WAV and starts it. Both the write and the preroll wait
 /// in `enqueue_play` block, so the whole command runs on the blocking pool.
 #[tauri::command]
@@ -872,9 +893,11 @@ pub async fn preview_session(
     device_name: String,
     host_name: Option<String>,
     start_sec: Option<f64>,
+    end_sec: Option<f64>,
 ) -> Result<(), String> {
     run_blocking(move || {
-        preview_session_blocking(&app, &session_id, device_name, host_name, start_sec)
+        let range = (start_sec, end_sec);
+        preview_session_blocking(&app, &session_id, device_name, host_name, range)
     })
     .await
 }
@@ -884,19 +907,18 @@ fn preview_session_blocking(
     session_id: &str,
     device_name: String,
     host_name: Option<String>,
-    start_sec: Option<f64>,
+    (start_sec, end_sec): (Option<f64>, Option<f64>),
 ) -> Result<(), String> {
     let path = temp_preview_path(app)?;
     with_session_mut(session_id, |sess| {
-        let start = sec_to_frame(
-            start_sec.unwrap_or(0.0).max(0.0),
-            sess.sample_rate,
-            sess.channels,
-        )
-        .min(sess.samples.len());
+        let frame = |sec: f64| {
+            sec_to_frame(sec.max(0.0), sess.sample_rate, sess.channels).min(sess.samples.len())
+        };
+        let end = end_sec.map_or(sess.samples.len(), frame);
+        let start = frame(start_sec.unwrap_or(0.0)).min(end);
         write_wav(
             &path,
-            &sess.samples[start..],
+            &sess.samples[start..end],
             sess.sample_rate,
             sess.channels,
         )
@@ -928,39 +950,23 @@ pub fn resume_preview() -> Result<(), String> {
     resume_all()
 }
 
-/// Replace a time range (or the whole session) with processed samples.
+/// Puts processed samples in the place of a time range, or of the whole
+/// session. They have to be in the session's sample rate and channel count,
+/// as [`clone_session_range`] handed them out.
+#[cfg(feature = "stems")]
 pub fn replace_session_range(
     session_id: &str,
     start_sec: Option<f64>,
     end_sec: Option<f64>,
-    samples: Vec<f32>,
-    sample_rate: u32,
-    channels: u16,
-) -> Result<(), String> {
+    samples: &[f32],
+) -> Result<SessionInfo, String> {
     with_session_mut(session_id, |sess| {
         let (start, end) = resolve_sample_range(sess, start_sec, end_sec);
-        let full = start == 0 && end == sess.samples.len();
-        if full {
-            push_undo(sess);
-            sess.samples = samples;
-            sess.sample_rate = sample_rate;
-            sess.channels = channels;
-            return Ok(());
-        }
         if end <= start {
             return Err("Replace range is empty".into());
         }
-        if sample_rate != sess.sample_rate || channels != sess.channels {
-            return Err("Processed selection sample rate/channel mismatch".into());
-        }
-        push_undo(sess);
-        let mut new_samples =
-            Vec::with_capacity(sess.samples.len() - (end - start) + samples.len());
-        new_samples.extend_from_slice(&sess.samples[..start]);
-        new_samples.extend_from_slice(&samples);
-        new_samples.extend_from_slice(&sess.samples[end..]);
-        sess.samples = new_samples;
-        Ok(())
+        sess.replace(sess.spliced(start, end, samples));
+        Ok(info_of(session_id, sess))
     })
 }
 
@@ -983,10 +989,9 @@ pub fn clone_session_range(
     })
 }
 
-/// Format and length of a session as it is now, without changing it. `Err`
-/// for an unknown id. `split_session` uses it to report what a stem split
-/// left behind.
-pub fn session_info(session_id: &str) -> Result<SessionInfo, String> {
+/// What [`SessionInfo`] says about a session as it is now.
+#[cfg(test)]
+fn session_info(session_id: &str) -> Result<SessionInfo, String> {
     with_session_mut(session_id, |sess| Ok(info_of(session_id, sess)))
 }
 
@@ -1006,12 +1011,15 @@ pub fn close_edit_session(session_id: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Drop every session. Called when the record editor window is destroyed: a
-/// webview that goes away does not get to run its own cleanup, so the editor
-/// cannot be relied on to close what it opened.
-pub(crate) fn close_all_edit_sessions() {
+/// Drop every session and the last preview. Called when the record editor
+/// window is destroyed: a webview that goes away does not get to run its own
+/// cleanup, so the editor cannot be relied on to close what it opened.
+pub(crate) fn close_all_edit_sessions(app: &AppHandle) {
     if let Ok(mut map) = sessions().lock() {
         map.clear();
+    }
+    if let Ok(dir) = preview_dir(app) {
+        remove_previews(&dir);
     }
 }
 
@@ -1025,13 +1033,7 @@ pub(crate) fn insert_test_session(
     let session_id = new_session_id();
     sessions().lock().map_err(|e| e.to_string())?.insert(
         session_id.clone(),
-        EditSession {
-            samples,
-            sample_rate,
-            channels,
-            undo: None,
-            redo: None,
-        },
+        EditSession::new(samples, sample_rate, channels),
     );
     Ok(session_id)
 }
@@ -1040,10 +1042,11 @@ pub(crate) fn insert_test_session(
 mod tests {
     use super::{
         close_edit_session, decode_file_peaks, delete_range_blocking as delete_range,
-        file_waveform_blocking, insert_test_session,
+        export_session_blocking as export_session, file_waveform_blocking, insert_test_session,
         normalize_session_blocking as normalize_session, peaks_from_samples,
-        redo_session_blocking as redo_session, session_info, trim_session_blocking as trim_session,
-        undo_session_blocking as undo_session, WaveformCache,
+        redo_session_blocking as redo_session, remove_previews, session_info,
+        trim_session_blocking as trim_session, undo_session_blocking as undo_session, EditSession,
+        WaveformCache, MAX_UNDO_SAMPLES,
     };
     use crate::audio::decode::test_support::write_wav;
     use crate::audio::peaks::PeakAcc;
@@ -1053,6 +1056,21 @@ mod tests {
         let sr = 8_000u32;
         let samples: Vec<f32> = (0..sr).map(|i| (i as f32 / sr as f32) * 0.5).collect();
         insert_test_session(samples, sr, 1).unwrap()
+    }
+
+    #[test]
+    fn only_previews_are_deleted_from_the_recordings() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["preview_17.wav", "recording_17.wav", "preview_notes.txt"] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+        remove_previews(dir.path());
+        let mut left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["preview_notes.txt", "recording_17.wav"]);
     }
 
     #[test]
@@ -1125,6 +1143,67 @@ mod tests {
     }
 
     #[test]
+    fn every_edit_can_be_taken_back_and_done_again() {
+        let id = sine_session();
+        for end in [0.8, 0.6, 0.4] {
+            trim_session(id.clone(), 0.0, end).unwrap();
+        }
+        let mut seen = Vec::new();
+        loop {
+            let info = undo_session(id.clone()).unwrap();
+            seen.push(info.duration_secs);
+            if !info.can_undo {
+                break;
+            }
+        }
+        assert_eq!(seen, [0.6, 0.8, 1.0]);
+        for _ in 0..3 {
+            redo_session(id.clone()).unwrap();
+        }
+        let info = session_info(&id).unwrap();
+        assert!((info.duration_secs - 0.4).abs() < 1e-9);
+        assert!(info.can_undo && !info.can_redo);
+    }
+
+    #[test]
+    fn the_oldest_steps_go_when_undo_takes_too_much_memory() {
+        let mut sess = EditSession::new(vec![0.0; MAX_UNDO_SAMPLES / 2], 48_000, 2);
+        sess.replace(vec![0.0; MAX_UNDO_SAMPLES / 2]);
+        sess.replace(vec![0.0; MAX_UNDO_SAMPLES]);
+        assert_eq!(sess.undo.len(), 2);
+        sess.replace(vec![0.0; MAX_UNDO_SAMPLES + 1]);
+        assert_eq!(sess.undo.len(), 1);
+        // The step itself is more than may be kept.
+        sess.replace(Vec::new());
+        assert!(sess.undo.is_empty());
+    }
+
+    #[test]
+    fn a_range_of_the_session_can_be_saved_as_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("part.wav");
+        let path = path.to_str().unwrap();
+        let id = sine_session();
+        export_session(&id, path, Some(0.25), Some(0.75)).unwrap();
+        let (samples, sample_rate, channels) = super::decode_file(path).unwrap();
+        assert_eq!((samples.len(), sample_rate, channels), (4_000, 8_000, 1));
+        assert!((samples[0] - 0.125).abs() < 0.001);
+        export_session(&id, path, None, None).unwrap();
+        assert_eq!(super::decode_file(path).unwrap().0.len(), 8_000);
+        assert!(export_session(&id, path, Some(3.0), Some(4.0)).is_err());
+    }
+
+    #[test]
+    fn peaks_follow_the_wave_of_all_channels() {
+        // Left goes down while right goes up.
+        let samples = [-0.1, 0.2, -0.3, 0.4, -0.5, 0.6, -0.7, 0.8];
+        let peaks = peaks_from_samples(&samples, 4, 2, 2, None, None);
+        assert_eq!(peaks, [-0.3, 0.4, -0.7, 0.8]);
+        let zoomed = peaks_from_samples(&samples, 4, 2, 1, Some(0.5), Some(0.75));
+        assert_eq!(zoomed, [-0.5, 0.6]);
+    }
+
+    #[test]
     fn a_delete_that_removes_nothing_keeps_the_undo_step() {
         let id = sine_session();
         let before = session_info(&id).unwrap().duration_secs;
@@ -1178,7 +1257,7 @@ mod tests {
         assert!(!first.pumping);
         assert!((first.duration_secs - 0.1).abs() < 1e-9);
         // A short clip has no zero buckets inside the audio.
-        assert!(first.peaks.chunks_exact(2).all(|p| p[1] > 0.1));
+        assert!(first.peaks.as_chunks::<2>().0.iter().all(|p| p[1] > 0.1));
 
         let (second, source) = file_waveform_blocking(&path, 200).unwrap();
         assert_eq!(source, "peak-cache");

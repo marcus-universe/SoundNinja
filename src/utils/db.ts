@@ -3,6 +3,7 @@ import { normalizeThemeId } from '~/utils/themePresets'
 import { resolveThemeTokens } from '~/utils/themeTokens'
 import { fileType } from '~/utils/boardFilter'
 import { parseSoundMidi, type SoundMidi } from '~/utils/midi'
+import { normalizeGroupHeight, normalizeSpot, type Spot } from '~/utils/freePlacement'
 import { normalizeGroupWidth } from '~/utils/groupPacking'
 import { boardTabNames, groupMembership, layoutFromMembership, applyBoardLayout } from '~/utils/boardLayout'
 
@@ -63,6 +64,8 @@ export interface SoundFile {
   active: boolean
   index: number
   tabIndexes: Record<string, number>
+  /** Where the button was put by hand, by tab, in its group there (see `freePlacement`). */
+  tabSpots?: Record<string, Spot>
   color?: string
   /** Content-addressed id into `gif_blobs` (SHA-256 hex). Bytes stay out of Pinia. */
   gifId?: string
@@ -136,6 +139,8 @@ export interface Separator {
   buttonAlign?: ButtonAlign
   /** Columns out of twelve. Undefined = as wide as the place it lands in (see `groupPacking`). */
   width?: number
+  /** Least height of the part with the buttons, in rem. Used with `freePlacement` only. */
+  height?: number
   /** Only the group's header shows. */
   collapsed?: boolean
 }
@@ -159,8 +164,12 @@ export interface Settings {
   outputVolume?: number
   /** Force every sound button to the height of the tallest one in the tab. */
   uniformButtonHeight?: boolean
+  /** Buttons with a short name are narrower than the others. */
+  fitButtonWidth?: boolean
   /** Allow drag-and-drop reordering of sounds/tabs (default on). */
   allowReorder?: boolean
+  /** Buttons stay where they are put instead of lining up, and groups have a height of their own. */
+  freePlacement?: boolean
   /** Accent / primary color. */
   primaryColor?: string
   primaryHover?: string
@@ -281,7 +290,9 @@ export function defaultSettings(): Settings {
     stopOnRetrigger: true,
     overlapSounds: false,
     uniformButtonHeight: false,
+    fitButtonWidth: false,
     allowReorder: true,
+    freePlacement: false,
     primaryColor: '#00d4ff',
     primaryHover: '#33ddff',
     bg: '#222831',
@@ -360,6 +371,7 @@ export function mergeSoundInto(keep: SoundFile, extra: SoundFile): void {
   for (const [tab, idx] of Object.entries(extra.tabIndexes ?? {})) {
     if (keep.tabIndexes[tab] == null && Number.isFinite(idx)) keep.tabIndexes[tab] = idx
   }
+  if (extra.tabSpots) keep.tabSpots = { ...extra.tabSpots, ...keep.tabSpots }
   const tagIds = [...(keep.tagIds ?? [])]
   for (const id of extra.tagIds ?? []) {
     if (id && !tagIds.includes(id)) tagIds.push(id)
@@ -901,6 +913,7 @@ function schemaStatements(): Statement[] {
     addColumn('separators', 'bg_color', 'TEXT'),
     addColumn('separators', 'button_align', 'TEXT'),
     addColumn('separators', 'width', 'INTEGER'),
+    addColumn('separators', 'height', 'REAL'),
     addColumn('separators', 'collapsed', 'INTEGER'),
     addColumn('tabs', 'button_align', 'TEXT'),
     addColumn('sounds', 'sound_id', 'TEXT'),
@@ -914,6 +927,9 @@ function schemaStatements(): Statement[] {
     addColumn('sounds', 'rel_path', 'TEXT'),
     // Separator id the sound belongs to on that tab. NULL = not in a group.
     addColumn('sound_tabs', 'group_id', 'TEXT'),
+    // Where the button was put by hand, in rem. NULL = nowhere.
+    addColumn('sound_tabs', 'spot_x', 'REAL'),
+    addColumn('sound_tabs', 'spot_y', 'REAL'),
   ]
 }
 
@@ -1108,6 +1124,17 @@ export function sanitizeConfig(config: ProjectConfig, opts: SanitizeOptions = {}
         fix()
       }
     }
+    if ('tabSpots' in f) {
+      const given = f.tabSpots && typeof f.tabSpots === 'object' ? f.tabSpots : {}
+      const spots: Record<string, Spot> = {}
+      for (const [tab, value] of Object.entries(given)) {
+        const spot = f.tabs.includes(tab) ? normalizeSpot(value) : undefined
+        if (spot) spots[tab] = spot
+      }
+      if (Object.keys(spots).length !== Object.keys(given).length || given !== f.tabSpots) fix()
+      if (Object.keys(spots).length) f.tabSpots = spots
+      else delete f.tabSpots
+    }
 
     const wantTags = [...new Set((Array.isArray(f.tagIds) ? f.tagIds : []).filter((id) => tagIds.has(id)))]
     if (!Array.isArray(f.tagIds) || f.tagIds.length !== wantTags.length) {
@@ -1135,6 +1162,7 @@ export function sanitizeConfig(config: ProjectConfig, opts: SanitizeOptions = {}
     const position = num(s.position, Number.MAX_SAFE_INTEGER)
     if (s.position !== position) { s.position = position; fix() }
     if ('width' in s && normalizeGroupWidth(s.width) !== s.width) { delete s.width; fix() }
+    if ('height' in s && normalizeGroupHeight(s.height) !== s.height) { delete s.height; fix() }
     if ('collapsed' in s && s.collapsed !== true) { delete s.collapsed; fix() }
     separators.push(s)
   }
@@ -1205,7 +1233,9 @@ function applySettingRow(settings: Settings, key: string, value: string): boolea
     case 'cacheMaxEntryMib': settings.cacheMaxEntryMib = Number(value); break
     case 'outputVolume': settings.outputVolume = Number(value); break
     case 'uniformButtonHeight': settings.uniformButtonHeight = value === 'true'; break
+    case 'fitButtonWidth': settings.fitButtonWidth = value === 'true'; break
     case 'allowReorder': settings.allowReorder = value === 'true'; break
+    case 'freePlacement': settings.freePlacement = value === 'true'; break
     // Flat theme tokens
     case 'primaryColor': settings.primaryColor = value; break
     case 'primaryHover': settings.primaryHover = value; break
@@ -1317,10 +1347,18 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
 
   const soundRows = await loadSoundRows(d, known)
 
-  type LinkRow = { sound_path: string; tab: string; tab_index: number | null; group_id?: string | null }
+  type LinkRow = {
+    sound_path: string
+    tab: string
+    tab_index: number | null
+    group_id?: string | null
+    spot_x?: number | null
+    spot_y?: number | null
+  }
+  const linkColumn = (name: string) => `${columnOrNull(known, 'sound_tabs', name)} AS ${name}`
   const tabLinks = has('sound_tabs')
     ? await d.select<LinkRow[]>(
-      `SELECT sound_path, tab, tab_index, ${columnOrNull(known, 'sound_tabs', 'group_id')} AS group_id
+      `SELECT sound_path, tab, tab_index, ${linkColumn('group_id')}, ${linkColumn('spot_x')}, ${linkColumn('spot_y')}
          FROM sound_tabs`,
     )
     : []
@@ -1343,7 +1381,10 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
     const links = linksByPath.get(s.path) ?? []
     const tabs = ['All']
     const tabIndexes: Record<string, number> = {}
+    const tabSpots: Record<string, Spot> = {}
     for (const l of links) {
+      const spot = normalizeSpot({ x: l.spot_x, y: l.spot_y })
+      if (spot) tabSpots[l.tab] ??= spot
       if (l.tab === 'All') continue
       // sound_tabs has no unique key: a duplicated row must not list a tab twice.
       if (!tabs.includes(l.tab)) tabs.push(l.tab)
@@ -1360,6 +1401,7 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
       active: false,
       tabs,
       tabIndexes,
+      ...(Object.keys(tabSpots).length ? { tabSpots } : {}),
       tagIds: [],
       ...(s.color ? { color: s.color } : {}),
       ...(s.gif_id ? { gifId: s.gif_id } : {}),
@@ -1383,6 +1425,7 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
     bg_color?: string | null
     button_align?: string | null
     width?: number | null
+    height?: number | null
     collapsed?: number | null
   }
   const sepColumn = (name: string) => `${columnOrNull(known, 'separators', name)} AS ${name}`
@@ -1390,7 +1433,7 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
     ? await d.select<SepRow[]>(
       `SELECT id, tab, position, ${sepColumn('name')}, ${sepColumn('border_color')},
         ${sepColumn('name_color')}, ${sepColumn('bg_color')}, ${sepColumn('button_align')},
-        ${sepColumn('width')}, ${sepColumn('collapsed')}
+        ${sepColumn('width')}, ${sepColumn('height')}, ${sepColumn('collapsed')}
          FROM separators ORDER BY position ASC, rowid ASC`,
     )
     : []
@@ -1404,6 +1447,7 @@ export async function loadConfigDetailed(d: Db, schema?: ProjectSchema): Promise
     ...(r.bg_color ? { bgColor: r.bg_color } : {}),
     ...(alignOf(r.button_align) ? { buttonAlign: alignOf(r.button_align) } : {}),
     ...(normalizeGroupWidth(r.width) ? { width: normalizeGroupWidth(r.width) } : {}),
+    ...(normalizeGroupHeight(r.height) ? { height: normalizeGroupHeight(r.height) } : {}),
     ...(r.collapsed === 1 ? { collapsed: true } : {}),
   }))
 
@@ -1565,7 +1609,9 @@ export async function saveConfig(
     ['cacheMaxSizeMib', String(s.cacheMaxSizeMib ?? 256)],
     ['cacheMaxEntryMib', String(s.cacheMaxEntryMib ?? 128)],
     ['uniformButtonHeight', String(s.uniformButtonHeight ?? false)],
+    ['fitButtonWidth', String(s.fitButtonWidth ?? false)],
     ['allowReorder', String(s.allowReorder ?? true)],
+    ['freePlacement', String(s.freePlacement ?? false)],
     ['gifPlayOnHover', String(s.gifPlayOnHover !== false)],
     ['preloadGifs', String(s.preloadGifs === true)],
     ['tabTransition', normalizeTabTransition(s.tabTransition)],
@@ -1639,7 +1685,8 @@ export async function saveConfig(
     ])
     for (const tab of f.tabs ?? ['All']) {
       const tabIdx = tab === 'All' ? f.index ?? 0 : f.tabIndexes?.[tab] ?? 0
-      soundTabRows.push([f.path, tab, tabIdx, groupOf(tab, f.path)])
+      const spot = f.tabSpots?.[tab]
+      soundTabRows.push([f.path, tab, tabIdx, groupOf(tab, f.path), spot?.x ?? null, spot?.y ?? null])
     }
   }
   await batchInsert(
@@ -1650,7 +1697,7 @@ export async function saveConfig(
     50,
     'INSERT OR REPLACE',
   )
-  await batchInsert(d, 'sound_tabs', ['sound_path', 'tab', 'tab_index', 'group_id'], soundTabRows)
+  await batchInsert(d, 'sound_tabs', ['sound_path', 'tab', 'tab_index', 'group_id', 'spot_x', 'spot_y'], soundTabRows)
 
   const tagRows = (config.tags ?? []).map((t) => [t.id, t.name ?? '', t.color || '#00d4ff'])
   await batchInsert(d, 'tags', ['id', 'name', 'color'], tagRows)
@@ -1672,12 +1719,13 @@ export async function saveConfig(
     sep.bgColor ?? null,
     sep.buttonAlign ?? null,
     sep.width ?? null,
+    sep.height ?? null,
     sep.collapsed ? 1 : null,
   ])
   await batchInsert(
     d,
     'separators',
-    ['id', 'tab', 'position', 'name', 'border_color', 'name_color', 'bg_color', 'button_align', 'width', 'collapsed'],
+    ['id', 'tab', 'position', 'name', 'border_color', 'name_color', 'bg_color', 'button_align', 'width', 'height', 'collapsed'],
     sepRows,
     50,
     'INSERT OR REPLACE',

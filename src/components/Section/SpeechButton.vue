@@ -6,9 +6,9 @@
       class="searchBar__btn speech__btn"
       :class="{ 'is-listening': phase === 'listening', 'is-thinking': phase === 'thinking' }"
       :style="{ '--speech-level': level }"
-      :aria-label="phase === 'listening' ? $t('speech.stop') : $t('speech.start')"
-      :title="phase === 'listening' ? $t('speech.stop') : $t('speech.start')"
-      :aria-disabled="phase === 'thinking' || undefined"
+      :aria-label="buttonText"
+      :title="buttonText"
+      @mousedown.prevent
       @click="onClick"
     >
       <Icons icon="mic" custom-class="searchBar__icon" />
@@ -20,6 +20,9 @@
 /**
  * Speaks a search instead of typing it. The backend records until the speaker
  * pauses and turns it into text on this machine (`src-tauri/src/speech/`).
+ * It never holds anything up: a second press, Escape or typing gives it up
+ * at once, whatever the backend is doing. A click leaves the focus in the
+ * search field, so that typing works right away.
  *
  * Without the model a press leads to the settings, where it is downloaded.
  * Not there at all in builds without the engine and in the web UI, whose
@@ -50,6 +53,14 @@ const statusText = computed(() => {
   return phase.value === 'nothing' ? t('speech.nothing') : ''
 })
 
+const buttonText = computed(() => {
+  if (phase.value === 'listening') return t('speech.stop')
+  return phase.value === 'thinking' ? t('speech.cancel') : t('speech.start')
+})
+
+/** Counts the searches: an answer to one that was given up is not for us. */
+let current = 0
+
 const teardown = createTeardown()
 const listen = createListen(teardown)
 
@@ -74,17 +85,22 @@ onBeforeUnmount(() => {
 })
 
 async function onClick() {
-  if (phase.value === 'thinking') return
+  if (phase.value === 'thinking') {
+    cancel()
+    return
+  }
   if (phase.value === 'listening') {
     // Done speaking: use what there is, without waiting for the pause.
     void invoke('speech_stop', { cancel: false })
     return
   }
   clearTimeout(nothingTimer)
+  const mine = ++current
   phase.value = 'idle'
   try {
     if (!appSettings.loaded) await appSettings.load()
     await refresh()
+    if (mine !== current) return
     const model = chosen.value
     if (!model?.ready) {
       appStore.openSettingsTab('speech')
@@ -102,15 +118,16 @@ async function onClick() {
       language: locale.value,
       hints: [...(projectStore.configFile.tags ?? []).map((tag) => tag.name), ...names],
     })
-    const cancelled = (phase.value as Phase) === 'idle'
+    if (mine !== current) return
     phase.value = 'idle'
     if (text) {
       emit('text', spokenName(text, names))
-    } else if (!cancelled) {
+    } else {
       phase.value = 'nothing'
       nothingTimer = setTimeout(() => { if (phase.value === 'nothing') phase.value = 'idle' }, 4000)
     }
   } catch (e) {
+    if (mine !== current) return
     phase.value = 'idle'
     appStore.setErrorActive(t('speech.failed', { error: String(e) }))
   }
@@ -119,6 +136,7 @@ async function onClick() {
 /** Throws away what was said. False when nothing was going on. */
 function cancel(): boolean {
   if (phase.value !== 'listening' && phase.value !== 'thinking') return false
+  current++
   phase.value = 'idle'
   void invoke('speech_stop', { cancel: true })
   return true

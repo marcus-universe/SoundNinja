@@ -63,7 +63,7 @@ The interface calls the backend with `invoke('command_name', …)` and hears fro
 Every window loads the same bundle, and `src/components/AppShell.vue` decides what it is:
 
 - **The main window** owns the project, the menu, the hotkeys and the servers.
-- **Tool windows** (Record Editor, Theme Creator, Now Playing) have no project open. They ask the main window for what they need and hand results back, all through events. They are created in Rust (`src-tauri/src/toolwin.rs`), because on Windows a window built from JavaScript gets a web view that never comes alive.
+- **Tool windows** (Record Editor, Theme Creator, Now Playing) have no project open. They ask the main window for what they need and hand results back, all through events. The theme comes the same way (`page_theme`, `src/composables/useAppTheme.ts`), and clips from the Record Editor go to the board with `record_import` (`src/utils/recordImport.ts`). They are created in Rust (`src-tauri/src/toolwin.rs`), because on Windows a window built from JavaScript gets a web view that never comes alive.
 - **The web UI** is the same bundle served to a browser on the local network. There is no backend behind `invoke` there; `src/utils/runtime.ts` (`isRemote`) tells the two apart, and `src/utils/webuiHost.ts` carries state and commands over a WebSocket.
 
 On Windows and Linux the title bar with its menu is drawn in HTML by default (`src/components/Assets/TitleBar.vue`); macOS keeps the native one. Both menus emit the same `menu_*` events, so there is one place that handles them (`src/app.vue`).
@@ -123,6 +123,8 @@ When a step fails or the user cancels, the folder is removed and the project tha
 
 A group (`Separator`) has a `width` in twelfths, or none, and `collapsed`. `packGroups` in `src/utils/groupPacking.ts` is a pure function: order, widths and heights in, column and position out. Each group goes to the highest free place; one without a width takes that of the gap it lands in. `useGroupLayout.ts` measures the cards and applies the result as grid columns and offsets. The cards stay direct children of the board in their order, because dragging reads the layout from the DOM; a folded group and one a search hides stay in the DOM for the same reason. Folding is saved and is not an undo step.
 
+With the setting `freePlacement` the buttons of a group have places of their own. A place belongs to a sound on a tab (`tabSpots`, in rem, so that it survives a change of the font size), the height to the group (`height`). `src/utils/freePlacement.ts` is the arithmetic without a component: where a button without a place goes, the nearest free place for a dropped one, snapping. `useFreeLayout.ts` measures, draws and drags; SortableJS is off for sounds then, because it only knows an order. Buttons stay in the DOM in their order, so the arrow keys and the order without the setting are not affected. While a search or a sort order is active, and in the web UI, buttons line up and the places are kept.
+
 ### Images of the buttons
 
 The web view loads them as files through the asset protocol, whose scope in `tauri.conf.json` holds the image cache only. The other two places an image can be in, the `gifs` folder of a folder project and the image library in the app data, are opened to it by `gifcache.rs` when a project asks for its images.
@@ -142,7 +144,10 @@ Compiled in with `--features speech`, CPU only. Without the feature the commands
 Two engines stand behind one trait (`src-tauri/src/speech/engine.rs`): Whisper `base` through `whisper-rs` (`whisper.rs`), which knows every language of the app, and [Moonshine](https://github.com/moonshine-ai/moonshine) through ONNX Runtime (`moonshine.rs`), which is several times faster but has one model per language and none for French. `models.rs` lists what there is and what is suggested.
 
 - No model is shipped. `modelfile.rs` downloads pinned revisions, checks size and SHA-256, and checks again whenever a model is loaded. Only models under the MIT license are listed.
-- `speech_listen` records through the ordinary recorder, stops when the speaker pauses (`Pause`), and loads the model meanwhile. Nothing stays in memory between two searches.
+- `speech_listen` records through the ordinary recorder and loads the model meanwhile, on a thread of its own. After 0.3 s of quiet the model begins with what was said until then; speaking again throws that away. 0.9 s of quiet are the end (`Pause`), 0.5 s when the text is the name of a sound. Without a word it gives up after 4 s. Nothing stays in memory between two searches.
+- Nobody waits for a model: `speech_stop` with `cancel` returns at once, and the model is told to stop through a flag that both engines look at while they work.
+- Only the part with speech goes to the model. Whisper also gets a shorter window than its usual 30 s (`context_for`); below 768 steps it begins to mishear.
+- The capture stream asks PulseAudio for 50 ms at a time (`capture_buffer` in `audio/record.rs`). Left to itself the server hands over two seconds at once, and every pause is noticed that much later.
 - The names of the sounds and tags go to the model as hints. Without them "air horn" comes back as "airborne". Whisper takes them as a prompt; with Moonshine, the pieces a name is made of get a bonus while the text is put together.
 - `.cargo/config.toml` fixes the CPU features whisper.cpp is built for; left alone it uses whatever the build machine has, and the app would crash elsewhere. `cpu_can` in `speech/whisper.rs` asks for the same set. Change both together.
 - The tests that run the real models are ignored by default; their comments say how to start them.
@@ -158,6 +163,16 @@ The suggestion for a language comes from a measurement in December 2026: 40 sing
 | Sounds found, Spanish | 26 | 25 | 31 |
 | Sounds found, Chinese | 23 | no model | 22 |
 | Wrong characters, Japanese | 18.8 % | 18.1 % | 5.1 % |
+
+These times are from before the work on speed in January 2027. Before and after it, with 30 words per language on four cores of a server:
+
+| Time per search, median | before | after |
+|---|---|---|
+| Whisper Base | 1.7 s | 0.9 s |
+| Moonshine Small | 0.145 s | 0.045 s |
+| Moonshine Tiny | 0.07 s | 0.015 s |
+
+The price, in words found: Whisper in German 12 → 10, in English 18 → 19; Moonshine Small in German 14 → 15, in English 23 → 19; Tiny 10 → 13 and 17 → 20.
 
 The recordings are cut tight and of mixed quality, so the numbers are good for comparing the models and not for how often a search works.
 
@@ -175,7 +190,8 @@ Playback happens in Rust only; the interface never decodes or plays anything.
 - **Sounds are decoded once** and kept in memory in the output device's sample rate and channel layout (`audio/pcm.rs`), so the device callback only copies samples. A file too large for the cache plays through a pump that decodes ahead of the playhead (`audio/stream.rs`).
 - **A device that goes away is noticed** (`audio/health.rs`): the sounds on it end, the interface is told (`sound_error`), and the next play opens a new stream.
 - **ASIO** allows one driver per process. Listing devices reads the registry instead of loading drivers, and every call into ASIO takes one lock (`audio/devices.rs`).
-- **The Record Editor** works on a recording held in memory (`audio/dsp.rs`): trim, cut, normalize, denoise, and stem separation with a BS-RoFormer model (`audio/stems.rs`, compiled in with `--features stems`).
+- **The Record Editor** works on a recording held in memory (`audio/dsp.rs`): trim, cut, normalize, denoise, undo in steps, and stem separation with a BS-RoFormer model (`audio/stems.rs`, compiled in with `--features stems`). The interface gets peaks for the part it shows and never the audio. `src/components/Popups/RecordEditor.vue` puts the parts in `src/components/Recorder/` together; what they work on is in `useTakeRecorder`, `useEditSession`, `useSessionPlayer`, `useClipList` and `useStemsWork`.
+- **Stem separation** goes block by block. A longer block sounds a little better and takes more memory; `roformer/mod.rs` picks one for the memory that is free, and `roformer/shorten.rs` rewrites the model for it while it is loaded. After each block a `stems_progress` event says how long blocks take; `pace.txt` beside the model keeps that for the first block of the next separation. `cancel_split` ends the work in the middle of one. Details in [stems-model.md](./stems-model.md).
 
 ## The local network
 
@@ -214,7 +230,7 @@ The context menu (`src/components/UI/ContextMenu.vue`) and the menu bar in `Titl
 
 ### Lists and tips
 
-- `UISelect.vue` is the one drop-down list. It is the system's `<select>` on Windows and macOS, and a list of the app's own on Linux and wherever it has a search field (`searchable`). Give it `group` on options for headings.
+- `UISelect.vue` is the one drop-down list. It is the system's `<select>` on Windows and macOS, and a list of the app's own on Linux and wherever it has a search field (`searchable`). Give it `group` on options for headings. The Record Editor uses the Select, Menu and Progress of [ui-sdk](https://github.com/vercel-labs/ui), drawn with the tokens in `src/assets/scss/base/_ui-sdk.scss`. The library stays in the chunks of the tool windows (`manualChunks` in `nuxt.config.ts`); using it in the main window adds to what loads at the start.
 - `QuickInfo.vue` is the tooltip of an icon button, `SettingsTipLabel.vue` the label of a setting with an "i" that explains it. Both use `src/composables/useTip.ts`: hover, keyboard focus, long press (and a click for the "i"), Escape hides. The tip is teleported and placed by script. `linkTip` makes the tip the name of a button that has none, or its description.
 - `ColorField.vue` is the one colour field: a swatch that opens the app's own picker (saturation and brightness field, `HueSlider`, hex input). Do not use `<input type="color">`: its system dialog does not open under gamescope and cannot be driven with a controller. It emits `update:modelValue` while the colour changes and `change` when it is set; the colour maths is in `src/utils/hsv.ts`. A panel that closes on an outside press should ignore `.color-field__panel`, which is teleported.
 

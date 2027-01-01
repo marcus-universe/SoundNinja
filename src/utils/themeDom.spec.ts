@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { normalizeThemeCss, THEME_LAYOUT_VARS } from './themeDom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyPageTheme, normalizeThemeCss, PAGE_THEME_EVENT, readPageTheme, THEME_LAYOUT_VARS } from './themeDom'
 import { boldFamily, FONT_VARS, fontOfFamily, fontVars } from './themeFonts'
 import { buildThemeCss, THEME_INLINE_VARS, THEME_TOKEN_DEFAULTS } from './themeTokens'
 
@@ -71,5 +71,52 @@ describe('theme variable lists', () => {
   it('name each variable once', () => {
     expect(new Set(THEME_LAYOUT_VARS).size).toBe(THEME_LAYOUT_VARS.length)
     expect(new Set(THEME_INLINE_VARS).size).toBe(THEME_INLINE_VARS.length)
+  })
+})
+
+describe('a theme handed to another page', () => {
+  /** As much of a page as the theme is written to. */
+  function page(vars: Record<string, string>, css = '') {
+    const names = new Map(Object.entries(vars))
+    const style = {
+      get length() { return names.size },
+      item: (i: number) => [...names.keys()][i] ?? '',
+      getPropertyValue: (name: string) => names.get(name) ?? '',
+      setProperty: (name: string, value: string) => { names.set(name, value) },
+      removeProperty: (name: string) => { names.delete(name) },
+    }
+    let tag: { textContent: string; id: string; remove: () => void } | null = null
+    const create = (text: string) => {
+      tag = { id: '', textContent: text, remove: () => { tag = null } }
+      return tag
+    }
+    if (css) create(css)
+    vi.stubGlobal('document', {
+      documentElement: { style },
+      head: { appendChild: () => {} },
+      getElementById: () => tag,
+      createElement: () => create(''),
+    })
+    return { vars: names, css: () => tag?.textContent ?? '' }
+  }
+
+  const heard = vi.fn()
+  beforeEach(() => {
+    heard.mockClear()
+    vi.stubGlobal('window', { dispatchEvent: (e: Event) => heard(e.type) })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('carries colors and CSS, but not what belongs to the device', () => {
+    page({ '--primary_color': '#ff0000', '--ui-scale': '1.5', '--topbar_height': '30px' }, ':root { --x: 1 }')
+    expect(readPageTheme()).toEqual({ css: ':root { --x: 1 }', vars: { '--primary_color': '#ff0000' } })
+  })
+
+  it('takes the place of the theme that was there', () => {
+    const other = page({ '--color-bg': '#000000', '--ui-scale': '1.5' }, ':root { --x: 1 }')
+    applyPageTheme({ css: '', vars: { '--primary_color': '#ff0000', '--ui-scale': '3' } })
+    expect(Object.fromEntries(other.vars)).toEqual({ '--ui-scale': '1.5', '--primary_color': '#ff0000' })
+    expect(other.css()).toBe('')
+    expect(heard).toHaveBeenCalledWith(PAGE_THEME_EVENT)
   })
 })

@@ -8,11 +8,13 @@
   container-type: inline-size;
   width: 100%;
   min-width: 0;
+}
 
-  // The way to the Theme Creator.
-  + .settings-row {
-    margin-top: 1.2rem;
-  }
+.theme-picker__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
 }
 
 .theme-picker__shades {

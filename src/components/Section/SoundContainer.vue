@@ -16,6 +16,7 @@
             data-nav-wrap
             @contextmenu.prevent="openBoardMenu"
             @pointerdown="onBoardPointerDown"
+            @pointerdown.capture="freeLayout.onPointerDown"
         >
         <div
             ref="shieldRef"
@@ -34,6 +35,7 @@
         <div
             ref="boardRef"
             class="SoundTab flex_c_v flex_start"
+            :class="{ 'SoundTab--fit': Settings?.fitButtonWidth, 'SoundTab--free': freeLayoutOn }"
             :style="uniformHeight ? { '--btn-min-height': uniformHeight + 'px' } : {}"
         >
             <!-- Orphan strip: sounds before first group -->
@@ -47,7 +49,7 @@
                 <SoundButton
                     v-for="sound in orphanSounds"
                     :key="'s:' + sound.path"
-                    :class="{ 'sound-drag-away': dragAwayPaths.has(sound.path) }"
+                    :class="{ 'sound-drag-away': dragAwayPaths.has(sound.path), 'sound-free-origin': freeLayout.dragging.has(sound.path) }"
                     :sound="sound"
                     :btn-style="getBtnStyle(sound)"
                     :multi-select="appStore.multiSelectActive"
@@ -81,6 +83,7 @@
                       'sound-group--empty': sec.sounds.length === 0,
                       'sound-group--drop': dropGroupId === sec.sep.id,
                       'sound-group--resizing': groupLayout.resizing.value === sec.sep.id,
+                      'sound-group--resizing-height': freeLayout.resizing.value === sec.sep.id,
                     }"
                     :data-sep-id="sec.sep.id"
                     :style="groupCardStyle(sec.sep)"
@@ -105,7 +108,7 @@
                         <SoundButton
                             v-for="sound in sec.sounds"
                             :key="'s:' + sound.path"
-                            :class="{ 'sound-drag-away': dragAwayPaths.has(sound.path) }"
+                            :class="{ 'sound-drag-away': dragAwayPaths.has(sound.path), 'sound-free-origin': freeLayout.dragging.has(sound.path) }"
                             :sound="sound"
                             :btn-style="getBtnStyle(sound)"
                             :multi-select="appStore.multiSelectActive"
@@ -138,6 +141,23 @@
                         @pointerdown="(e) => groupLayout.startResize(sec.sep.id, e)"
                         @keydown="(e) => groupLayout.onResizeKey(sec.sep.id, e)"
                         @dblclick="groupLayout.resetWidth(sec.sep.id)"
+                    />
+                    <div
+                        v-if="canReorder && freeLayoutOn && isOpen(sec.sep)"
+                        class="sound-group__resize sound-group__resize--height"
+                        role="separator"
+                        aria-orientation="horizontal"
+                        :aria-label="$t('boardGroup.resizeHeight', { name: groupName(sec.sep) })"
+                        :title="$t('boardGroup.resizeHeightHint')"
+                        :aria-valuenow="Math.round(sec.sep.height ?? 0)"
+                        aria-valuemin="0"
+                        aria-valuemax="500"
+                        :aria-valuetext="sec.sep.height ? undefined : $t('contextMenu.widthAuto')"
+                        tabindex="-1"
+                        data-nav-skip
+                        @pointerdown="(e) => freeLayout.startResize(sec.sep.id, e)"
+                        @keydown="(e) => freeLayout.onResizeKey(sec.sep.id, e)"
+                        @dblclick="freeLayout.resetHeight(sec.sep.id)"
                     />
                 </div>
             </div>
@@ -507,9 +527,55 @@ const groupLayout = useGroupLayout({
   },
   // null, not undefined: from the web UI the change travels as JSON.
   setWidth: (id, width) => projectStore.updateSeparator(id, { width: width ?? null }),
+  arrange: () => freeLayout.arrange(),
+  anyWidth: () => freeLayoutOn.value,
+})
+
+// ── Buttons placed by hand ──────────────────────────────────────────────────
+const freePlacement = computed(() => !isRemote && Settings.value?.freePlacement === true)
+/** Hits of a search line up: with the gaps of the others they would be hard to find. */
+const freeLayoutOn = computed(() => freePlacement.value && groupedLayout.value && !appStore.boardFiltered)
+const ALIGN = { left: 0, center: 0.5, right: 1 }
+const freeLayout = useFreeLayout({
+  active: freeLayoutOn,
+  board: boardRef,
+  scroll: scrollRef,
+  spotOf: (path) => fileByPath.value.get(path)?.tabSpots?.[currentTab.value],
+  heightOf: (id) => separatorById(id)?.height,
+  alignOf: (id) => ALIGN[resolveAlign(separatorById(id))] ?? 0,
+  setHeight: (id, height) => projectStore.updateSeparator(id, { height: height ?? null }),
+  place: (layout, spots) => projectStore.placeSounds(currentTab.value, layout, spots),
+  canDrag: () => !reorderDisabled() && !appStore.movingSoundPath,
+  carriedWith: selectedBeside,
+  headAt: groupHeadAt,
+  onDragStart: () => {
+    dragGuard = true
+    watchDragOverGroups(true)
+  },
+  onDragEnd: (intoId) => {
+    watchDragOverGroups(false)
+    settleOpenedGroups(intoId)
+    setTimeout(() => { dragGuard = false }, 0)
+  },
+  onClick: (path, e) => {
+    const sound = fileByPath.value.get(path)
+    if (sound) activateSound(sound, e)
+  },
+  relayout: () => groupLayout.relayout(),
+})
+/** Everything that decides where a button stands, apart from its size. */
+const freeSignature = computed(() => {
+  if (!freeLayoutOn.value) return ''
+  const tab = currentTab.value
+  const sounds = allDisplaySounds.value.map((s) => [s.path, s.tabSpots?.[tab]?.x, s.tabSpots?.[tab]?.y].join(':'))
+  const groups = groupSections.value.map((sec) => [sec.sep.id, sec.sep.height, resolveAlign(sec.sep)].join(':'))
+  return [tabButtonAlign.value, ...groups, ...sounds].join('|')
 })
 watch(
-  () => groupSections.value.map((sec) => [sec.sep.id, sec.sep.width ?? 0, isOpen(sec.sep), sec.sounds.length].join(':')).join('|'),
+  [
+    () => groupSections.value.map((sec) => [sec.sep.id, sec.sep.width ?? 0, isOpen(sec.sep), sec.sounds.length].join(':')).join('|'),
+    freeSignature,
+  ],
   () => {
     groupLayout.observe()
     groupLayout.playFolds()
@@ -544,6 +610,8 @@ const allDisplaySounds = computed(() => {
 function reorderDisabled() {
   return projectStore.configFile?.settings?.allowReorder === false
     || !groupedLayout.value
+    // Lined up for a search, a button has no place to be dragged to.
+    || (freePlacement.value && !freeLayoutOn.value)
 }
 /** Drives the grab cursor on group names: shown only where a drag would work. */
 const canReorder = computed(() => !reorderDisabled())
@@ -598,6 +666,13 @@ async function onMoveKey(sound, e) {
   if (!dir) return
   e.preventDefault()
   e.stopPropagation()
+  if (freeLayoutOn.value) {
+    if (!freeLayout.step(sound.path, dir)) return
+    moveSteps++
+    await nextTick()
+    focusSound(sound.path)
+    return
+  }
   // Sounds in a folded group cannot be seen, so nothing moves in between them.
   const all = [...(scrollRef.value?.querySelectorAll('.Soundbtn') ?? [])].filter((el) => !el.closest('[inert]'))
   const self = all.find((el) => el.getAttribute('data-sound-path') === sound.path)
@@ -648,7 +723,10 @@ watch(() => appStore.movingSoundPath, async (path) => {
   focusSound(path)
 })
 // A tab switch while a sound is picked up puts it down.
-watch(currentTab, () => finishMove(false))
+watch(currentTab, () => {
+  freeLayout.cancel()
+  finishMove(false)
+})
 
 // Dead zone before a press becomes a drag; an unsteady pointer (VR controller)
 // would otherwise start one on nearly every click. A finger has to rest a
@@ -775,17 +853,20 @@ let dragCarried = []
 let dragGuard = false
 const dragAwayPaths = reactive(new Set())
 
+/** The rest of the selection when `path` is part of one, in board order. */
+function selectedBeside(path) {
+  const selected = appStore.selectedSoundPaths
+  if (!appStore.multiSelectActive || !path || !selected.includes(path) || selected.length < 2) return []
+  const set = new Set(selected)
+  return allDisplaySounds.value
+    .map((s) => s.path)
+    .filter((p) => p !== path && set.has(p))
+}
+
 function onInnerStart(evt) {
   dragGuard = true
   watchDragOverGroups(true)
-  dragCarried = []
-  const path = evt.item?.getAttribute('data-sound-path')
-  const selected = appStore.selectedSoundPaths
-  if (!appStore.multiSelectActive || !path || !selected.includes(path) || selected.length < 2) return
-  const set = new Set(selected)
-  dragCarried = allDisplaySounds.value
-    .map((s) => s.path)
-    .filter((p) => p !== path && set.has(p))
+  dragCarried = selectedBeside(evt.item?.getAttribute('data-sound-path'))
   if (!dragCarried.length) return
   buildDragStack(dragCarried)
   for (const p of dragCarried) dragAwayPaths.add(p)
@@ -953,6 +1034,8 @@ function setupSortables(retry = true) {
     onEnd: onOuterEnd,
   })
 
+  // Buttons placed by hand are dragged by `useFreeLayout`.
+  if (freePlacement.value) return
   bindInnerSortable(orphansRef.value)
   groupsOuterRef.value.querySelectorAll('.sound-group__body').forEach((el) => {
     bindInnerSortable(el)
@@ -1108,7 +1191,7 @@ function setupGifObserver() {
 }
 
 watch(
-  [() => Settings.value?.allowReorder, () => appStore.multiSelectActive, groupedLayout],
+  [() => Settings.value?.allowReorder, () => appStore.multiSelectActive, groupedLayout, freePlacement, freeLayoutOn],
   () => {
     syncSortableDisabled()
     if (groupedLayout.value) nextTick(() => setupSortables())
@@ -1152,11 +1235,13 @@ function updateUniformHeight() {
   nextTick(() => {
     const el = boardRef.value
     if (!el) return
-    let max = 0
-    el.querySelectorAll('.Soundbtn').forEach((b) => {
-      max = Math.max(max, b.offsetHeight)
-    })
-    uniformHeight.value = max
+    const buttons = [...el.querySelectorAll('.Soundbtn')]
+    if (!buttons.length) return
+    // `min-height` is without the padding and the border, which all of them share.
+    const box = getComputedStyle(buttons[0])
+    const edges = [box.paddingTop, box.paddingBottom, box.borderTopWidth, box.borderBottomWidth]
+      .reduce((sum, value) => sum + (parseFloat(value) || 0), 0)
+    uniformHeight.value = Math.max(0, ...buttons.map((b) => b.offsetHeight)) - edges
   })
 }
 
@@ -1265,7 +1350,7 @@ watch(preloadGifs, (on) => {
 })
 
 watch(
-  [() => Settings.value?.uniformButtonHeight, () => allDisplaySounds.value.length],
+  [() => Settings.value?.uniformButtonHeight, () => Settings.value?.fitButtonWidth, () => allDisplaySounds.value.length],
   () => updateUniformHeight(),
   { flush: 'post' },
 )

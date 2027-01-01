@@ -12,13 +12,17 @@
           layout="stacked"
           project
         >
-          <ThemePicker :model-value="selectedTheme" :own="ownThemes" :labelledby="labelId" @update:model-value="pickTheme" />
-          <div v-if="!isRemote" class="settings-row">
-            <button type="button" class="settings-btn settings-btn--primary settings-btn--labelled" @click="openThemeCreator">
+          <ThemePicker :model-value="selectedTheme" :own="ownThemes" :labelledby="labelId" @update:model-value="pickTheme">
+            <button
+              v-if="!isRemote"
+              type="button"
+              class="settings-btn settings-btn--primary settings-btn--labelled"
+              @click="openThemeCreator"
+            >
               <Icons icon="palette" custom-class="settings-btn-icon" />
               {{ $t('settings.appearance.openThemeCreator') }}
             </button>
-          </div>
+          </ThemePicker>
         </SettingRow>
 
         <SettingRow
@@ -77,6 +81,14 @@
           project
         >
           <UICheckbox v-model="uniformButtonHeight" />
+        </SettingRow>
+
+        <SettingRow
+          :label="$t('settings.appearance.fitButtonWidth')"
+          :hint="$t('settings.appearance.fitButtonWidthHint')"
+          project
+        >
+          <UICheckbox v-model="fitButtonWidth" />
         </SettingRow>
 
         <SettingRow :label="$t('settings.appearance.showTagBadges')" :hint="$t('settings.appearance.showTagBadgesHint')">
@@ -209,6 +221,7 @@ const { applyProjectTheme } = useAppTheme()
 
 // ── Bound settings ─────────────────────────────────────────────────────────
 const uniformButtonHeight = projectSetting('uniformButtonHeight', offUnlessOn)
+const fitButtonWidth = projectSetting('fitButtonWidth', offUnlessOn)
 const tabTransition = projectSetting('tabTransition', normalizeTabTransition)
 const gifPlayOnHover = projectSetting('gifPlayOnHover', onUnlessOff)
 const showPlayer = projectSetting('showPlayer', onUnlessOff)

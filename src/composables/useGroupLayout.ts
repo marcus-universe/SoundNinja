@@ -10,6 +10,7 @@
  */
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import {
+  ANY_GROUP_WIDTH,
   GROUP_COLUMNS,
   GROUP_WIDTHS,
   minimumSpan,
@@ -27,6 +28,10 @@ export interface GroupLayoutOptions {
   foldedOf: (id: string) => boolean
   /** Stores a new width; undefined gives the group back to the layout. */
   setWidth: (id: string, width: number | undefined) => void
+  /** Puts the buttons inside the cards in place. Called before heights are measured. */
+  arrange?: () => void
+  /** Any number of columns will do, not only the usual fractions. */
+  anyWidth?: () => boolean
 }
 
 const PACKED = 'sound-groups-outer--packed'
@@ -56,6 +61,7 @@ export function useGroupLayout(opts: GroupLayoutOptions) {
   const cardsIn = (outer: HTMLElement) => ([...outer.children] as HTMLElement[])
     .filter((el) => !!el.dataset.sepId && el.style.display !== 'none')
 
+  const widths = () => (opts.anyWidth?.() ? ANY_GROUP_WIDTH : GROUP_WIDTHS)
   const widthOf = (id: string) => (preview?.id === id ? preview.width : opts.widthOf(id))
 
   /** The card's height once a fold in progress has finished. */
@@ -70,13 +76,15 @@ export function useGroupLayout(opts: GroupLayoutOptions) {
     if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
   }
 
-  function release(outer: HTMLElement) {
-    if (!outer.classList.contains(PACKED)) return
+  /** Whether the cards were positioned until now. */
+  function release(outer: HTMLElement): boolean {
+    if (!outer.classList.contains(PACKED)) return false
     outer.classList.remove(PACKED)
     outer.style.removeProperty('height')
     for (const card of [...outer.children] as HTMLElement[]) {
       for (const name of ['--col', '--span', 'top']) card.style.removeProperty(name)
     }
+    return true
   }
 
   function measureRoom(outer: HTMLElement, card: HTMLElement, gap: number) {
@@ -90,6 +98,7 @@ export function useGroupLayout(opts: GroupLayoutOptions) {
 
   /** Puts every card in its place. Reads and writes the layout at once, so nothing is painted in between. */
   function relayout() {
+    opts.arrange?.()
     const outer = opts.outer.value
     if (!outer) return
     const cards = cardsIn(outer)
@@ -101,11 +110,14 @@ export function useGroupLayout(opts: GroupLayoutOptions) {
     const ids = cards.map((el) => el.dataset.sepId!)
     const shared = roomForColumns.value && ids.some((id) => (widthOf(id) ?? GROUP_COLUMNS) < GROUP_COLUMNS)
     if (!shared) {
-      release(outer)
+      if (release(outer)) opts.arrange?.()
       spans.value = Object.fromEntries(ids.map((id) => [id, GROUP_COLUMNS]))
       return
     }
-    outer.classList.add(PACKED)
+    if (!outer.classList.contains(PACKED)) {
+      outer.classList.add(PACKED)
+      opts.arrange?.()
+    }
 
     // A group's height depends on its width, and the width of the groups
     // after it on that height. Each round settles at least one more group;
@@ -125,6 +137,7 @@ export function useGroupLayout(opts: GroupLayoutOptions) {
         setStyle(card, '--col', String(g.start))
       })
       if (!changed) break
+      opts.arrange?.()
     }
     result!.groups.forEach((g, i) => setStyle(cards[i]!, 'top', `${g.top}px`))
     setStyle(outer, 'height', `${result!.height}px`)
@@ -197,7 +210,7 @@ export function useGroupLayout(opts: GroupLayoutOptions) {
       if (!moved && Math.abs(ev.clientX - startX) < RESIZE_SLOP_PX) return
       moved = true
       resizing.value = id
-      const width = snapGroupWidth(ev.clientX + edge - left, outer.clientWidth, gap, minSpan)
+      const width = snapGroupWidth(ev.clientX + edge - left, outer.clientWidth, gap, minSpan, widths())
       if (preview?.width === width) return
       preview = { id, width }
       slide()
@@ -235,9 +248,9 @@ export function useGroupLayout(opts: GroupLayoutOptions) {
   function onResizeKey(id: string, e: KeyboardEvent) {
     const now = spans.value[id] ?? GROUP_COLUMNS
     let width: number | undefined
-    if (e.key === 'ArrowLeft') width = stepGroupWidth(now, -1, minSpan)
-    else if (e.key === 'ArrowRight') width = stepGroupWidth(now, 1, minSpan)
-    else if (e.key === 'Home') width = GROUP_WIDTHS.find((w) => w >= minSpan) ?? GROUP_COLUMNS
+    if (e.key === 'ArrowLeft') width = stepGroupWidth(now, -1, minSpan, widths())
+    else if (e.key === 'ArrowRight') width = stepGroupWidth(now, 1, minSpan, widths())
+    else if (e.key === 'Home') width = widths().find((w) => w >= minSpan) ?? GROUP_COLUMNS
     else if (e.key === 'End') width = GROUP_COLUMNS
     else return
     e.preventDefault()
@@ -263,6 +276,9 @@ export function useGroupLayout(opts: GroupLayoutOptions) {
     if (!outer) return
     observer?.observe(outer)
     for (const card of [...outer.children]) observer?.observe(card)
+    // Placed by hand, a button that grows does not move the others by itself.
+    if (!opts.anyWidth?.()) return
+    for (const button of outer.parentElement?.querySelectorAll('.Soundbtn') ?? []) observer?.observe(button)
   }
 
   watch(opts.outer, () => {

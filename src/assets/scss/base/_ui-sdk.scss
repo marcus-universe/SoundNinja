@@ -1,0 +1,43 @@
+@use '../abstracts/variables' as *;
+
+// The tokens the parts of ui-sdk are drawn with (@ui-sdk/core/web.css), in
+// the colors and sizes of the app. Its style sheet lies in a layer, so
+// whatever is set here or in a component's own styles wins over it.
+//
+// The mixes start from the page background and the text color the theme was
+// given for it, so they work for light and dark themes alike.
+:root {
+  // ui-sdk follows the system's light or dark setting. The colors here come
+  // from the theme, and the browser's own controls stay as they were.
+  color-scheme: normal;
+
+  --ui-background: var(--color-bg, #{$color-bg});
+  --ui-foreground: var(--color-text, #{$white});
+  --ui-muted: color-mix(in srgb, var(--ui-foreground) 10%, var(--ui-background));
+  --ui-muted-foreground: color-mix(in srgb, var(--ui-foreground) 75%, var(--ui-background));
+  --ui-border: color-mix(in srgb, var(--ui-foreground) 18%, var(--ui-background));
+  --ui-input: color-mix(in srgb, var(--ui-foreground) 50%, var(--ui-background));
+  --ui-primary: var(--primary_color);
+  --ui-primary-foreground: var(--primary-text, #{$color-bg});
+  // Red, moved towards the text color so that it can be read on the theme's background.
+  --ui-destructive: color-mix(in srgb, #ee4048 62%, var(--ui-foreground));
+  --ui-ring: var(--focus-ring-color);
+  --ui-ring-border: var(--primary_color);
+  --ui-overlay: rgba(0, 0, 0, 0.6);
+  --ui-shadow: 0 0.2rem 0.4rem rgba(0, 0, 0, 0.2), 0 1rem 2.8rem rgba(0, 0, 0, 0.35);
+
+  --ui-radius: var(--radius-md);
+  // A control is eight of these high.
+  --ui-spacing: 0.45rem;
+  --ui-font-size: 1.4rem;
+  --ui-line-height: 1.4;
+  --ui-icon-size: 1.8rem;
+  --ui-font-sans: #{$fontRegular}, sans-serif;
+}
+
+// Its style sheet has none for this one.
+[data-slot='select-separator'] {
+  height: 1px;
+  margin: var(--ui-spacing) calc(var(--ui-spacing) * -1);
+  background: var(--ui-border);
+}

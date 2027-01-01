@@ -6,8 +6,7 @@ import { useProjectStore } from '~/stores/project'
 import { requestPlay, requestStop, requestStopAll } from '~/utils/boardCommands'
 import { isRemote, REMOTE_LOCALE_KEY } from '~/utils/runtime'
 import { createTeardown } from '~/utils/teardown'
-import { THEME_STYLE_ID } from '~/utils/themeDom'
-import { THEME_INLINE_VARS } from '~/utils/themeTokens'
+import { applyPageTheme, readPageTheme } from '~/utils/themeDom'
 
 /** App settings mirrored to browsers. Locale and UI scale stay on the device. */
 export const WEBUI_SETTING_KEYS = [
@@ -161,15 +160,7 @@ async function publish(kind: string, payload: unknown) {
  */
 export function publishThemeFromDom() {
   if (isRemote || typeof document === 'undefined') return
-  const css = document.getElementById(THEME_STYLE_ID)?.textContent || ''
-  const style = document.documentElement.style
-  const vars: Record<string, string> = {}
-  for (let i = 0; i < style.length; i++) {
-    const name = style.item(i)
-    if (!name.startsWith('--') || name === '--ui-scale' || name === '--topbar_height') continue
-    vars[name] = style.getPropertyValue(name)
-  }
-  void publish('theme', { css, vars })
+  void publish('theme', readPageTheme())
 }
 
 function publishAllow() {
@@ -242,29 +233,6 @@ function applyOps(ops: Op[]) {
   }
 }
 
-function applyThemeMsg(theme: { css?: string; vars?: Record<string, string> } | null) {
-  if (!theme || typeof document === 'undefined') return
-  const root = document.documentElement
-  for (const name of THEME_INLINE_VARS) root.style.removeProperty(name)
-  const vars = theme.vars || {}
-  for (const [name, value] of Object.entries(vars)) {
-    if (name === '--ui-scale' || name === '--topbar_height') continue
-    root.style.setProperty(name, String(value))
-  }
-  let el = document.getElementById(THEME_STYLE_ID)
-  const css = theme.css || ''
-  if (!css) {
-    el?.remove()
-    return
-  }
-  if (!el) {
-    el = document.createElement('style')
-    el.id = THEME_STYLE_ID
-    document.head.appendChild(el)
-  }
-  el.textContent = css
-}
-
 let seq = 0
 let sawSnapshot = false
 
@@ -284,7 +252,7 @@ function onRemoteMessage(msg: {
     return
   }
   if (msg.type === 'theme') {
-    applyThemeMsg(msg.theme || null)
+    if (msg.theme) applyPageTheme(msg.theme)
     return
   }
   if (msg.type === 'snapshot') {
@@ -315,7 +283,7 @@ function onRemoteMessage(msg: {
         }
       }
     }
-    if (msg.theme) applyThemeMsg(msg.theme)
+    if (msg.theme) applyPageTheme(msg.theme)
     hooks.onReady()
     return
   }

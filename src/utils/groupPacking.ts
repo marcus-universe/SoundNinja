@@ -17,6 +17,9 @@ export const GROUP_COLUMNS = 12
 /** The widths a group snaps to, in columns: 1/4, 1/3, 1/2, 2/3, 3/4, full. */
 export const GROUP_WIDTHS = [3, 4, 6, 8, 9, 12] as const
 
+/** Every width there is, for boards that are arranged by hand. */
+export const ANY_GROUP_WIDTH = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
+
 /** The smallest width a project file may name. */
 const MIN_WIDTH = GROUP_WIDTHS[0]
 
@@ -112,16 +115,16 @@ export function packGroups(items: readonly PackItem[], gap: number, minSpan = MI
 }
 
 /** The width to snap to for a group dragged to `px` on a board `boardWidth` px wide. */
-export function snapGroupWidth(px: number, boardWidth: number, gap: number, minSpan = 1): number {
+export function snapGroupWidth(px: number, boardWidth: number, gap: number, minSpan = 1, widths: readonly number[] = GROUP_WIDTHS): number {
   const columns = (px + gap) / ((boardWidth + gap) / GROUP_COLUMNS)
-  const allowed = GROUP_WIDTHS.filter((w) => w >= minSpan)
+  const allowed = widths.filter((w) => w >= minSpan)
   if (!allowed.length) return GROUP_COLUMNS
   return allowed.reduce<number>((best, w) => (Math.abs(w - columns) < Math.abs(best - columns) ? w : best), allowed[0]!)
 }
 
 /** The next width up or down from `current`, for the arrow keys. */
-export function stepGroupWidth(current: number, step: 1 | -1, minSpan = 1): number {
-  const allowed = GROUP_WIDTHS.filter((w) => w >= minSpan)
+export function stepGroupWidth(current: number, step: 1 | -1, minSpan = 1, widths: readonly number[] = GROUP_WIDTHS): number {
+  const allowed = widths.filter((w) => w >= minSpan)
   if (!allowed.length) return GROUP_COLUMNS
   if (step > 0) return allowed.find((w) => w > current) ?? allowed[allowed.length - 1]!
   return [...allowed].reverse().find((w) => w < current) ?? allowed[0]!

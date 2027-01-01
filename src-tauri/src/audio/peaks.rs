@@ -152,7 +152,7 @@ mod tests {
     use super::PeakAcc;
 
     fn maxs(peaks: &[f32]) -> Vec<f32> {
-        peaks.chunks_exact(2).map(|p| p[1]).collect()
+        peaks.as_chunks::<2>().0.iter().map(|p| p[1]).collect()
     }
 
     #[test]

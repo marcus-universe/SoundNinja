@@ -71,6 +71,7 @@ export const GIF_OVERLAY_DEFAULTS: ThemeGifOverlay = {
 export const THEME_INLINE_VARS = [
   ...Object.values(TOKEN_CSS_VARS),
   '--color-text',
+  '--primary-text',
   '--tab-text-active',
   '--gif-overlay',
   '--gif-overlay-hover',
@@ -200,6 +201,8 @@ export function applyThemeTokens(
     '--color-text',
     readableTextColor(tokens.bg, '#eeeeee', '#222831')
   )
+  // Text on something filled with the primary color.
+  root.style.setProperty('--primary-text', readableTextColor(tokens.primaryColor))
   // The open tab is filled with the color of its border.
   root.style.setProperty('--tab-text-active', readableOr(tokens.tabText, tokens.tabBorder))
   const idle = overlay?.gifOverlay ?? GIF_OVERLAY_DEFAULTS.gifOverlay
@@ -220,6 +223,7 @@ export function buildThemeCss(
   )
   lines.push(
     `  --color-text: ${readableTextColor(tokens.bg, '#eeeeee', '#222831')};`,
+    `  --primary-text: ${readableTextColor(tokens.primaryColor)};`,
     `  --tab-text-active: ${readableOr(tokens.tabText, tokens.tabBorder)};`
   )
   for (const [cssVar, value] of Object.entries(extras)) {

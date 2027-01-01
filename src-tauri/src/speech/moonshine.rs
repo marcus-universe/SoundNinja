@@ -14,6 +14,7 @@ use ort::value::{DynValue, TensorRef};
 use serde::Deserialize;
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Samples the frontend remembers from before.
 const FRONTEND_TAIL: usize = 79;
@@ -77,6 +78,8 @@ impl Moonshine {
         let session = |bytes: &[u8]| -> Result<Session, String> {
             Session::builder()
                 .and_then(|builder| builder.with_intra_threads(threads))
+                // Idle threads would otherwise keep their cores busy.
+                .and_then(|builder| builder.with_intra_op_spinning(false))
                 .and_then(|builder| builder.commit_from_memory(bytes))
                 .map_err(|e| format!("The speech model could not be loaded: {e}"))
         };
@@ -104,7 +107,13 @@ impl Moonshine {
     }
 
     /// The text of `pcm` (mono, 16 kHz). `hints` are words likely to be said.
-    pub(super) fn transcribe(&mut self, pcm: &[f32], hints: &[String]) -> Result<String, String> {
+    /// Ends early, with half a text, once `stop` is set.
+    pub(super) fn transcribe(
+        &mut self,
+        pcm: &[f32],
+        hints: &[String],
+        stop: &AtomicBool,
+    ) -> Result<String, String> {
         let memory = self.listen(pcm)?;
         if memory.is_empty() {
             return Ok(String::new());
@@ -118,7 +127,7 @@ impl Moonshine {
         );
         let most = (pcm.len() as f32 / super::engine::RATE as f32 * self.pieces_per_second).ceil()
             as usize;
-        let ids = self.write(&memory, most.min(self.config.max_seq_len), &mut hints)?;
+        let ids = self.write(&memory, most.min(self.config.max_seq_len), &mut hints, stop)?;
         Ok(self.pieces.text(&ids))
     }
 
@@ -181,6 +190,7 @@ impl Moonshine {
         memory: &[f32],
         most: usize,
         hints: &mut Hints,
+        stop: &AtomicBool,
     ) -> Result<Vec<i64>, String> {
         let config = &self.config;
         let shape = [1, memory.len() / config.decoder_dim, config.decoder_dim];
@@ -202,7 +212,7 @@ impl Moonshine {
         let (mut k_self, mut v_self) = (empty()?, empty()?);
         let mut ids = Vec::new();
         let mut last = [config.bos_id];
-        while ids.len() < most {
+        while ids.len() < most && !stop.load(Ordering::Relaxed) {
             let inputs: Inputs = vec![
                 ("token".into(), ints([1, 1], &last)?),
                 ("k_self".into(), k_self.into()),

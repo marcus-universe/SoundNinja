@@ -63,133 +63,135 @@
   }
 }
 
+// The devices in the Record Editor: each name above its control, as many in a
+// row as there is room for.
 .settings-audio-compact {
-  // Same tokens as .settings-content — without these, select/btn height vars are invalid.
-  --settings-control-h: var(--control-h);
+  // What .settings-content sets for the controls in it.
+  --settings-control-h: calc(var(--ui-spacing) * 8);
   --settings-label-w: auto;
-  --settings-group-gap: 0.5rem;
+  --settings-group-gap: 0.4rem;
 
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.55rem 1.2rem;
-  // Match record-editor body horizontal padding; tight vertical.
-  padding: 0.6rem $padding_1;
-  margin-bottom: 2rem;
-  border-bottom: 0.16rem solid rgba(255, 255, 255, 0.1);
-  flex-shrink: 0;
-  background: rgba(0, 0, 0, 0.12);
+  gap: 1rem 1.6rem;
+  padding: 1.2rem $padding_1;
+  border-bottom: 1px solid var(--ui-border);
+  background: color-mix(in srgb, var(--ui-foreground) 5%, var(--ui-background));
 
-  // Override full Settings layout (4rem indent + 16rem label column).
+  .settings-audio-volumes {
+    display: contents;
+  }
+
   .settings-group {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    min-width: 0;
     margin: 0;
     padding: 0;
-    border-bottom: none;
-    gap: 0.5rem;
-    flex: 1 1 26rem;
-    min-width: 20rem;
-    align-items: center;
+    border: 0;
   }
 
-  .settings-group--stacked {
-    align-items: stretch;
-    gap: 0.35rem;
-  }
-
-  .settings-group--compact {
-    gap: 0.5rem;
+  // Names of devices are long.
+  .settings-group:has(.settings-btn--icon) {
+    flex: 2 1 20rem;
   }
 
   .settings-label-info,
   .settings-label {
-    flex: 0 0 auto;
     width: auto;
-    max-width: none;
     min-width: 0;
-    font-size: 1.2rem;
+    max-width: none;
+    font-family: $fontRegular;
+    font-size: 1.3rem;
+    line-height: 1.4;
   }
 
   .settings-row {
-    gap: 0.45rem;
-    flex: 1 1 auto;
-    min-width: 12rem;
+    display: flex;
+    gap: 0.4rem;
     width: auto;
+    min-width: 0;
+  }
+
+  .ui-select,
+  .settings-select {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
   }
 
   .settings-select,
-  .ui-select {
-    flex: 1 1 auto;
-    min-width: 12rem;
-    max-width: none;
-    width: 100%;
-  }
-
-  .settings-select {
-    height: var(--settings-control-h);
-  }
-
-  // Square reload btn: same box as select (needs --settings-control-h above).
-  .settings-btn--icon {
-    flex: 0 0 var(--settings-control-h);
-    width: var(--settings-control-h);
-    height: var(--settings-control-h);
-    min-width: var(--settings-control-h);
-    min-height: var(--settings-control-h);
+  .ui-select__trigger {
     box-sizing: border-box;
-    border-radius: 0.64rem;
-    padding: 0;
-    display: inline-flex;
+    height: var(--settings-control-h);
+    min-height: 0;
+    padding-block: 0;
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius);
+    background-color: var(--ui-background);
+    color: var(--ui-foreground);
+    font-size: var(--ui-font-size);
+  }
+
+  .settings-btn--icon {
+    flex: none;
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius);
+  }
+
+  // Name, and below it the slider with its number.
+  .settings-audio-volumes .settings-group {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 0.8rem;
     align-items: center;
-    justify-content: center;
-    font-size: 1.76rem;
-    line-height: 1;
   }
 
   .settings-slider-header {
-    width: 100%;
-
-    .settings-label-info,
-    .settings-label {
-      flex: 1 1 auto;
-      width: auto;
-    }
+    display: contents;
   }
 
-  // Compact strip: digit field only; hide custom steppers to save width.
+  .settings-slider-header > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .settings-slider {
+    grid-row: 2;
+    grid-column: 1;
+    width: 100%;
+    min-width: 0;
+    height: 2rem;
+    margin: 0;
+    border-radius: var(--radius-sm);
+  }
+
+  .settings-unit-input {
+    grid-row: 2;
+    grid-column: 2;
+    gap: 0.4rem;
+  }
+
   .settings-unit-input .settings-input {
-    width: 5.6rem;
-    max-width: 5.6rem;
-    min-width: 5.6rem;
-    flex: 0 0 5.6rem;
     box-sizing: border-box;
-    padding-left: 0.6rem;
-    padding-right: 0.6rem;
-    text-align: right;
+    flex: none;
+    width: 5rem;
+    min-width: 0;
+    height: var(--settings-control-h);
+    min-height: 0;
+    padding: 0 0.6rem;
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius);
+    font-size: var(--ui-font-size);
+    text-align: end;
   }
 
   .settings-spin {
     display: none;
-  }
-}
-
-.settings-audio-volumes--compact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem 1rem;
-  flex: 1.2 1 20rem;
-  min-width: 16rem;
-
-  .settings-group {
-    flex: 1 1 10rem;
-    min-width: 9.5rem;
-  }
-
-  // Record Editor: Input Volume first, then Output.
-  .settings-group:nth-child(1) {
-    order: 2;
-  }
-
-  .settings-group:nth-child(2) {
-    order: 1;
   }
 }

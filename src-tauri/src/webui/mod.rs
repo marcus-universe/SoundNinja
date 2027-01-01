@@ -697,6 +697,8 @@ pub(crate) fn action_allowed(store: &str, name: &str) -> bool {
                 | "moveSoundsToGroup"
                 | "setTabButtonAlign"
                 | "applyBoardLayout"
+                | "placeSounds"
+                | "resetPlacement"
                 | "setTheme"
                 | "setCustomCss"
                 | "setOutSource"
@@ -772,6 +774,8 @@ mod tests {
             "toggleSoundTag",
             "setSoundColorMany",
             "removeSoundsMany",
+            "placeSounds",
+            "resetPlacement",
         ] {
             assert!(action_allowed("project", name), "{name}");
         }

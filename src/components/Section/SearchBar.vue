@@ -168,6 +168,8 @@ function openList() {
 }
 
 function onInput(e: Event) {
+  // Typing after all: what is still being recognized must not overwrite it.
+  speechEl.value?.cancel()
   appStore.setSearchText((e.target as HTMLInputElement).value)
   openList()
 }

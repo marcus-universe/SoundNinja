@@ -10,13 +10,43 @@ import { useAppSettingsStore } from '~/stores/appSettings'
 import { useProjectStore } from '~/stores/project'
 import { joinOsPath } from '~/utils/pathPortability'
 import type { Listen } from '~/utils/tauriEvents'
-import { clearInlineThemeVars, injectThemeCss, readAppliedTheme, removeThemeCss } from '~/utils/themeDom'
+import {
+  applyPageTheme, clearInlineThemeVars, injectThemeCss, readAppliedTheme, readPageTheme, removeThemeCss,
+  type PageTheme,
+} from '~/utils/themeDom'
 import { getPreset, normalizeThemeId } from '~/utils/themePresets'
 import { applyThemeTokens, TOKEN_CSS_VARS } from '~/utils/themeTokens'
 import { publishThemeFromDom } from '~/utils/webuiHost'
 
 /** A theme id of this form names a CSS file in the themes folder. */
 const FILE_THEME = 'file:'
+
+/** Carries the theme of the main window to the tool windows, which have no project open. */
+const THEME_EVENT = 'page_theme'
+/** What a tool window asks for it with when it opens. */
+const THEME_REQUEST = 'page_theme_request'
+
+function sendToToolWindows(): void {
+  emit(THEME_EVENT, readPageTheme()).catch(() => {})
+}
+
+/** The theme on screen goes to everything else that shows it: browsers and tool windows. */
+function shareTheme(): void {
+  publishThemeFromDom()
+  sendToToolWindows()
+}
+
+/**
+ * The tool windows' part: shows the theme of the main window, now and after
+ * every change. Not for the Theme Creator: what it previews may be
+ * unreadable, and it is where that gets repaired.
+ */
+export async function followMainTheme(listen: Listen): Promise<void> {
+  await listen<PageTheme>(THEME_EVENT, (e) => {
+    if (e?.payload) applyPageTheme(e.payload)
+  })
+  await emit(THEME_REQUEST)
+}
 
 /** Call during setup. Nothing happens until one of the returned functions is called. */
 export function useAppTheme() {
@@ -43,14 +73,14 @@ export function useAppTheme() {
           console.error('Failed to load persisted theme file', e)
         }
       }
-      publishThemeFromDom()
+      shareTheme()
       return
     }
     // Built-in themes: the project's own color settings are what counts.
     removeThemeCss()
     const preset = getPreset(theme)
     applyThemeTokens(settings as unknown as Record<string, unknown>, preset?.extras, preset?.font)
-    publishThemeFromDom()
+    shareTheme()
   }
 
   /**
@@ -65,16 +95,17 @@ export function useAppTheme() {
     )
   }
 
-  /** Answers the Theme Creator window: live preview, the theme on screen, save and apply. */
-  function listenToThemeCreator(listen: Listen): void {
+  /** Answers the tool windows. The Theme Creator: live preview, the theme on screen, save and apply. */
+  function listenToToolWindows(listen: Listen): void {
     // Shown while the user edits; nothing is stored.
     listen<string>('theme_preview', (e) => {
       if (!e?.payload) return
       clearInlineThemeVars()
       injectThemeCss(e.payload)
-      publishThemeFromDom()
+      shareTheme()
     })
     listen('theme_saved', () => applyProjectTheme())
+    listen(THEME_REQUEST, sendToToolWindows)
     // The Theme Creator opens showing exactly what is on screen.
     listen('theme_request_current', () => {
       emit('theme_current', readAppliedTheme()).catch(() => {})
@@ -89,5 +120,5 @@ export function useAppTheme() {
     })
   }
 
-  return { applyProjectTheme, followProjectTheme, listenToThemeCreator }
+  return { applyProjectTheme, followProjectTheme, listenToToolWindows }
 }

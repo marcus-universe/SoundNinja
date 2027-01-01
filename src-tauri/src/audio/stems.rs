@@ -200,15 +200,6 @@ pub async fn ensure_stems_model(app: AppHandle) -> Result<(), String> {
     .await
 }
 
-/// The error of a split that was not started for lack of memory, `None` when
-/// there is enough. The frontend reads the two numbers, bytes free and bytes
-/// needed (`stemsMemoryShort` in `src/utils/stemsStatus.ts`). A system that
-/// does not tell what is free (0) does not stand in the way.
-#[cfg(feature = "stems")]
-fn memory_short(free: u64, needed: u64) -> Option<String> {
-    (free > 0 && free < needed).then(|| format!("STEMS_LOW_MEMORY:{free}:{needed}"))
-}
-
 /// Memory programs can still have without the system swapping, in bytes. 0
 /// when the system does not tell.
 #[cfg(feature = "stems")]
@@ -220,11 +211,22 @@ fn free_memory() -> u64 {
     system.available_memory()
 }
 
-/// ONNX inference runs for minutes on long clips — strictly blocking pool.
+/// Bytes of memory the audio of a split takes on its way, for each sample of
+/// the recording: the mix, what goes into the model, what comes out of it and
+/// the step to undo, as `f32`, in the recorder's rate and in the model's.
+#[cfg(feature = "stems")]
+const MEMORY_PER_SAMPLE: u64 = 8 * 4;
+
+/// Keeps one kind of a recording's sound and takes the other away: `vocals`,
+/// or anything else for the music. Without a range it is the whole session.
+/// Runs for minutes on long recordings; [`cancel_split`] stops it.
 ///
-/// The model needs so much memory that the system may end the app when there
-/// is too little. The split then fails before it starts, see
-/// [`memory_short`], unless `ignore_memory` is set.
+/// How much the model is given at a time depends on the memory that is free
+/// (`roformer::pick_block`), because the system may end an app that takes
+/// more than there is. When it is too little for the shortest block the
+/// split fails before it starts, with `STEMS_LOW_MEMORY`, the bytes free and
+/// the bytes needed (`stemsMemoryShort` in `src/utils/stemsStatus.ts`),
+/// unless `ignore_memory` is set.
 #[cfg(feature = "stems")]
 #[tauri::command]
 pub async fn split_session(
@@ -236,65 +238,86 @@ pub async fn split_session(
     ignore_memory: Option<bool>,
 ) -> Result<SessionInfo, String> {
     crate::task::run_blocking(move || {
-        if !ignore_memory.unwrap_or(false) && !BUSY.load(Ordering::SeqCst) {
-            let needed = crate::audio::roformer::MEMORY_NEEDED;
-            if let Some(short) = memory_short(free_memory(), needed) {
-                return Err(short);
-            }
-        }
-        split_session_blocking(app, session_id, mode, start_sec, end_sec)
+        let keep_vocals = matches!(mode.to_lowercase().as_str(), "vocals" | "voice");
+        split_session_blocking(
+            &app,
+            &session_id,
+            keep_vocals,
+            (start_sec, end_sec),
+            ignore_memory.unwrap_or(false),
+        )
     })
     .await
 }
 
+/// Marks a split as running until it is dropped, also when the split fails.
+#[cfg(feature = "stems")]
+struct Busy;
+
+#[cfg(feature = "stems")]
+impl Busy {
+    fn start() -> Result<Self, String> {
+        if BUSY.swap(true, Ordering::SeqCst) {
+            return Err("Stem separation already running".into());
+        }
+        Ok(Self)
+    }
+}
+
+#[cfg(feature = "stems")]
+impl Drop for Busy {
+    fn drop(&mut self) {
+        BUSY.store(false, Ordering::SeqCst);
+    }
+}
+
 #[cfg(feature = "stems")]
 fn split_session_blocking(
-    app: AppHandle,
-    session_id: String,
-    mode: String,
-    start_sec: Option<f64>,
-    end_sec: Option<f64>,
+    app: &AppHandle,
+    session_id: &str,
+    keep_vocals: bool,
+    (start_sec, end_sec): (Option<f64>, Option<f64>),
+    ignore_memory: bool,
 ) -> Result<SessionInfo, String> {
-    if BUSY.swap(true, Ordering::SeqCst) {
-        return Err("Stem separation already running".into());
+    use crate::audio::roformer;
+
+    let _busy = Busy::start()?;
+    if !roformer::model_ready(app) {
+        roformer::download_model(app)?;
     }
-    // A panic in the ONNX / STFT path used to leave BUSY set, so the next
-    // split was rejected until restart.
-    struct ClearBusy;
-    impl Drop for ClearBusy {
-        fn drop(&mut self) {
-            BUSY.store(false, Ordering::SeqCst);
+    let (samples, sr, ch) = super::dsp::clone_session_range(session_id, start_sec, end_sec)?;
+
+    let free = free_memory();
+    let audio = samples.len() as u64 * MEMORY_PER_SAMPLE;
+    let block = match roformer::pick_block(free, audio) {
+        Ok(block) => block,
+        Err(_) if ignore_memory => roformer::BLOCKS[roformer::BLOCKS.len() - 1],
+        Err(needed) => return Err(format!("STEMS_LOW_MEMORY:{free}:{needed}")),
+    };
+    let vocals = roformer::separate_vocals(app, &samples, sr, ch, block)?;
+
+    let out = if keep_vocals {
+        vocals
+    } else {
+        // The music is the mix without the vocals.
+        let mut music = samples;
+        for (sample, vocal) in music.iter_mut().zip(&vocals) {
+            *sample = (*sample - vocal).clamp(-1.0, 1.0);
         }
-    }
-    let _clear = ClearBusy;
-    let result = (|| {
-        if !crate::audio::roformer::model_ready(&app) {
-            crate::audio::roformer::download_model(&app)?;
-        }
-        let (samples, sr, ch) = super::dsp::clone_session_range(&session_id, start_sec, end_sec)?;
+        music
+    };
 
-        let vocals = crate::audio::roformer::separate_vocals(&app, &samples, sr, ch)?;
+    mark_asked(app)?;
+    super::dsp::replace_session_range(session_id, start_sec, end_sec, &out)
+}
 
-        let mode_l = mode.to_lowercase();
-        let out = if mode_l == "vocals" || mode_l == "voice" {
-            vocals
-        } else {
-            // music / instrumental = mix − vocals
-            if vocals.len() != samples.len() {
-                return Err("Vocals length mismatch vs mix".into());
-            }
-            samples
-                .iter()
-                .zip(vocals.iter())
-                .map(|(m, v)| (m - v).clamp(-1.0, 1.0))
-                .collect()
-        };
-
-        super::dsp::replace_session_range(&session_id, start_sec, end_sec, out, sr, ch)?;
-        mark_asked(&app)?;
-        super::dsp::session_info(&session_id)
-    })();
-    result
+/// Stops the [`split_session`] that is running, in the middle of a step. It
+/// then fails with `cancelled` and the session stays as it was. Does nothing
+/// when none is running.
+#[cfg(feature = "stems")]
+#[tauri::command(async)]
+pub fn cancel_split() {
+    crate::audio::roformer::cancel_separation();
 }
 
 /// Whether a stem split is running. Only one runs at a time: a second
@@ -308,7 +331,7 @@ pub fn stems_busy() -> bool {
 
 /// Stop a model download that is running, whether [`ensure_stems_model`] or
 /// a split started it. The command that waits for the download then fails
-/// with `cancelled`. A separation that is already running is not stopped.
+/// with `cancelled`. [`cancel_split`] stops the separation itself.
 #[cfg(feature = "stems")]
 #[tauri::command(async)]
 pub fn cancel_stems_model_download() {
@@ -362,26 +385,26 @@ pub fn stems_busy() -> bool {
 #[tauri::command(async)]
 pub fn cancel_stems_model_download() {}
 
+/// Stand-in for builds without the stem engine: no split can run, so this
+/// does nothing.
+#[cfg(not(feature = "stems"))]
+#[tauri::command(async)]
+pub fn cancel_split() {}
+
 #[cfg(all(test, feature = "stems"))]
 mod tests {
-    use super::{free_memory, memory_short};
-
-    #[test]
-    fn too_little_memory_is_told_with_both_numbers() {
-        assert_eq!(
-            memory_short(3_000, 8_500).as_deref(),
-            Some("STEMS_LOW_MEMORY:3000:8500")
-        );
-        assert_eq!(memory_short(8_500, 8_500), None);
-    }
-
-    #[test]
-    fn a_system_that_does_not_tell_is_no_obstacle() {
-        assert_eq!(memory_short(0, 8_500), None);
-    }
+    use super::{free_memory, Busy};
 
     #[test]
     fn this_system_tells_what_is_free() {
         assert!(free_memory() > 1_000_000);
+    }
+
+    #[test]
+    fn only_one_split_runs_at_a_time() {
+        let first = Busy::start().unwrap();
+        assert!(Busy::start().is_err());
+        drop(first);
+        assert!(Busy::start().is_ok());
     }
 }

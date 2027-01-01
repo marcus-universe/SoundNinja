@@ -72,13 +72,17 @@ export function normalizeThemeCss(css: string): string {
 
 /** Puts a CSS theme into the page, replacing the one that was there. */
 export function injectThemeCss(css: string): void {
+  setThemeTag(normalizeThemeCss(css))
+}
+
+function setThemeTag(css: string): void {
   let tag = document.getElementById(THEME_STYLE_ID)
   if (!tag) {
     tag = document.createElement('style')
     tag.id = THEME_STYLE_ID
     document.head.appendChild(tag)
   }
-  tag.textContent = normalizeThemeCss(css)
+  tag.textContent = css
 }
 
 /** Takes the CSS theme out of the page; the inline color model shows again. */
@@ -90,6 +94,48 @@ export function removeThemeCss(): void {
 export function clearInlineThemeVars(): void {
   const root = document.documentElement
   for (const name of THEME_INLINE_VARS) root.style.removeProperty(name)
+}
+
+/** A theme as it sits in the page, to put it into another page of the app. */
+export interface PageTheme {
+  /** Text of the CSS theme's `<style>` tag, empty without one. */
+  css?: string
+  /** CSS variables set inline on `<html>`. */
+  vars?: Record<string, string>
+}
+
+/**
+ * Sent to `window` when `applyPageTheme` is through, for what draws in theme
+ * colors by itself (a canvas).
+ */
+export const PAGE_THEME_EVENT = 'sn:page-theme'
+
+/** Inline variables that belong to the device a page is shown on, not to the theme. */
+const DEVICE_VARS = ['--ui-scale', '--topbar_height']
+
+/** Everything that makes up the theme of this page, for `applyPageTheme` in another one. */
+export function readPageTheme(): PageTheme {
+  const css = document.getElementById(THEME_STYLE_ID)?.textContent || ''
+  const style = document.documentElement.style
+  const vars: Record<string, string> = {}
+  for (let i = 0; i < style.length; i++) {
+    const name = style.item(i)
+    if (!name.startsWith('--') || DEVICE_VARS.includes(name)) continue
+    vars[name] = style.getPropertyValue(name)
+  }
+  return { css, vars }
+}
+
+/** Shows a theme `readPageTheme` took from another page, in the place of the one this page has. */
+export function applyPageTheme(theme: PageTheme): void {
+  clearInlineThemeVars()
+  const root = document.documentElement
+  for (const [name, value] of Object.entries(theme.vars ?? {})) {
+    if (!DEVICE_VARS.includes(name)) root.style.setProperty(name, String(value))
+  }
+  if (theme.css) setThemeTag(theme.css)
+  else removeThemeCss()
+  window.dispatchEvent(new Event(PAGE_THEME_EVENT))
 }
 
 /**

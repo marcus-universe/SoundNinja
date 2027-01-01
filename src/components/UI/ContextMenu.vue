@@ -179,6 +179,14 @@
             <span class="context-menu__label">{{ anyGroupOpen ? $t('contextMenu.collapseAllGroups') : $t('contextMenu.expandAllGroups') }}</span>
           </button>
         </li>
+        <li v-if="canLineUp" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="lineUpButtons">
+            <span class="context-menu__icon">
+              <Icons icon="reset" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.lineUpButtons') }}</span>
+          </button>
+        </li>
         <li v-if="isOne" class="context-menu__sep" role="separator" />
         <li v-if="isOne" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="copySoundId">
@@ -575,7 +583,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { isRemote } from '~/utils/runtime'
 import { requestStop } from '~/utils/boardCommands'
 import { normalizeSortMode } from '~/utils/db'
-import { newSeparatorId } from '~/utils/boardLayout'
+import { groupMembership, newSeparatorId } from '~/utils/boardLayout'
 import { keyboardUsedLast } from '~/utils/keyTarget'
 import { onMenuKeydown, onMenuPointerMove, stopsOf } from '~/utils/menuNav'
 
@@ -714,6 +722,24 @@ const anyGroupOpen = computed(() => tabGroups.value.some((g) => !g.collapsed))
 function foldGroups(ids, collapsed) {
   close()
   projectStore.setGroupsCollapsed(ids, collapsed)
+}
+
+/** Buttons placed by hand, or a height, in the group or anywhere on the tab. */
+const canLineUp = computed(() => {
+  if (isRemote || !(isBoard.value || isSeparator.value)) return false
+  const config = projectStore.configFile
+  if (!config.settings?.freePlacement) return false
+  const tab = appStore.currentTab
+  const id = isSeparator.value ? activeGroup.value?.id : null
+  if (tabGroups.value.some((g) => g.height != null && (!id || g.id === id))) return true
+  const members = groupMembership(config, tab)
+  return config.files.some((f) => f.tabSpots?.[tab] && (!id || members.get(f.path) === id))
+})
+
+function lineUpButtons() {
+  const id = isSeparator.value ? activeGroup.value?.id : null
+  close()
+  projectStore.resetPlacement(appStore.currentTab, id)
 }
 
 const volumePct = computed(() => {

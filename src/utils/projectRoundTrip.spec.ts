@@ -153,7 +153,7 @@ import {
   type SoundFile,
 } from '~/utils/db'
 import { fileType } from '~/utils/boardFilter'
-import { applyBoardLayout, captureBoardLayout } from '~/utils/boardLayout'
+import { applyBoardLayout, captureBoardLayout, setSoundSpotOnTab } from '~/utils/boardLayout'
 
 const PATH = '/board/project.sninja'
 
@@ -191,8 +191,10 @@ function board(): ProjectConfig {
     sound('/board/hat.wav', { id: 'hat00001', gifId: 'abc123', gifPosX: 10, gifPosY: 90 }),
     sound('/board/hello.wav', { id: 'hello001', tabs: ['All', 'Lolli'], name: 'Hello there' }),
   ]
+  config.settings.freePlacement = true
+  config.settings.fitButtonWidth = true
   config.separators = [
-    { id: 'gDrums', tab: 'All', position: 0, name: 'Drums', borderColor: '#aa0000', nameColor: '#00aa00', bgColor: '#0000aa', buttonAlign: 'right', width: 4, collapsed: true },
+    { id: 'gDrums', tab: 'All', position: 0, name: 'Drums', borderColor: '#aa0000', nameColor: '#00aa00', bgColor: '#0000aa', buttonAlign: 'right', width: 4, height: 22.5, collapsed: true },
     { id: 'gVoices', tab: 'All', position: 0, name: 'Voices' },
     { id: 'gPink', tab: 'Lolli', position: 0, name: 'Pink' },
   ]
@@ -207,6 +209,8 @@ function board(): ProjectConfig {
     orphans: [],
     groups: [{ id: 'gPink', paths: ['/board/hello.wav', '/board/snare.wav'] }],
   })
+  setSoundSpotOnTab(config.files[1]!, 'All', { x: 0, y: 12.25 })
+  setSoundSpotOnTab(config.files[1]!, 'Lolli', { x: 30, y: 0 })
   return config
 }
 
@@ -269,13 +273,16 @@ describe.skipIf(!backend.available)('project file round trip', () => {
       expect(captureBoardLayout(config, tab)).toEqual(captureBoardLayout(before, tab))
     }
     const sep = config.separators.find((s) => s.id === 'gDrums')
-    expect(sep).toMatchObject({ name: 'Drums', borderColor: '#aa0000', nameColor: '#00aa00', bgColor: '#0000aa', buttonAlign: 'right', width: 4, collapsed: true })
+    expect(sep).toMatchObject({ name: 'Drums', borderColor: '#aa0000', nameColor: '#00aa00', bgColor: '#0000aa', buttonAlign: 'right', width: 4, height: 22.5, collapsed: true })
 
     const byPath = new Map(config.files.map((f) => [f.path, f]))
     expect(byPath.get('/board/kick.wav')).toMatchObject({
       id: 'kick0001', color: '{"bg":"#ff0000"}', volume: 0.5, addedAt: 11, fileSize: 22, durationSecs: 1.5,
     })
     expect(byPath.get('/board/snare.wav')).toMatchObject({ tabs: ['All', 'Lolli'], tagIds: ['tagdrums'], looping: true })
+    expect(byPath.get('/board/snare.wav')?.tabSpots).toEqual({ All: { x: 0, y: 12.25 }, Lolli: { x: 30, y: 0 } })
+    expect(byPath.get('/board/hat.wav')?.tabSpots).toBeUndefined()
+    expect(config.settings).toMatchObject({ freePlacement: true, fitButtonWidth: true })
     expect(byPath.get('/board/hat.wav')).toMatchObject({ gifId: 'abc123', gifPosX: 10, gifPosY: 90 })
     expect(byPath.get('/board/hello.wav')?.name).toBe('Hello there')
   })

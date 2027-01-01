@@ -52,6 +52,8 @@ pnpm-debug.log*
 node_modules
 agents
 .agents
+# Links to the skills in .agents/skills, made by `npx skills`.
+.claude/skills/
 .agent
 agent
 

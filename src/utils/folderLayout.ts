@@ -24,8 +24,8 @@
  */
 import type { ProjectConfig, Separator, SoundFile } from '~/utils/db'
 import {
-  applyBoardLayout, captureBoardLayout, groupMembership, newSeparatorId, normalizeBoardIndexes,
-  removeTabFrom, renameTabIn,
+  applyBoardLayout, captureBoardLayout, changingGroups, groupMembership, newSeparatorId, normalizeBoardIndexes,
+  removeTabFrom, renameTabIn, setSoundSpotOnTab,
 } from '~/utils/boardLayout'
 import { audioDisplayName, pathKey } from '~/utils/importReview'
 import { newSoundId } from '~/utils/soundId'
@@ -944,6 +944,9 @@ function setEntries(config: ProjectConfig, sound: SoundFile, entries: Entry[]): 
     for (const key of Object.keys(sound.tabIndexes ?? {})) {
       if (!sound.tabs.includes(key)) delete sound.tabIndexes[key]
     }
+    for (const key of Object.keys(sound.tabSpots ?? {})) {
+      if (!sound.tabs.includes(key)) setSoundSpotOnTab(sound, key, undefined)
+    }
     changed = true
   }
   for (const e of wanted) {
@@ -1051,8 +1054,10 @@ export function applyDelta(config: ProjectConfig, delta: Delta, now = Date.now()
     const members = layout.groups.find((g) => g.id === id)?.paths ?? []
     layout.orphans.push(...members)
     layout.groups = layout.groups.filter((g) => g.id !== id)
-    config.separators = config.separators.filter((s) => s.id !== id)
-    applyBoardLayout(config, sep.tab, layout)
+    changingGroups(config, sep.tab, () => {
+      config.separators = config.separators.filter((s) => s.id !== id)
+      applyBoardLayout(config, sep.tab, layout)
+    })
     changed = true
   }
   for (const name of delta.removeTabs) {

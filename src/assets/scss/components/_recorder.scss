@@ -1,0 +1,750 @@
+@use '../abstracts/variables' as *;
+
+// The Record Editor (src/components/Popups/RecordEditor.vue and
+// src/components/Recorder). Colors and sizes come from the tokens in
+// base/_ui-sdk.scss, and with them from the theme.
+
+.record-editor-window {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.recorder {
+  --rec-gap: 1.2rem;
+  --rec-control: calc(var(--ui-spacing) * 8);
+  // One step above the page, for what belongs together.
+  --rec-raised: color-mix(in srgb, var(--ui-foreground) 5%, var(--ui-background));
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  font-family: $fontRegular;
+  font-size: var(--ui-font-size);
+  line-height: var(--ui-line-height);
+  user-select: none;
+
+  input,
+  textarea {
+    user-select: text;
+  }
+
+  [data-slot] > svg {
+    width: var(--ui-icon-size);
+    height: var(--ui-icon-size);
+  }
+
+  p,
+  h2,
+  h3 {
+    margin: 0;
+  }
+
+  &__title {
+    flex: none;
+    padding: 0.8rem $padding_1;
+    border-bottom: 1px solid var(--ui-border);
+    font-family: $fontSemiBold;
+    font-size: 1.6rem;
+    font-weight: normal;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--rec-gap);
+    min-height: 0;
+    padding: var(--rec-gap) $padding_1;
+    overflow: auto;
+  }
+
+  // As tall as the window allows with two clips below it. It goes by the window
+  // and not by the room that is left: otherwise each new clip would shrink it
+  // and move the buttons under the mouse.
+  &__wave {
+    flex: none;
+    height: max(21rem, calc(100vh - 60rem));
+  }
+
+  // Only the waveform and what is needed for it.
+  &.is-full &__body {
+    padding: $padding_1;
+  }
+
+  &.is-full &__wave {
+    flex: 1 0 21rem;
+    height: auto;
+  }
+}
+
+// ── Controls ──────────────────────────────────────────────────────────────────
+
+.rec-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  box-sizing: border-box;
+  height: var(--rec-control, calc(var(--ui-spacing) * 8));
+  padding: 0 1.2rem;
+  border: 1px solid var(--ui-input);
+  border-radius: var(--ui-radius);
+  background: var(--ui-muted);
+  color: var(--ui-foreground);
+  font-family: $fontSemiBold;
+  font-size: var(--ui-font-size);
+  font-weight: normal;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--ui-primary);
+    background: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-background));
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--ui-primary);
+  }
+
+  svg {
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    fill: currentColor;
+  }
+
+  &--icon {
+    width: var(--rec-control, calc(var(--ui-spacing) * 8));
+    padding: 0;
+  }
+
+  &--primary {
+    border-color: var(--ui-primary);
+    background: var(--ui-primary);
+    color: var(--ui-primary-foreground);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--ui-primary) 85%, var(--ui-foreground));
+    }
+  }
+}
+
+.rec-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--rec-control);
+  padding: 0 1rem;
+  border: 1px solid var(--ui-input);
+  border-radius: var(--ui-radius);
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+  font-family: inherit;
+  font-size: var(--ui-font-size);
+
+  &[aria-invalid] {
+    border-color: var(--ui-destructive);
+  }
+}
+
+.rec-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin: 0;
+    accent-color: var(--ui-primary);
+    cursor: inherit;
+  }
+
+  // Nothing beside it: the space around it takes clicks as well.
+  &--only {
+    justify-content: center;
+    width: var(--rec-control);
+    height: var(--rec-control);
+  }
+}
+
+.rec-warning {
+  margin: 0;
+  color: var(--ui-destructive);
+}
+
+// One line for each thing that went wrong.
+.rec-notes {
+  white-space: pre-line;
+  user-select: text;
+}
+
+.rec-link {
+  color: var(--ui-foreground);
+  word-break: break-all;
+}
+
+.rec-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+// ── Record and listen ─────────────────────────────────────────────────────────
+
+.rec-transport {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.rec-record {
+  --rec-red: #e5343c;
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 4.4rem;
+  height: 4.4rem;
+  padding: 0;
+  border: 0.3rem solid var(--ui-input);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+
+  &__dot {
+    width: 2.8rem;
+    height: 2.8rem;
+    border-radius: 50%;
+    background: var(--rec-red);
+    transition: border-radius 0.15s ease, scale 0.15s ease;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--rec-red);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  // The square stands for stop.
+  &.is-on {
+    border-color: var(--rec-red);
+
+    .rec-record__dot {
+      border-radius: 0.5rem;
+      scale: 0.72;
+    }
+  }
+}
+
+.rec-time {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0 0.4rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &__now {
+    // Wide enough for an hour's minutes, so that nothing moves while it counts.
+    min-width: 5.2ch;
+    font-family: $fontSemiBold;
+    font-size: 2.2rem;
+    line-height: 1.2;
+    text-align: end;
+  }
+
+  &__all {
+    color: var(--ui-muted-foreground);
+  }
+}
+
+.rec-level {
+  flex: 1 1 12rem;
+  height: 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--ui-muted);
+  overflow: hidden;
+
+  &__fill {
+    width: 100%;
+    height: 100%;
+    background: var(--ui-primary);
+    transform-origin: left;
+    transition: transform 0.06s linear;
+  }
+
+  &.is-hot &__fill {
+    background: #e5343c;
+  }
+}
+
+// ── Tools ─────────────────────────────────────────────────────────────────────
+
+.rec-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.8rem 2rem;
+
+  &__group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+}
+
+.rec-stems {
+  padding-inline: 0.8rem 1.2rem;
+}
+
+// ── Waveform ──────────────────────────────────────────────────────────────────
+
+.wave {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+
+  &__ruler {
+    position: relative;
+    flex: none;
+    height: 1.8rem;
+    color: var(--ui-muted-foreground);
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+  }
+
+  &__tick {
+    position: absolute;
+    inset-block: 0;
+    padding-inline-start: 0.4rem;
+    border-inline-start: 1px solid var(--ui-input);
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  &__stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 10rem;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--ui-foreground) 6%, var(--ui-background));
+    cursor: crosshair;
+    overflow: hidden;
+    touch-action: none;
+
+    &.is-empty {
+      cursor: default;
+    }
+
+    &.is-panning {
+      cursor: grabbing;
+    }
+  }
+
+  &__canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    // What the wave is drawn in.
+    color: var(--ui-primary);
+    pointer-events: none;
+  }
+
+  &__selection {
+    position: absolute;
+    inset-block: 0;
+    background: color-mix(in srgb, var(--ui-foreground) 20%, transparent);
+    pointer-events: none;
+  }
+
+  &__handle {
+    position: absolute;
+    inset-block: 0;
+    width: 1.6rem;
+    cursor: ew-resize;
+    pointer-events: auto;
+
+    &::after {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 50%;
+      width: 0.2rem;
+      background: var(--ui-foreground);
+      content: '';
+      translate: -50% 0;
+    }
+
+    // A grip in the middle, where nothing else is in the way.
+    &::before {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      width: 0.8rem;
+      height: 3.2rem;
+      border-radius: var(--radius-sm);
+      background: var(--ui-foreground);
+      content: '';
+      translate: -50% -50%;
+    }
+
+    &--start {
+      inset-inline-start: -0.8rem;
+    }
+
+    &--end {
+      inset-inline-end: -0.8rem;
+    }
+  }
+
+  &__playhead {
+    position: absolute;
+    inset-block: 0;
+    width: 0;
+    pointer-events: none;
+
+    &::after {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: -0.1rem;
+      width: 0.2rem;
+      background: var(--ui-foreground);
+      box-shadow: 0 0 0 1px var(--ui-background);
+      content: '';
+    }
+  }
+
+  &__grip {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: -1.2rem;
+    z-index: 1;
+    width: 2.4rem;
+    height: 2.4rem;
+    cursor: ew-resize;
+    pointer-events: auto;
+
+    &::before {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 50%;
+      width: 1.6rem;
+      height: 1.4rem;
+      background: var(--ui-foreground);
+      clip-path: polygon(0 0, 100% 0, 100% 35%, 50% 100%, 0 35%);
+      content: '';
+      translate: -50% 0;
+    }
+  }
+
+  &__empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    padding: 1rem;
+    color: var(--ui-muted-foreground);
+    text-align: center;
+  }
+
+  &__overview {
+    position: relative;
+    flex: none;
+    height: 2.8rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ui-foreground) 6%, var(--ui-background));
+    overflow: hidden;
+
+    .wave__canvas {
+      opacity: 0.6;
+    }
+
+    &:focus-within {
+      outline: var(--focus-ring-width) solid transparent;
+    }
+  }
+
+  &__window {
+    position: absolute;
+    inset-block: 0;
+    box-sizing: border-box;
+    min-width: 0.4rem;
+    border: 0.2rem solid var(--ui-foreground);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ui-foreground) 14%, transparent);
+    pointer-events: none;
+  }
+
+  &__overview.is-whole &__window {
+    border-color: transparent;
+    background: none;
+  }
+
+  // The native slider does the work; what is seen of it is the window above.
+  &__scroll {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background: none;
+    cursor: grab;
+    appearance: none;
+    outline-offset: calc(var(--focus-ring-width) * -1) !important;
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &::-webkit-slider-runnable-track {
+      height: 100%;
+      background: none;
+    }
+
+    &::-webkit-slider-thumb {
+      width: var(--thumb);
+      height: 2.8rem;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      appearance: none;
+    }
+  }
+
+  &__hint {
+    color: var(--ui-muted-foreground);
+    font-size: 1.2rem;
+  }
+}
+
+// ── What it is doing, and what can be done with the result ────────────────────
+
+.rec-work {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 1.2rem;
+
+  [data-slot='progress'] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-slot='progress-label'] {
+    font-size: inherit;
+  }
+
+  [data-slot='progress-track'] {
+    height: 1rem;
+    border-radius: var(--radius-pill);
+  }
+
+  [data-slot='progress-indicator'] {
+    border-radius: inherit;
+    transition: width 0.25s linear;
+
+    // How much is left is not known yet: something moves, slower for who
+    // wants little motion.
+    &[data-indeterminate] {
+      inset-inline: auto;
+      width: 30%;
+      background: var(--ui-primary);
+      animation: rec-work 1.6s ease-in-out infinite alternate;
+      transition: none;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation-duration: 6s;
+      }
+    }
+  }
+
+  &__left {
+    color: var(--ui-muted-foreground);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+}
+
+@keyframes rec-work {
+  from { inset-inline-start: 0; }
+  to { inset-inline-start: 70%; }
+}
+
+// Keeps its line, so that nothing jumps when a text comes and goes.
+.rec-status {
+  flex: none;
+  min-height: 1lh;
+  color: var(--ui-muted-foreground);
+
+  // The line above says what goes on.
+  .rec-work ~ &:empty {
+    display: none;
+  }
+}
+
+.rec-parts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--rec-gap) 3.2rem;
+}
+
+.rec-part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  &__name {
+    font-family: $fontSemiBold;
+  }
+
+  &__time {
+    margin-inline-start: 0.6rem;
+    color: var(--ui-muted-foreground);
+    font-family: $fontRegular;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+}
+
+// ── Clips ─────────────────────────────────────────────────────────────────────
+
+.rec-clips {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.2rem;
+  border-radius: var(--radius-lg);
+  background: var(--rec-raised);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+  }
+
+  &__title {
+    font-family: $fontSemiBold;
+    font-size: 1.5rem;
+    font-weight: normal;
+  }
+
+  &__empty {
+    color: var(--ui-muted-foreground);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.rec-clip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.4rem;
+  border-radius: var(--ui-radius);
+
+  &.is-chosen {
+    background: color-mix(in srgb, var(--ui-primary) 14%, transparent);
+  }
+
+  &__time {
+    min-width: 6ch;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  &__tools {
+    display: flex;
+    gap: 0.4rem;
+  }
+}
+
+// ── To the board ──────────────────────────────────────────────────────────────
+
+.rec-import {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.2rem $padding_1;
+  border-top: 1px solid var(--ui-border);
+  background: var(--rec-raised);
+
+  &__fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem 1.2rem;
+  }
+
+  // At the end of the row, also when it is the only thing in it.
+  &__go {
+    min-width: 12rem;
+    margin-inline-start: auto;
+  }
+}
+
+.rec-field {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  max-width: 32rem;
+
+  label,
+  [data-slot='field-label'] {
+    font-family: $fontRegular;
+    font-size: 1.3rem;
+    font-weight: normal;
+  }
+}

@@ -27,7 +27,7 @@ use crate::modelfile;
 use crate::task::run_blocking;
 
 static CANCEL_DOWNLOAD: AtomicBool = AtomicBool::new(false);
-/// One [`speech_listen`] at a time.
+/// One [`speech_listen`] at a time. One that was cancelled returns at once.
 static BUSY: AtomicBool = AtomicBool::new(false);
 /// The user has finished speaking: use what there is.
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -212,8 +212,13 @@ pub async fn speech_listen(
     }
     run_blocking(move || {
         let kind = kind(&model)?;
-        if BUSY.swap(true, Ordering::SeqCst) {
-            return Err("Already listening".into());
+        // One that was cancelled a moment ago is closing its microphone.
+        let patience = std::time::Instant::now();
+        while BUSY.swap(true, Ordering::SeqCst) {
+            if patience.elapsed() > std::time::Duration::from_secs(2) {
+                return Err("Already listening".into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
         }
         struct ClearBusy;
         impl Drop for ClearBusy {

@@ -1,4 +1,5 @@
 import type { ProjectConfig, SoundFile } from '~/utils/db'
+import { normalizeSpot, type Spot } from '~/utils/freePlacement'
 
 /**
  * Board layout of one tab: loose sounds first, then each group with its
@@ -39,6 +40,18 @@ export function setSoundOrderOnTab(sound: SoundFile, tab: string, order: number)
   }
   if (!sound.tabIndexes) sound.tabIndexes = {}
   sound.tabIndexes[tab] = order
+}
+
+/** Puts the button of a sound at a spot on a tab; undefined gives it back to the layout. */
+export function setSoundSpotOnTab(sound: SoundFile, tab: string, spot: Spot | undefined): void {
+  const valid = normalizeSpot(spot)
+  if (valid) {
+    sound.tabSpots = { ...sound.tabSpots, [tab]: valid }
+  } else if (sound.tabSpots && tab in sound.tabSpots) {
+    const { [tab]: _gone, ...rest } = sound.tabSpots
+    if (Object.keys(rest).length) sound.tabSpots = rest
+    else delete sound.tabSpots
+  }
 }
 
 /** `All` plus every tab the project lists. */
@@ -169,6 +182,25 @@ export function mergeHiddenIntoLayout(current: BoardLayout, incoming: BoardLayou
  * anything still unlisted lands after the last entry so numbers never collide.
  */
 export function applyBoardLayout(config: ProjectConfig, tab: string, layout: BoardLayout): void {
+  changingGroups(config, tab, () => orderByLayout(config, tab, layout))
+}
+
+/**
+ * Makes a change to the groups of a tab. A spot is a place in one group: a
+ * sound that is in another one afterwards loses it.
+ */
+export function changingGroups(config: ProjectConfig, tab: string, change: () => void): void {
+  const placedByHand = (config.files ?? []).filter((f) => f.tabSpots?.[tab])
+  const before = placedByHand.length ? groupMembership(config, tab) : null
+  change()
+  if (!before) return
+  const now = groupMembership(config, tab)
+  for (const f of placedByHand) {
+    if (before.get(f.path) !== now.get(f.path)) setSoundSpotOnTab(f, tab, undefined)
+  }
+}
+
+function orderByLayout(config: ProjectConfig, tab: string, layout: BoardLayout): void {
   const byPath = new Map((config.files ?? []).map((f) => [f.path, f]))
   const sepById = new Map((config.separators ?? []).map((s) => [s.id, s]))
   const placed = new Set<string>()
@@ -287,6 +319,9 @@ export function normalizeBoardIndexes(config: ProjectConfig): void {
     for (const key of Object.keys(f.tabIndexes)) {
       if (!f.tabs.includes(key)) delete f.tabIndexes[key]
     }
+    for (const key of Object.keys(f.tabSpots ?? {})) {
+      if (!f.tabs.includes(key)) setSoundSpotOnTab(f, key, undefined)
+    }
   }
 
   for (const tab of boardTabNames(config)) {
@@ -322,6 +357,7 @@ export function removeTabFrom(config: ProjectConfig, name: string): void {
   for (const f of config.files ?? []) {
     if (f.tabs?.includes(name)) f.tabs = f.tabs.filter((t) => t !== name)
     if (f.tabIndexes && name in f.tabIndexes) delete f.tabIndexes[name]
+    setSoundSpotOnTab(f, name, undefined)
   }
 }
 
@@ -343,6 +379,11 @@ export function renameTabIn(config: ProjectConfig, oldName: string, newName: str
     if (f.tabIndexes && oldName in f.tabIndexes) {
       f.tabIndexes[trimmed] = f.tabIndexes[oldName] ?? 0
       delete f.tabIndexes[oldName]
+    }
+    const spot = f.tabSpots?.[oldName]
+    if (spot) {
+      setSoundSpotOnTab(f, oldName, undefined)
+      setSoundSpotOnTab(f, trimmed, spot)
     }
   }
   for (const s of config.separators ?? []) {

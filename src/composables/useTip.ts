@@ -201,6 +201,14 @@ export function useTip(root: Ref<HTMLElement | null>, tip: Ref<HTMLElement | nul
     }
   })
 
+  // A button that changes what it does gets another text while its tip shows.
+  watch([open, tip], ([isOpen, el], _, onCleanup) => {
+    if (!isOpen || !el) return
+    const sizes = new ResizeObserver(place)
+    sizes.observe(el)
+    onCleanup(() => sizes.disconnect())
+  }, { flush: 'post' })
+
   onBeforeUnmount(hide)
 
   return {

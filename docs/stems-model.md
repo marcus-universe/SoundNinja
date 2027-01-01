@@ -37,7 +37,17 @@ Direct file: `bs_roformer_ep317_sdr12.9755_quantized_uint8.onnx`
    The stem engine loads ONNX Runtime **dynamically** (`ort` `load-dynamic`), so older VS 2022 toolsets can link the app. The library is packed into the app, see [development.md](./development.md#onnx-runtime). A working MSVC + Windows SDK is still required to build.
 
 3. **Memory**  
-   The model works on 8 seconds at a time and takes 8.1 GB at its peak (measured in December 2026 with ONNX Runtime 1.24), however long the recording is. When less than `MEMORY_NEEDED` (`roformer/mod.rs`) is free, `split_session` fails with `STEMS_LOW_MEMORY` before it loads the model and the Record Editor asks what to do, because the system may end an app that takes more than there is. The model leaves memory when a separation is over.
+   The model works on the recording block by block. How much it takes depends on the length of a block, not on the recording:
+
+   | Block | Memory at its peak | Quality (vocals SDR of one test clip) |
+   | --- | --- | --- |
+   | 8 s (801 frames, what the model was made for) | 8.5 GB | 10.2 dB |
+   | 4 s (401 frames) | 4.2 GB | 9.9 dB |
+   | 2 s (201 frames) | 2.3 GB | 9.5 dB |
+
+   Measured in December 2026 and January 2027 with ONNX Runtime 1.24. The time for a second of audio is about the same for all three. `pick_block` (`roformer/mod.rs`) takes the longest block that leaves half of the free memory to everything else, or else the shortest one. When there is not even enough for that, `split_session` fails with `STEMS_LOW_MEMORY` before it loads the model and the Record Editor asks what to do, because the system may end an app that takes more than there is. The model leaves memory when a separation is over.
+
+   The file holds the block length in fixed shapes. `roformer/shorten.rs` changes them in memory after the checksum was verified; the file stays as it is.
 
 4. **Disk space & network**  
    First download is ~158 MB. Keep a stable connection.
@@ -66,9 +76,9 @@ On first launch (deb, AppImage, AUR, DMG), if the model is missing, the same dow
 
 1. Open **Record Editor** from the player bar.
 2. Record or load a session.
-3. Click **Stems** → **Keep Vocals** or **Keep Music**.
+3. Click **Stems** → **Keep vocals** or **Keep music**.
 4. If the model is missing (and the button is visible), confirm the download dialog.
-5. Separation runs after the model is ready.
+5. Separation runs after the model is ready. A bar shows how far it is and about how long the rest takes, **Cancel** stops it. The recording changes only when it is through.
 
 ### Cache location
 

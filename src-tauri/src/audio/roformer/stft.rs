@@ -35,7 +35,7 @@ impl StftEngine {
     }
 
     /// STFT of one mono channel. Returns complex frames: `frames * FREQ_BINS`.
-    pub fn stft_mono(&self, samples: &[f32]) -> Vec<Complex<f32>> {
+    pub fn stft_mono(&self, samples: &[f32]) -> Result<Vec<Complex<f32>>, String> {
         let pad = N_FFT / 2;
         let mut padded = Vec::with_capacity(samples.len() + 2 * pad);
         // Reflect pad (torch center=True).
@@ -58,14 +58,18 @@ impl StftEngine {
             }
             self.forward
                 .process(&mut input, &mut spectrum)
-                .expect("rfft forward");
+                .map_err(|e| e.to_string())?;
             out.extend_from_slice(&spectrum);
         }
-        out
+        Ok(out)
     }
 
     /// Inverse STFT with overlap-add + window envelope normalisation.
-    pub fn istft_mono(&self, spectrum: &[Complex<f32>], out_len: usize) -> Vec<f32> {
+    pub fn istft_mono(
+        &self,
+        spectrum: &[Complex<f32>],
+        out_len: usize,
+    ) -> Result<Vec<f32>, String> {
         let n_frames = spectrum.len() / FREQ_BINS;
         let pad = N_FFT / 2;
         let full_len = (n_frames.saturating_sub(1)) * HOP_LENGTH + N_FFT;
@@ -78,9 +82,14 @@ impl StftEngine {
         for frame in 0..n_frames {
             let src = &spectrum[frame * FREQ_BINS..(frame + 1) * FREQ_BINS];
             spec_buf.copy_from_slice(src);
+            // The lowest and the highest frequency of a real signal have no
+            // imaginary part, but the mask turns their phase like any other.
+            // torch.istft ignores what is left there, realfft refuses it.
+            spec_buf[0].im = 0.0;
+            spec_buf[FREQ_BINS - 1].im = 0.0;
             self.inverse
                 .process(&mut spec_buf, &mut time_buf)
-                .expect("irfft inverse");
+                .map_err(|e| e.to_string())?;
             // realfft inverse is unnormalized (sum of forward*inverse = N).
             let scale = 1.0 / N_FFT as f32;
             let start = frame * HOP_LENGTH;
@@ -103,7 +112,7 @@ impl StftEngine {
         if end > pad {
             out[..end - pad].copy_from_slice(&acc[pad..end]);
         }
-        out
+        Ok(out)
     }
 }
 
@@ -153,55 +162,31 @@ pub fn pack_stereo_input(
     (input, stft_repr)
 }
 
-/// Apply complex mask to stored STFT and return per-channel spectrograms.
-///
-/// `mask` is flat `[n_stems, f_merged, T, 2]` or `[f_merged, T, 2]` (stem dim squeezed).
-/// Returns (left_complex_frames, right_complex_frames) each `T * FREQ_BINS`.
+/// Applies the complex mask to the stored STFT, both as flat
+/// `[f_merged, T, 2]`. Returns the spectrograms of the left and the right
+/// channel, each `T * FREQ_BINS`.
 pub fn apply_mask(
     stft_repr: &[f32],
     mask: &[f32],
     n_frames: usize,
-    mask_has_stem_dim: bool,
 ) -> (Vec<Complex<f32>>, Vec<Complex<f32>>) {
-    let f_merged = FREQ_BINS * 2;
-    let mut left = vec![Complex::new(0.0, 0.0); n_frames * FREQ_BINS];
-    let mut right = vec![Complex::new(0.0, 0.0); n_frames * FREQ_BINS];
-
-    // Mask layout after typical export: [1, 1, f_merged, T, 2] or [1, f_merged, T, 2]
-    // We accept flat data matching f_merged * T * 2 (stem 0).
-    let mask_elems = f_merged * n_frames * 2;
-    let mask_offset = if mask_has_stem_dim && mask.len() >= mask_elems * 2 {
-        // [stems, f, t, 2] — use stem 0; if longer than one stem, skip nothing extra
-        0
-    } else {
-        0
-    };
-    let mask = &mask[mask_offset..mask_offset + mask_elems.min(mask.len())];
-
-    for t in 0..n_frames {
-        for f in 0..FREQ_BINS {
-            let i_l = f * 2;
-            let i_r = f * 2 + 1;
-            let s_base_l = (i_l * n_frames + t) * 2;
-            let s_base_r = (i_r * n_frames + t) * 2;
-            let m_base_l = (i_l * n_frames + t) * 2;
-            let m_base_r = (i_r * n_frames + t) * 2;
-
-            // Right channel sits `n_frames` bins past the left. Checking only
-            // the left pair still panics when the mask or STFT is short.
-            if s_base_r + 1 >= stft_repr.len() || m_base_r + 1 >= mask.len() {
-                continue;
-            }
-            let sr = Complex::new(stft_repr[s_base_l], stft_repr[s_base_l + 1]);
-            let mr = Complex::new(mask[m_base_l], mask[m_base_l + 1]);
-            let si = Complex::new(stft_repr[s_base_r], stft_repr[s_base_r + 1]);
-            let mi = Complex::new(mask[m_base_r], mask[m_base_r + 1]);
-            let ol = sr * mr;
-            let or = si * mi;
-            left[t * FREQ_BINS + f] = ol;
-            right[t * FREQ_BINS + f] = or;
+    let mut planes = [(); 2].map(|()| vec![Complex::new(0.0, 0.0); n_frames * FREQ_BINS]);
+    let rows = stft_repr
+        .chunks_exact(n_frames * 2)
+        .zip(mask.chunks_exact(n_frames * 2));
+    // Row `f * 2 + s` holds frequency `f` of channel `s` over time.
+    for (row, (spectrum, mask)) in rows.enumerate() {
+        let plane = &mut planes[row % 2];
+        let pairs = spectrum
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(mask.as_chunks::<2>().0);
+        for (t, (s, m)) in pairs.enumerate() {
+            plane[t * FREQ_BINS + row / 2] = Complex::new(s[0], s[1]) * Complex::new(m[0], m[1]);
         }
     }
+    let [left, right] = planes;
     (left, right)
 }
 
@@ -215,7 +200,7 @@ fn hann_periodic(len: usize) -> Vec<f32> {
 /// Numpy/torch `reflect` index. Edge sample is not repeated.
 /// `2 * (n - 1) - k` on a `usize` underflows once `pad >= n`, which is every
 /// clip shorter than `N_FFT / 2` (1024 samples).
-fn reflect_index(idx: isize, n: usize) -> usize {
+pub fn reflect_index(idx: isize, n: usize) -> usize {
     if n <= 1 {
         return 0;
     }
@@ -290,9 +275,9 @@ mod tests {
         for (i, s) in mono.iter_mut().enumerate() {
             *s = (2.0 * PI * 440.0 * i as f32 / sr as f32).sin() * 0.5;
         }
-        let spec = eng.stft_mono(&mono);
+        let spec = eng.stft_mono(&mono).unwrap();
         assert_eq!(spec.len() / FREQ_BINS, 801);
-        let out = eng.istft_mono(&spec, n);
+        let out = eng.istft_mono(&spec, n).unwrap();
         // Center region should reconstruct; edges of long clips are softer.
         let mid = n / 2;
         let err: f32 = (0..1000)
@@ -300,5 +285,34 @@ mod tests {
             .sum::<f32>()
             / 1000.0;
         assert!(err < 0.05, "mean abs err {err}");
+    }
+
+    #[test]
+    fn a_mask_that_turns_the_phase_of_every_frequency_can_be_undone() {
+        let eng = StftEngine::new();
+        let samples: Vec<f32> = (0..HOP_LENGTH * 20)
+            .map(|i| 0.3 + (i as f32 * 0.05).sin() * 0.5)
+            .collect();
+        let mut spec = eng.stft_mono(&samples).unwrap();
+        for bin in &mut spec {
+            *bin *= Complex::new(0.6, 0.8);
+        }
+        let out = eng.istft_mono(&spec, samples.len()).unwrap();
+        assert!(out.iter().all(|s| s.is_finite()));
+        assert!(out.iter().any(|s| s.abs() > 0.1));
+    }
+
+    #[test]
+    fn a_mask_of_ones_gives_back_both_channels() {
+        let frames = 3;
+        let channel = |offset: f32| -> Vec<Complex<f32>> {
+            (0..frames * FREQ_BINS)
+                .map(|i| Complex::new(i as f32 + offset, -(i as f32)))
+                .collect()
+        };
+        let (left, right) = (channel(0.0), channel(0.5));
+        let (_, stft_repr) = pack_stereo_input(&left, &right, frames);
+        let mask = [1.0, 0.0].repeat(FREQ_BINS * 2 * frames);
+        assert_eq!(apply_mask(&stft_repr, &mask, frames), (left, right));
     }
 }
