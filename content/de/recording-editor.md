@@ -38,10 +38,17 @@ Der Aufnahme-Button nutzt das hier gewählte Gerät.
 
 ## Stem-Trennung (optional)
 
-Offizielle Windows-, macOS- und Linux-Release-Builds enthalten das **Stems**-Feature. Der Aufnahme-Editor kann **Gesang** oder **Musik** mit BS-RoFormer behalten.
+Offizielle Windows-, macOS- und Linux-Release-Builds enthalten das **Stems**-Feature. Der Aufnahme-Editor kann **Gesang** oder **Musik** behalten. Dafür gibt es zwei Modelle, zwischen denen du im Menü **Stems** und in den Einstellungen wechselst:
 
-Öffne **Stems** und wähle, was bleiben soll. Ein Balken zeigt den Fortschritt und die ungefähre Restzeit, **Abbrechen** hält an. Nötig sind etwa 2,5 GB freier Arbeitsspeicher; ist viel frei, nutzt die App mehr für ein besseres Ergebnis.
+| Modell | Gut für | Größe |
+| --- | --- | --- |
+| **BS-RoFormer** | Beste Qualität. Dauert länger, braucht 3 bis 9 GB freien Arbeitsspeicher. | 166 MB |
+| **Demucs v4** | Viel schneller, auch auf schwachen Computern. Nur für nicht kommerzielle Nutzung (CC BY-NC). | 169 MB |
 
-Das Modell ist etwa 158 MB und **nicht** im Installer. Download unter **Einstellungen → Leistung & Speicher → Stem-Trennung** oder über den Erststart-Hinweis. Der Windows-Installer kann den Download beim ersten Start anbieten.
+Öffne **Stems** und wähle, was bleiben soll. Ein Balken zeigt den Fortschritt und die ungefähre Restzeit, **Abbrechen** hält an. Kurze Clips dauern Sekunden.
+
+Die Modelle sind **nicht** Teil von Sound Ninja. Lade sie unter **Einstellungen → Leistung & Speicher → Stem-Trennung**, über den Erststart-Hinweis oder hake sie im Windows-Installer an.
+
+Dort stellst du auch ein, was rechnet: **Automatisch** probiert bei der ersten Trennung deine Grafikkarte aus und nutzt sie, wenn sie richtig rechnet und schneller ist als der Prozessor. Auch die Zahl der Prozessor-Threads lässt sich festlegen. Macs mit Intel-Prozessor rechnen immer auf dem Prozessor.
 
 Eigene Source-Builds brauchen extra Flags (`tauri:serve:stems` / `tauri:build:stems`).

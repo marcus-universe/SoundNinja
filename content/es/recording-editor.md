@@ -38,10 +38,17 @@ El botón Grabar usa el dispositivo que eliges aquí.
 
 ## Separación de stems (opcional)
 
-Las builds oficiales de Windows, macOS y Linux incluyen la función **stems**. El Record Editor puede conservar **voces** o **música** con BS-RoFormer.
+Las builds oficiales de Windows, macOS y Linux incluyen la función **stems**. El Record Editor puede conservar **voces** o **música**. Hay dos modelos para ello, y puedes cambiar entre ellos en el menú **Stems** y en los ajustes:
 
-Abre **Stems** y elige qué conservar. Una barra muestra el progreso y el tiempo restante aproximado, y **Cancelar** lo detiene. Necesita unos 2,5 GB de memoria libre y usa más, con mejor resultado, cuando hay de sobra.
+| Modelo | Ideal para | Tamaño |
+| --- | --- | --- |
+| **BS-RoFormer** | La mejor calidad. Tarda más y necesita de 3 a 9 GB de memoria libre. | 166 MB |
+| **Demucs v4** | Mucho más rápido, también en equipos poco potentes. Solo para uso no comercial (CC BY-NC). | 169 MB |
 
-El modelo pesa unos 158 MB y **no** viene en el instalador. Descárgalo desde **Ajustes → Rendimiento y almacenamiento → Separación de stems**, o acepta el aviso del primer arranque. El instalador de Windows también puede ofrecer descargar el modelo al primer inicio.
+Abre **Stems** y elige qué conservar. Una barra muestra el progreso y el tiempo restante aproximado, y **Cancelar** lo detiene. Los clips cortos tardan segundos.
+
+Los modelos **no** forman parte de Sound Ninja. Descárgalos en **Ajustes → Rendimiento y almacenamiento → Separación de stems**, acepta el aviso del primer arranque o márcalos en el instalador de Windows.
+
+En esos mismos ajustes eliges qué hace el cálculo: **Automático** prueba tu tarjeta gráfica en la primera separación y la usa si calcula bien y es más rápida que el procesador. También puedes fijar el número de hilos del procesador. Los Mac con procesador Intel usan siempre el procesador.
 
 Las builds personalizadas desde código necesitan un flag extra (`tauri:serve:stems` / `tauri:build:stems`).

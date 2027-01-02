@@ -38,10 +38,12 @@ main() {
   say ""
   say "Optional AI models"
   say "They run on this computer, nothing is sent anywhere. You can add or"
-  say "remove them later in the settings of Sound Ninja. All are MIT licensed."
-  offer stems "Split songs into vocals, drums, bass and more: BS-RoFormer" 166 \
+  say "remove them later in the settings of Sound Ninja."
+  offer bs-roformer "Separate vocals and music, best quality: BS-RoFormer" 166 \
     "https://huggingface.co/xycld/BS-RoFormer-ONNX" \
     "bs_roformer/bs_roformer_ep317_sdr12.9755_quantized_uint8.onnx"
+  offer demucs "Separate vocals and music, much faster: Demucs v4, non-commercial use only" 169 \
+    "https://huggingface.co/HRSadeghi/demucs-onnx" "demucs/htdemucs_ft_3.onnx"
   if can_hear; then
     # Recommended is what the app recommends: what heard the names of sounds
     # best in this language, and fast.

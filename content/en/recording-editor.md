@@ -38,10 +38,17 @@ The Record button uses the device you pick here.
 
 ## Stem separation (optional)
 
-Official Windows, macOS, and Linux release builds ship the **stems** feature. The Record Editor can keep **vocals** or **music** using BS-RoFormer.
+Official Windows, macOS, and Linux release builds ship the **stems** feature. The Record Editor can keep **vocals** or **music**. Two models can do it, and you can switch between them in the **Stems** menu and in the settings:
 
-Open **Stems** and choose what to keep. A bar shows how far it is and about how long the rest takes, **Cancel** stops it. It needs about 2.5 GB of free memory and uses more for better results when there is plenty.
+| Model | Good for | Size |
+| --- | --- | --- |
+| **BS-RoFormer** | Best quality. Takes longer, needs 3 to 9 GB of free memory. | 166 MB |
+| **Demucs v4** | Much faster, also on weak computers. Non-commercial use only (CC BY-NC). | 169 MB |
 
-The model is about 158 MB and is **not** bundled with the installer. Download it from **Settings → Performance & storage → Stem separation**, or accept the first-run prompt. The Windows installer can also offer to download the model on first launch.
+Open **Stems** and choose what to keep. A bar shows how far it is and about how long the rest takes, **Cancel** stops it. Short clips take seconds.
+
+The models are **not** part of Sound Ninja. Download them in **Settings → Performance & storage → Stem separation**, accept the first-run prompt, or tick them in the Windows installer.
+
+Under the same settings you choose what computes: **Automatic** tries your graphics card on the first separation and uses it when it is right and faster than the processor. You can also set the number of processor threads. Macs with an Intel processor always use the processor.
 
 Custom source builds need an extra flag (`tauri:serve:stems` / `tauri:build:stems`).

@@ -38,10 +38,17 @@ Le bouton Enregistrer utilise le périphérique choisi ici.
 
 ## Séparation de stems (optionnel)
 
-Les builds officiels Windows, macOS et Linux livrent la fonction **stems**. Le Record Editor peut garder les **voix** ou la **musique** avec BS-RoFormer.
+Les builds officiels Windows, macOS et Linux livrent la fonction **stems**. Le Record Editor peut garder les **voix** ou la **musique**. Deux modèles savent le faire, et tu passes de l’un à l’autre dans le menu **Stems** et dans les paramètres :
 
-Ouvre **Stems** et choisis ce qu’il faut garder. Une barre montre l’avancement et le temps restant approximatif, **Annuler** arrête tout. Il faut environ 2,5 Go de mémoire libre ; s’il y en a beaucoup, l’app en utilise plus pour un meilleur résultat.
+| Modèle | Idéal pour | Taille |
+| --- | --- | --- |
+| **BS-RoFormer** | La meilleure qualité. Plus lent, demande 3 à 9 Go de mémoire libre. | 166 Mo |
+| **Demucs v4** | Bien plus rapide, même sur les ordinateurs peu puissants. Usage non commercial uniquement (CC BY-NC). | 169 Mo |
 
-Le modèle fait environ 158 MB et n’est **pas** inclus dans l’installateur. Télécharge-le depuis **Paramètres → Performances et stockage → Séparation de stems**, ou accepte l’invite au premier lancement. L’installateur Windows peut aussi proposer de télécharger le modèle au premier démarrage.
+Ouvre **Stems** et choisis ce qu’il faut garder. Une barre montre l’avancement et le temps restant approximatif, **Annuler** arrête tout. Les clips courts prennent quelques secondes.
+
+Les modèles ne font **pas** partie de Sound Ninja. Télécharge-les dans **Paramètres → Performances et stockage → Séparation de stems**, accepte l’invite au premier lancement, ou coche-les dans l’installateur Windows.
+
+Ces mêmes paramètres règlent ce qui calcule : **Automatique** essaie ta carte graphique à la première séparation et l’utilise si elle calcule juste et plus vite que le processeur. Tu peux aussi fixer le nombre de threads du processeur. Les Mac à processeur Intel utilisent toujours le processeur.
 
 Les builds source custom ont besoin d’un flag extra (`tauri:serve:stems` / `tauri:build:stems`).
