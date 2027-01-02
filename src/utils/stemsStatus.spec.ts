@@ -8,6 +8,8 @@ describe('stemsStatusLine', () => {
     expect(stemsStatusLine(event('download', 12, 'Downloading BS-RoFormer model…'))).toEqual({ key: 'recordEditor.stemsDownloading' })
     expect(stemsStatusLine(event('load', 0, 'Loading ONNX model…'))).toEqual({ key: 'recordEditor.stemsLoading' })
     expect(stemsStatusLine(event('infer', 40, 'Separating… 2/5'))).toEqual({ key: 'recordEditor.stemsPreparing' })
+    expect(stemsStatusLine({ ...event('infer', 40), onCard: true })).toEqual({ key: 'recordEditor.stemsOnCard' })
+    expect(stemsStatusLine(event('check', 0, 'Trying the graphics card…'))).toEqual({ key: 'recordEditor.stemsTryingCard' })
   })
 
   it('says nothing when a step is over', () => {

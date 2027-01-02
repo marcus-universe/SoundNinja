@@ -128,8 +128,9 @@ Early development — not tested on every distro. Please report any issues you e
 ## Credits
 
 - [lucidrains/BS-RoFormer](https://github.com/lucidrains/BS-RoFormer) — Band-Split RoPE Transformer, the architecture powering Sound Ninja's AI stem separation in the Record Editor. MIT licensed.
-- Weights trained by viperx; ONNX export tooling by [ZFTurbo/MSS_ONNX_TensorRT](https://github.com/ZFTurbo/MSS_ONNX_TensorRT).
-- [Moonshine](https://github.com/moonshine-ai/moonshine) and [OpenAI Whisper](https://github.com/openai/whisper) through [whisper.cpp](https://github.com/ggml-org/whisper.cpp) — speech recognition for voice search. [ONNX Runtime](https://github.com/microsoft/onnxruntime) runs Moonshine and the stem separation. All MIT licensed.
+- [Demucs](https://github.com/adefossez/demucs) by Meta and Alexandre Défossez, the faster model for stem separation. Code MIT licensed, weights for non-commercial use; ONNX export by [HRSadeghi](https://huggingface.co/HRSadeghi/demucs-onnx).
+- BS-RoFormer weights trained by viperx; ONNX export tooling by [ZFTurbo/MSS_ONNX_TensorRT](https://github.com/ZFTurbo/MSS_ONNX_TensorRT).
+- [Moonshine](https://github.com/moonshine-ai/moonshine) and [OpenAI Whisper](https://github.com/openai/whisper) through [whisper.cpp](https://github.com/ggml-org/whisper.cpp) — speech recognition for voice search. [ONNX Runtime](https://github.com/microsoft/onnxruntime) runs Moonshine and the stem separation, its WebGPU add-on computes on the graphics card. All MIT licensed.
 - Theme colours: [Catppuccin](https://catppuccin.com), [Rosé Pine](https://rosepinetheme.com), [Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme), MIT licensed.
 - Fonts, through [Fontsource](https://fontsource.org): Nunito, Quicksand, DM Sans, Space Grotesk, Exo 2, Oxanium, Saira Semi Condensed, IBM Plex Mono, IBM Plex Sans, Source Sans 3, Fira Sans, Outfit, Inter, Titillium Web. SIL Open Font License 1.1.
 - [KLIPY](https://klipy.com) — online GIF search (your own API key).

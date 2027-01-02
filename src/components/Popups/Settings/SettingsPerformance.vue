@@ -71,26 +71,7 @@
         </SettingRow>
       </SettingsSection>
 
-      <SettingsSection v-if="!isRemote" sub="stems" :title="$t('settings.performance.stems')" heading="search">
-        <SettingRow :label="$t('settings.performance.stemsModel')" :hint="stemsModelHint" layout="stacked">
-          <div v-if="stemsDownloading" class="stems-progress">
-            <UIProgress :value="stemsPct" :label="$t('recordEditor.stemsDownloading')" />
-            <span class="settings-hint">{{ $t('recordEditor.stemsDownloading') }} {{ stemsPct }}%</span>
-          </div>
-          <div class="settings-row">
-            <button
-              v-if="stemsAvailable && !stemsModelReady"
-              type="button"
-              class="settings-btn settings-btn--nowrap"
-              @click="stemsDownloading ? onCancelStemsModel() : onInstallStemsModel()"
-            >
-              {{ stemsDownloading ? $t('settings.performance.stemsCancel') : $t('settings.performance.stemsInstall') }}
-            </button>
-            <span v-else-if="stemsModelReady" class="settings-hint">{{ $t('settings.performance.stemsInstalled') }}</span>
-            <span v-else class="settings-hint">{{ $t('settings.performance.stemsUnavailable') }}</span>
-          </div>
-        </SettingRow>
-      </SettingsSection>
+      <SettingsStems v-if="!isRemote" />
 
       <SettingsSpeech v-if="!isRemote" />
     </SettingsSubtabs>
@@ -99,7 +80,6 @@
 
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { clearGifsnapCache } from '~/utils/gifsnap'
 import { isRemote } from '~/utils/runtime'
 
@@ -112,71 +92,6 @@ const cacheMaxSizeMib = ref(256)
 const cacheMaxEntryMib = ref(128)
 const preloadGifs = projectSetting('preloadGifs', offUnlessOn)
 const cacheStatsText = ref('')
-const stemsAvailable = ref(false)
-const stemsModelReady = ref(false)
-const stemsModelLabel = ref('BS-RoFormer')
-const stemsModelSize = ref('~158 MB')
-const stemsDownloading = ref(false)
-const stemsDownloadPct = ref<number | null>(null)
-let unlistenStemsPct: UnlistenFn | null = null
-
-const stemsPct = computed(() => Math.max(0, Math.min(100, Math.round(stemsDownloadPct.value ?? 0))))
-
-const stemsModelHint = computed(() => {
-  if (!stemsAvailable.value) return t('settings.performance.stemsUnavailableHint')
-  if (stemsModelReady.value) {
-    return t('settings.performance.stemsInstalledHint', {
-      model: stemsModelLabel.value,
-      size: stemsModelSize.value,
-    })
-  }
-  return t('settings.performance.stemsInstallHint', {
-    model: stemsModelLabel.value,
-    size: stemsModelSize.value,
-  })
-})
-
-async function refreshStemsStatus() {
-  try {
-    const s = await invoke<{
-      available: boolean
-      modelReady: boolean
-      modelLabel: string
-      modelSizeHint: string
-    }>('get_stems_status')
-    stemsAvailable.value = !!s.available
-    stemsModelReady.value = !!s.modelReady
-    stemsModelLabel.value = s.modelLabel || 'BS-RoFormer'
-    stemsModelSize.value = s.modelSizeHint || '~158 MB'
-  } catch {
-    stemsAvailable.value = false
-    stemsModelReady.value = false
-  }
-}
-
-async function onInstallStemsModel() {
-  if (!stemsAvailable.value || stemsDownloading.value) return
-  stemsDownloading.value = true
-  stemsDownloadPct.value = 0
-  try {
-    await invoke('ensure_stems_model')
-    await refreshStemsStatus()
-  } catch (e) {
-    const msg = String(e ?? '')
-    if (!msg.toLowerCase().includes('cancel')) console.error(e)
-  } finally {
-    stemsDownloading.value = false
-    stemsDownloadPct.value = null
-  }
-}
-
-async function onCancelStemsModel() {
-  try {
-    await invoke('cancel_stems_model_download')
-  } catch (e) {
-    console.error(e)
-  }
-}
 
 async function refreshCacheStats() {
   try {
@@ -232,7 +147,6 @@ async function syncFromStore() {
     })
   } catch { /* not critical */ }
   await refreshCacheStats()
-  await refreshStemsStatus()
 }
 
 watch(() => appStore.activeOverlay, async (val) => {
@@ -252,15 +166,5 @@ watch(
   },
 )
 
-onMounted(async () => {
-  await syncFromStore()
-  unlistenStemsPct = await listen<number>('stems_model_progress', (e) => {
-    if (!stemsDownloading.value) return
-    stemsDownloadPct.value = Number(e.payload) || 0
-  })
-})
-
-onBeforeUnmount(() => {
-  if (unlistenStemsPct) unlistenStemsPct()
-})
+onMounted(syncFromStore)
 </script>

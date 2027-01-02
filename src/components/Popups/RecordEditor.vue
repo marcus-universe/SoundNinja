@@ -200,6 +200,7 @@ const session = useEditSession()
 const player = useSessionPlayer(session, selection)
 const recorder = useTakeRecorder(() => { if (!busy.value) void stopRecord() })
 const stems = useStemsWork()
+const stemsModels = useStemsModels()
 const list = useClipList()
 
 const busy = ref(false)
@@ -297,12 +298,22 @@ async function cut() {
   if (!problem.value) await player.seek(gone.start)
 }
 
-async function separate(mode: string | null, options: { download: boolean; ignoreMemory: boolean }) {
+async function separate(mode: string | null, { download, ignoreMemory }: { download: string | null; ignoreMemory: boolean }) {
   if (mode && !session.id.value) return
   const error = await locked(() => stems.follow(async () => {
-    if (options.download) await invoke('ensure_stems_model')
+    if (download) {
+      await invoke('ensure_stems_model', { model: download })
+      await appSettings.setStems('stemsModel', download)
+      await stemsModels.refresh()
+    }
     if (!mode) return
-    await session.edit('split_session', { mode, ignoreMemory: options.ignoreMemory, ...range() })
+    const options = {
+      model: stemsModels.chosen.value?.id,
+      device: appSettings.stemsDevice,
+      threads: appSettings.stemsThreads,
+      ignoreMemory,
+    }
+    await session.edit('split_session', { mode, options, ...range() })
     // What plays by now is the recording as it was.
     if (player.state.value !== 'stopped') await player.stop()
   }))

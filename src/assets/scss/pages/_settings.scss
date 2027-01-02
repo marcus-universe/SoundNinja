@@ -397,7 +397,7 @@
   }
 }
 
-.stems-progress {
+.download-progress {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -609,12 +609,12 @@
 }
 
 // ── Models for voice search ───────────────────────────────────────────────────
-.speech-models {
+.model-cards {
   display: grid;
   gap: 0.8rem;
 }
 
-.speech-model {
+.model-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -623,18 +623,18 @@
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-text, #{$white}) 6%, transparent);
 
-  &.is-off .speech-model__pick {
+  &.is-off .model-card__pick {
     cursor: default;
     opacity: 0.65;
   }
 
-  .stems-progress {
+  .download-progress {
     flex: 1 1 100%;
     order: 1;
   }
 }
 
-.speech-model__pick {
+.model-card__pick {
   display: flex;
   flex: 1 1 20rem;
   align-items: center;
@@ -651,13 +651,13 @@
   }
 }
 
-.speech-model__text {
+.model-card__text {
   display: grid;
   gap: 0.2rem;
   min-width: 0;
 }
 
-.speech-model__name {
+.model-card__name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -667,7 +667,7 @@
   font-size: var(--font-size-sm);
 }
 
-.speech-model__actions {
+.model-card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.8rem;

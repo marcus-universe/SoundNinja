@@ -99,6 +99,12 @@ check_onnxruntime() {
     exit 1
   fi
   ldd_native "$lib"
+  lib="${lib%/*}/libonnxruntime_providers_webgpu.so"
+  if [[ ! -f "$lib" ]]; then
+    echo "::error::package has no add-on for the graphics card"
+    exit 1
+  fi
+  ldd_native "$lib"
 }
 
 case "$KIND" in

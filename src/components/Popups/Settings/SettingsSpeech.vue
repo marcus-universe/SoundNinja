@@ -7,56 +7,24 @@
       keywords="Whisper Moonshine"
       layout="stacked"
     >
-      <div v-if="available" class="speech-models" role="radiogroup" :aria-labelledby="labelId" :aria-describedby="describedBy">
-        <div v-for="model in models" :key="model.id" class="speech-model" :class="{ 'is-off': !model.speaks }">
-          <label class="speech-model__pick">
-            <input
-              type="radio"
-              :name="`${uid}-model`"
-              :value="model.id"
-              :checked="model.id === chosen?.id"
-              :disabled="!model.speaks"
-              @change="appSettings.setSpeechModel(model.id)"
-            >
-            <span class="speech-model__text">
-              <span class="speech-model__name">
-                {{ model.label }}
-                <span v-if="model.recommended" class="setting-row__badge">{{ $t('settings.performance.speechRecommended') }}</span>
-              </span>
-              <span class="settings-hint">{{ describe(model) }}</span>
-            </span>
-          </label>
-          <div v-if="model.id === loading" class="stems-progress">
-            <UIProgress :value="percent" :label="$t('settings.performance.speechDownloading')" />
-            <span class="settings-hint">{{ $t('settings.performance.speechDownloading') }} {{ percent }}%</span>
-          </div>
-          <div class="speech-model__actions">
-            <button v-if="model.id === loading" type="button" class="settings-btn settings-btn--nowrap" @click="invoke('cancel_speech_model_download')">
-              {{ $t('settings.performance.stemsCancel') }}
-            </button>
-            <button
-              v-else-if="model.ready"
-              type="button"
-              class="settings-btn settings-btn--nowrap"
-              :aria-label="`${$t('settings.performance.speechRemove')}: ${model.label}`"
-              @click="drop(model.id)"
-            >{{ $t('settings.performance.speechRemove') }}</button>
-            <button
-              v-else-if="model.speaks"
-              type="button"
-              class="settings-btn settings-btn--nowrap"
-              :aria-label="`${$t('settings.performance.stemsInstall')}: ${model.label}`"
-              :disabled="!!loading"
-              @click="load(model.id)"
-            >{{ $t('settings.performance.stemsInstall') }}</button>
-            <button
-              type="button"
-              class="settings-btn settings-btn--nowrap"
-              :aria-label="`${$t('settings.performance.speechSource')}: ${model.label}`"
-              @click="invoke('open_external_url', { url: model.pageUrl })"
-            >{{ $t('settings.performance.speechSource') }}</button>
-          </div>
-        </div>
+      <div v-if="available" class="model-cards" role="radiogroup" :aria-labelledby="labelId" :aria-describedby="describedBy">
+        <ModelCard
+          v-for="model in models"
+          :key="model.id"
+          :model="model"
+          :name="`${uid}-model`"
+          :checked="model.id === chosen?.id"
+          :description="describe(model)"
+          :badge="model.recommended ? $t('settings.performance.modelRecommended') : ''"
+          :disabled="!model.speaks"
+          :loading="model.id === loading"
+          :percent="percent"
+          :busy="!!loading"
+          @pick="appSettings.setSpeechModel(model.id)"
+          @install="load(model.id)"
+          @cancel="invoke('cancel_speech_model_download')"
+          @remove="drop(model.id)"
+        />
       </div>
       <span v-else class="settings-hint">{{ $t('settings.performance.stemsUnavailable') }}</span>
       <p v-if="error" class="dialog-error" role="alert">{{ error }}</p>
@@ -107,7 +75,7 @@ async function load(id: string) {
     // Whoever downloads a model means to use it.
     if (await install(id)) await appSettings.setSpeechModel(id)
   } catch (e) {
-    error.value = t('settings.performance.speechFailed', { error: String(e) })
+    error.value = t('settings.performance.modelFailed', { error: String(e) })
   }
 }
 

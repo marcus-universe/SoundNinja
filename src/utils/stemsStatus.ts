@@ -21,6 +21,8 @@ export interface StemsProgress {
    */
   blockSeconds?: number
   secondsLeft?: number
+  /** The graphics card computes. */
+  onCard?: boolean
 }
 
 /**
@@ -35,7 +37,9 @@ export function stemsStatusLine(progress: StemsProgress): { key: string } | { te
     case 'load':
       return { key: 'recordEditor.stemsLoading' }
     case 'infer':
-      return { key: 'recordEditor.stemsPreparing' }
+      return { key: progress.onCard ? 'recordEditor.stemsOnCard' : 'recordEditor.stemsPreparing' }
+    case 'check':
+      return { key: 'recordEditor.stemsTryingCard' }
     case 'done':
       return null
     default: {

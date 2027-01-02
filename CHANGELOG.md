@@ -24,11 +24,13 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - 14 new themes: Catppuccin (Latte, Frappé, Macchiato, Mocha), Rosé Pine (also Moon and Dawn), Tokyo Night (also Storm and Light), Nightcall, Synthwave, Redline and Matrix.
 - Every theme has a font of its own, for the main window and the web UI. The fonts are part of the app. The Theme Creator can set the font of the interface too, offers the built-in fonts, and a theme loaded there brings its font along.
 - Themes are picked from cards that show a small board in the colours and the font of each theme, sorted by family, with a filter for dark and light ones. Theme files of your own have a card as well.
-- The Windows installer can download the AI models along with the app: stem separation, and Moonshine or Whisper for voice search. A page shows each with its size, its license and a link to where it comes from on Hugging Face. Nothing is ticked at the start, the download can be skipped, and the settings offer the same models later.
+- The Windows installer can download the AI models along with the app: BS-RoFormer or Demucs for stem separation, and Moonshine or Whisper for voice search. A page shows each with its size, its license and a link to where it comes from on Hugging Face. Nothing is ticked at the start, the download can be skipped, and the settings offer the same models later.
 - The install scripts for Linux ask at the end whether to download the AI models, with the size of each and a link to its page on Hugging Face. Enter downloads none.
 - The Record Editor puts clips into any tab and into any group of it, and makes a new tab or a new group for them on the way.
 - "Save as file…" in the Record Editor writes the recording, the selection or a clip of the list to a WAV file, without adding it to the board.
 - Full screen for the waveform in the Record Editor (F): it leaves only the waveform and its tools. Below the waveform the whole recording is shown in small; the marked part of it can be dragged.
+- A second model for stem separation: Demucs v4. It takes seconds where BS-RoFormer takes most of a minute, but separates a little less cleanly. Its weights are for non-commercial use only. The Stems menu of the Record Editor and the settings switch between the two.
+- Stem separation can compute on the graphics card, through Direct3D 12, Vulkan or Metal. The first separation with a model tries the card, and it is used only when it computes the same as the processor and is faster. Settings › Performance & storage › Stem separation chooses between automatic, graphics card and processor, shows what came out, and sets the number of processor threads. Not on Macs with an Intel processor.
 - The Record Editor shows how far a stem separation is and about how long the rest takes, and can stop it.
 - MIDI controllers. Settings › Controls › MIDI picks the device and binds keys, pads, knobs and faders to play / pause, stop all, repeat, volume and the tabs. "Set MIDI…" in a sound's right-click menu waits for the key or pad that is to play it. The bindings of sounds belong to the project. A controller that is plugged in later is picked up by itself.
 - "Find Duplicate Sounds…" in the File menu finds files with the same content and merges their buttons into one, which appears in all tabs and groups the others were in. In a folder project the extra copies go to its `.trash` folder and links take their place.
@@ -116,7 +118,8 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 - A global sound shortcut that could not be registered (taken by another program) kept the ones after it from working.
 - Stem separation closed the whole app on computers without ONNX Runtime, a library the packages did not bring along. It is part of the app now.
 - Stem separation closed the whole app after the first seconds of almost every recording.
-- Stem separation adapts to the memory that is free: about 2.5 GB are enough now, up to 8.8 GB are used when there is plenty. With less than that, the app says so before it starts and asks whether to go on. Afterwards it gives all of that memory back, which it used to keep until the app was closed.
+- Stem separation with BS-RoFormer is two to six times as fast on the processor. A clip of 2 seconds takes about 9 seconds instead of 52 on a laptop with 8 cores, and its quality does not suffer.
+- Stem separation adapts to the memory that is free: about 2.5 GB are enough for BS-RoFormer now, up to 8.8 GB are used when there is plenty. With less than that, the app says so before it starts and asks whether to go on. Afterwards it gives all of that memory back, which it used to keep until the app was closed.
 - Every time a recording was played in the Record Editor, a copy of it stayed on the disk.
 - The playhead of the Record Editor jumped to the start when a sound on the board ended.
 - A tooltip whose text changed while it was open could run out of the window.

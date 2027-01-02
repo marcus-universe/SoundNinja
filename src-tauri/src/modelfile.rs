@@ -1,7 +1,7 @@
 //! Models the user downloads: fetched once into the app data folder, checked
 //! against the checksum of the published file, checked again when loaded.
 //!
-//! No model is part of the app. Used by stem separation (`audio::roformer`)
+//! No model is part of the app. Used by stem separation (`audio::stems`)
 //! and speech input (`speech`).
 
 use sha2::{Digest, Sha256};

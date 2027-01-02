@@ -13,6 +13,7 @@
 //! for: percent, or `done`, `failed`, `cancelled`. Creating a file of the same
 //! name plus `.cancel` ends the downloads.
 
+use crate::audio::stems::models::Model;
 use crate::modelfile::{self, ModelFile};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -21,8 +22,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const FLAG: &str = "--install-models";
-/// The model for stem separation, among the ids of the speech models.
-const STEMS: &str = "stems";
 
 type Files = Vec<(&'static ModelFile, PathBuf)>;
 
@@ -62,15 +61,12 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Option<Result<Request, Str
 /// The files of a model, none when this build, computer or language has no
 /// use for it.
 fn files_of(id: &str, models: &Path, locale: &str) -> Files {
-    if id == STEMS {
-        #[cfg(feature = "stems")]
-        {
-            use crate::audio::roformer;
-            let path = models.join(roformer::FOLDER).join(roformer::MODEL_FILENAME);
-            return vec![(&roformer::MODEL, path)];
-        }
-        #[cfg(not(feature = "stems"))]
-        return Vec::new();
+    if let Some(model) = Model::from_id(id) {
+        return if cfg!(feature = "stems") {
+            vec![(model.file(), model.path(models))]
+        } else {
+            Vec::new()
+        };
     }
     if !crate::speech::available() {
         return Vec::new();
@@ -182,12 +178,12 @@ mod tests {
             "C:\\a b",
             "de",
             "st.txt",
-            "stems,,whisper-base",
+            "demucs,,whisper-base",
         ]));
         let request = request.unwrap().unwrap();
         assert_eq!(request.models, PathBuf::from("C:\\a b"));
         assert_eq!(request.locale, "de");
-        assert_eq!(request.ids, ["stems", "whisper-base"]);
+        assert_eq!(request.ids, ["demucs", "whisper-base"]);
     }
 
     /// Files of the right size count as installed, so nothing is downloaded.
@@ -228,12 +224,14 @@ mod tests {
                 }
             }
         }
-        #[cfg(feature = "stems")]
-        {
-            use crate::audio::roformer;
-            let size = (roformer::MODEL.bytes as f64 / 1e6).round();
-            assert!(installer().contains(&format!("!define STEMS_SIZE {size}\n")));
-            assert!(installer().contains(roformer::MODEL_FILENAME));
+        for (model, name) in Model::ALL.into_iter().zip(["ROFORMER_SIZE", "DEMUCS_SIZE"]) {
+            let size = (model.file().bytes as f64 / 1e6).round();
+            let line = format!("!define {name} {size}\n");
+            assert!(installer().contains(&line), "models.nsh lacks: {line}");
+            let file = model.path(Path::new(""));
+            let file = file.to_str().unwrap().replace('/', "\\");
+            assert!(installer().contains(&format!("\"{file}\"")), "{file}");
+            assert!(installer().contains(model.id()));
         }
     }
 
@@ -250,8 +248,7 @@ mod tests {
             Path::new("m"),
             "en",
         ));
-        #[cfg(feature = "stems")]
-        files.push((&crate::audio::roformer::MODEL, PathBuf::new()));
+        files.extend(Model::ALL.map(|model| (model.file(), PathBuf::new())));
         for (file, _) in files {
             let page = file.url.split("/resolve/").next().unwrap();
             let page = page.trim_start_matches("https://");

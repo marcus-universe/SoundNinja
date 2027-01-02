@@ -8,6 +8,7 @@ use super::whisper::Whisper;
 use super::{models_dir, CANCEL, STOP};
 use crate::audio::record::{self, Take};
 use crate::audio::resample::resample_mono;
+use crate::onnx::Runtime;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
@@ -25,14 +26,21 @@ enum Model {
 
 impl Model {
     /// `files` are the contents of the files of `kind`, in their order.
-    fn load(kind: Kind, files: &[Vec<u8>], language: &str) -> Result<Self, String> {
+    /// `runtime` is what Moonshine computes with; Whisper needs none.
+    fn load(
+        kind: Kind,
+        files: &[Vec<u8>],
+        language: &str,
+        runtime: Option<&Runtime>,
+    ) -> Result<Self, String> {
         let threads = threads_for(std::thread::available_parallelism().map_or(2, |n| n.get()));
         if kind == Kind::Whisper {
             let file = files.first().ok_or("The speech model is incomplete")?;
             return Whisper::load(file, threads).map(|model| Self::Whisper(Box::new(model)));
         }
         // More threads than this do not make it any faster.
-        Moonshine::load(files, language, threads.min(4))
+        let runtime = runtime.ok_or("ONNX Runtime is not loaded")?;
+        Moonshine::load(runtime, files, language, threads.min(4))
             .map(|model| Self::Moonshine(Box::new(model)))
     }
 
@@ -168,9 +176,10 @@ pub(super) fn listen(
     if !kind.is_ready(&dir, locale) {
         return Err("SPEECH_MODEL_MISSING".into());
     }
-    if kind != Kind::Whisper {
-        crate::onnx::ready(&app)?;
-    }
+    let runtime = match kind {
+        Kind::Whisper => None,
+        _ => Some(crate::onnx::ready(&app)?),
+    };
     let language = language_of(locale).to_string();
     let files = kind.installed(&dir, locale);
     let load = {
@@ -180,7 +189,7 @@ pub(super) fn listen(
                 .iter()
                 .map(|(file, path)| file.read_verified(path))
                 .collect::<Result<Vec<_>, _>>()?;
-            Model::load(kind, &files, &language)
+            Model::load(kind, &files, &language, runtime.as_ref())
         }
     };
 
@@ -617,9 +626,8 @@ mod tests {
     fn recordings_become_text() {
         let var = |name: &str| std::env::var(name).unwrap_or_default();
         let kind = Kind::from_id(&var("SPEECH_MODEL")).expect("SPEECH_MODEL");
-        if kind != Kind::Whisper {
-            crate::onnx::load(var("ORT_DYLIB_PATH").as_ref()).unwrap();
-        }
+        let runtime = (kind != Kind::Whisper)
+            .then(|| crate::onnx::load(var("ORT_DYLIB_PATH").as_ref()).unwrap());
         let list = std::fs::read_to_string(var("SPEECH_LIST")).unwrap();
         let rows: Vec<Vec<&str>> = list.lines().map(|l| l.split('\t').collect()).collect();
         let mut locales: Vec<&str> = rows.iter().map(|row| row[0]).collect();
@@ -634,7 +642,8 @@ mod tests {
                 .iter()
                 .map(|(f, path)| f.read_verified(path).unwrap())
                 .collect();
-            let mut model = Model::load(kind, &files, language_of(locale)).unwrap();
+            let mut model =
+                Model::load(kind, &files, language_of(locale), runtime.as_ref()).unwrap();
             let loaded = start.elapsed();
             let rows: Vec<_> = rows.iter().filter(|row| row[0] == locale).collect();
             let hints: Vec<String> = rows.iter().map(|row| row[1].to_string()).collect();

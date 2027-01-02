@@ -22,6 +22,7 @@ import { parseMidiBindings, type MidiAction, type MidiBindings, type MidiTrigger
 import { attachGifsnapCache } from '~/utils/gifsnap'
 import { applyUiScale, clampUiScale } from '~/utils/runtime'
 import { joinOsPath } from '~/utils/pathPortability'
+import { asStemsDevice, asThreads, type StemsDevice } from '~/utils/stemsModels'
 
 const DEFAULT_RECENT_LIMIT = 30
 
@@ -111,6 +112,12 @@ export const useAppSettingsStore = defineStore('appSettings', {
     inputLoopback: false,
     /** Id of the model for voice search. Empty: the one suggested for the language. */
     speechModel: '',
+    /** Id of the model for stem separation. Empty: one that is there. */
+    stemsModel: '',
+    /** Where stem separation computes. */
+    stemsDevice: 'auto' as StemsDevice,
+    /** Processor threads for stem separation. 0: the app decides. */
+    stemsThreads: 0,
     /** True once audio keys exist in app-config.db (or after one-time project migrate). */
     audioMigrated: false,
     loaded: false,
@@ -142,6 +149,8 @@ export const useAppSettingsStore = defineStore('appSettings', {
 
   actions: {
     async _db(): Promise<Database> {
+      // Also before `load`: in the tool windows a part may be quicker than that.
+      this.appConfigDbPath ||= (await getDefaultPaths()).appConfigDbPath
       return openAppConfigDb(this.appConfigDbPath)
     },
 
@@ -245,6 +254,7 @@ export const useAppSettingsStore = defineStore('appSettings', {
       }
 
       this.speechModel = s.speechModel ?? ''
+      this.takeStems(s)
       await this.refreshRecents()
       this.loaded = true
       this.applyNavbarSide()
@@ -697,6 +707,27 @@ export const useAppSettingsStore = defineStore('appSettings', {
     async setSpeechModel(id: string) {
       this.speechModel = id
       await saveSetting(await this._db(), 'speechModel', id)
+    },
+
+    takeStems(s: Record<string, string>) {
+      this.stemsModel = s.stemsModel ?? ''
+      this.stemsDevice = asStemsDevice(s.stemsDevice)
+      this.stemsThreads = asThreads(s.stemsThreads)
+    },
+
+    /** The settings and the Record Editor are windows of their own, and both can change these. */
+    async reloadStems() {
+      this.takeStems(await loadDbSettings(await this._db()))
+    },
+
+    async setStems(key: 'stemsModel' | 'stemsDevice' | 'stemsThreads', value: string) {
+      this.takeStems({
+        stemsModel: this.stemsModel,
+        stemsDevice: this.stemsDevice,
+        stemsThreads: String(this.stemsThreads),
+        [key]: value,
+      })
+      await saveSetting(await this._db(), key, value)
     },
 
     async setOutputSource(source: string) {

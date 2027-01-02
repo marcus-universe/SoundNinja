@@ -16,6 +16,8 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::onnx::{text, Runtime};
+
 /// Samples the frontend remembers from before.
 const FRONTEND_TAIL: usize = 79;
 /// Pieces of words per second of sound. More means that the decoder has got
@@ -28,10 +30,6 @@ const PIECES_PER_SECOND_CJK: f32 = 13.0;
 const HINT_BOOST: f32 = 3.0;
 /// More hints cost accuracy with every word that is none of them.
 const HINT_COUNT: usize = 200;
-
-fn text<E: std::fmt::Display>(e: E) -> String {
-    e.to_string()
-}
 
 #[derive(Deserialize)]
 struct Config {
@@ -71,16 +69,19 @@ type Inputs<'v> = Vec<(Cow<'static, str>, SessionInputValue<'v>)>;
 impl Moonshine {
     /// Builds the model from the contents of its files, in the order of
     /// `moonshine_files::FILES`.
-    pub(super) fn load(files: &[Vec<u8>], language: &str, threads: usize) -> Result<Self, String> {
+    pub(super) fn load(
+        runtime: &Runtime,
+        files: &[Vec<u8>],
+        language: &str,
+        threads: usize,
+    ) -> Result<Self, String> {
         let [frontend, weights, encoder, adapter, cross_kv, decoder, config, pieces] = files else {
             return Err("The speech model is incomplete".into());
         };
         let session = |bytes: &[u8]| -> Result<Session, String> {
-            Session::builder()
-                .and_then(|builder| builder.with_intra_threads(threads))
-                // Idle threads would otherwise keep their cores busy.
-                .and_then(|builder| builder.with_intra_op_spinning(false))
-                .and_then(|builder| builder.commit_from_memory(bytes))
+            runtime
+                .on_processor(threads)?
+                .commit_from_memory(bytes)
                 .map_err(|e| format!("The speech model could not be loaded: {e}"))
         };
         let mut weights = session(weights)?;
