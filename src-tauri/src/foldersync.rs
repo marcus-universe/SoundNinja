@@ -552,10 +552,12 @@ pub enum Op {
     MoveFile { from: String, dir: String },
     /// Copy a file from anywhere into the project.
     CopyFile { from: String, dir: String },
-    /// Put a sound back that `Trash` took. `from` is where the board last
+    /// Put a sound back that `Trash` took: the file called `name`, as the
+    /// trash can hold several for one button. `from` is where the board last
     /// knew it, in case it never went to the trash.
     Restore {
         id: String,
+        name: String,
         from: String,
         dir: String,
     },
@@ -772,6 +774,24 @@ fn same_file(a: &Path, b: &Path) -> bool {
     is_inside(&a, &b) && is_inside(&b, &a)
 }
 
+/// The file to bring back from `kept`, the trash of one button: the one
+/// called `name`. Any other only when the sound is not at `from` either, for
+/// a file that was renamed after the board was last saved.
+fn pick_trashed(kept: &Path, name: &str, from: &Path) -> Option<PathBuf> {
+    let files: Vec<PathBuf> = fs::read_dir(kept)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    let named = files.iter().find(|p| file_name(p) == name);
+    if named.is_some() || from.is_file() {
+        return named.cloned();
+    }
+    files.into_iter().next()
+}
+
 /// The id of a button, as the folder name in the trash. Letters and digits
 /// only, so it cannot name anything outside.
 fn checked_id(id: &str) -> Result<&str, String> {
@@ -824,18 +844,18 @@ impl Project {
                 fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
                 Ok(Some(to))
             }
-            Op::Restore { id, from, dir } => {
+            Op::Restore {
+                id,
+                name,
+                from,
+                dir,
+            } => {
                 let target_dir = self.dir(&dir, true)?;
                 let kept = self.trash().join(checked_id(&id)?);
-                let trashed = fs::read_dir(&kept)
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                    .map(|e| e.path())
-                    .find(|p| p.is_file());
-                if let Some(trashed) = trashed {
+                if let Some(trashed) = pick_trashed(&kept, &name, Path::new(&from)) {
                     let to = free_path(&target_dir, &file_name(&trashed));
                     move_path(&trashed, &to)?;
+                    // Goes only when nothing else is in it.
                     let _ = fs::remove_dir(&kept);
                     return Ok(Some(to));
                 }
@@ -859,11 +879,14 @@ impl Project {
                     return Ok(None);
                 }
                 let kept = self.trash().join(checked_id(&id)?);
-                // One file per button: an older one of the same id is what
-                // an earlier delete left, long since restored or given up.
-                let _ = fs::remove_dir_all(&kept);
                 fs::create_dir_all(&kept).map_err(err)?;
+                // A button that got another sound several times leaves a file
+                // each time. They are told apart by name, and the latest of a
+                // name is the one the board means.
                 let to = kept.join(file_name(&from));
+                if to.exists() {
+                    move_path(&to, &free_path(&kept, &file_name(&from)))?;
+                }
                 move_path(&from, &to)?;
                 Ok(Some(to))
             }
@@ -1470,6 +1493,7 @@ mod tests {
         let back = p
             .apply(Op::Restore {
                 id: "ab12cd34".into(),
+                name: "x.mp3".into(),
                 from: text(&file),
                 dir: "B".into(),
             })
@@ -1478,6 +1502,48 @@ mod tests {
         assert!(same_file(&back, &p.sounds.join("B/x.mp3")));
         assert_eq!(fs::read(&back).unwrap(), b"sound");
         assert!(!p.trash().join("ab12cd34").exists());
+    }
+
+    #[test]
+    fn the_trash_keeps_every_file_a_button_had() {
+        let (_tmp, p) = project();
+        let trash = |name: &str, bytes: &[u8]| {
+            let file = p.sounds.join("A").join(name);
+            touch(&file, bytes);
+            p.apply(Op::Trash {
+                path: text(&file),
+                id: "ab12cd34".into(),
+            })
+            .unwrap();
+        };
+        trash("x.mp3", b"first");
+        trash("x (2).wav", b"second");
+        // The same name again: the older file stays, under another one.
+        trash("x (2).wav", b"third");
+        let kept = p.trash().join("ab12cd34");
+        assert_eq!(fs::read_dir(&kept).unwrap().count(), 3);
+
+        let now = p.sounds.join("A/x (3).wav");
+        touch(&now, b"now");
+        let restore = |name: &str, from: &Path| {
+            p.apply(Op::Restore {
+                id: "ab12cd34".into(),
+                name: name.into(),
+                from: text(from),
+                dir: "A".into(),
+            })
+            .map(|at| fs::read(at.unwrap()).unwrap())
+        };
+        assert_eq!(restore("x (2).wav", &now).unwrap(), b"third");
+        assert_eq!(restore("x.mp3", &now).unwrap(), b"first");
+        // A name that is not there: the file that is in place, not any other.
+        assert_eq!(restore("y.mp3", &now).unwrap(), b"now");
+        // Nothing in place: what the trash has is better than nothing.
+        assert_eq!(
+            restore("y.mp3", &p.sounds.join("A/gone.mp3")).unwrap(),
+            b"second"
+        );
+        assert!(!kept.exists());
     }
 
     #[test]

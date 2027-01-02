@@ -1797,8 +1797,15 @@ export const useProjectStore = defineStore('project', {
       this.pushBeforeChange()
       const old = file.path
       file.path = nextPath
+      // Those were the old file's. Measured again once the new one is in the
+      // project folder, where it has the path it keeps.
+      file.durationSecs = undefined
+      file.fileSize = undefined
       this.missingPaths = this.missingPaths.filter((p) => p !== old)
       this.writeConfig()
+      void this.syncFolder()
+        .then(() => Promise.all([this.warmSoundMeta(), this.warmDurations()]))
+        .catch((e) => console.error('Failed to measure the new sound', e))
       return true
     },
 

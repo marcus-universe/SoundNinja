@@ -25,7 +25,7 @@ class FakeDisk implements FolderBackend {
   dirs = new Set<string>([SOUNDS])
   files = new Map<string, number>()
   links = new Map<string, { target: string; folder: boolean }>()
-  trash = new Map<string, { name: string; size: number }>()
+  trash = new Map<string, { name: string; size: number }[]>()
   ops: FolderOp[] = []
   /** Folders that are linked but not there right now. */
   away = new Set<string>()
@@ -198,11 +198,14 @@ class FakeDisk implements FolderBackend {
       }
       case 'restore': {
         const dir = this.resolve(op.dir, true)
-        const kept = this.trash.get(op.id)
-        if (kept) {
-          const to = this.free(dir, kept.name)
-          this.files.set(to, kept.size)
-          this.trash.delete(op.id)
+        const all = this.trash.get(op.id) ?? []
+        const wanted = all.find((f) => f.name === op.name) ?? (this.files.has(op.from) ? undefined : all.at(-1))
+        if (wanted) {
+          const to = this.free(dir, wanted.name)
+          this.files.set(to, wanted.size)
+          const left = all.filter((f) => f !== wanted)
+          if (left.length) this.trash.set(op.id, left)
+          else this.trash.delete(op.id)
           return to
         }
         if (!this.managed(op.from) || !this.files.has(op.from)) throw new Error(`'${op.from}' is gone`)
@@ -212,7 +215,7 @@ class FakeDisk implements FolderBackend {
         if (!this.managed(op.path)) throw new Error(`'${op.path}' is not part of the project`)
         const size = this.files.get(op.path)
         if (size == null) return null
-        this.trash.set(op.id, { name: base(op.path), size })
+        this.trash.set(op.id, [...(this.trash.get(op.id) ?? []), { name: base(op.path), size }])
         this.files.delete(op.path)
         return null
       }
@@ -301,6 +304,7 @@ beforeEach(() => {
   disk = new FakeDisk()
   board = emptyConfig()
   history = []
+  host.history = () => history
   endFolderSession()
 })
 
@@ -471,7 +475,7 @@ describe('changes made in the app', () => {
     board.files = board.files.filter((f) => f.id !== id)
     await sync({ scan: false })
     expect(disk.tree()).toEqual(['Memes/b.mp3', 'loose.mp3'])
-    expect(disk.trash.get(id)?.name).toBe('a.mp3')
+    expect(disk.trash.get(id)?.map((f) => f.name)).toEqual(['a.mp3'])
     expect(board.files).toHaveLength(2)
 
     board = JSON.parse(JSON.stringify(history[0]))
@@ -512,6 +516,118 @@ describe('changes made in the app', () => {
     expect(disk.tree()).not.toContain('Memes/horn.mp3.snlink')
     expect(disk.files.has('/music/horn.mp3')).toBe(true)
     expect(disk.trash.size).toBe(0)
+  })
+
+  /** Gives a button another audio file, as the Record Editor and "Replace audio" do. Keeps the board before it for undo. */
+  async function replace(name: string, path: string, size: number) {
+    disk.file(path, size)
+    history.push(snapshot())
+    sound(name).path = path
+    await sync({ scan: false })
+  }
+  /** Steps back and forth through the history, like the project store. */
+  async function step(from: ProjectConfig[], to: ProjectConfig[]) {
+    to.push(snapshot())
+    board = from.pop()!
+    await sync({ scan: false })
+    await sync()
+  }
+  const sizeOf = (name: string) => disk.files.get(sound(name).path)
+
+  it('takes a replaced sound back with an undo, and brings it again with a redo', async () => {
+    const redo: ProjectConfig[] = []
+    host.history = () => [...history, ...redo]
+    await replace('a', '/tmp/a cut.wav', 50)
+    expect(disk.tree()).toEqual(['Memes/a cut.wav', 'Memes/b.mp3', 'loose.mp3'])
+
+    await step(history, redo)
+    expect(disk.tree()).toEqual(['Memes/a.mp3', 'Memes/b.mp3', 'loose.mp3'])
+    expect(sizeOf('a')).toBe(1)
+    expect(board.files).toHaveLength(3)
+
+    await step(redo, history)
+    expect(disk.tree()).toEqual(['Memes/a cut.wav', 'Memes/b.mp3', 'loose.mp3'])
+    expect(sizeOf('a')).toBe(50)
+    expect(board.files).toHaveLength(3)
+  })
+
+  it('keeps every version of a sound that was replaced several times', async () => {
+    const redo: ProjectConfig[] = []
+    host.history = () => [...history, ...redo]
+    await replace('a', '/tmp/a (2).wav', 50)
+    await replace('a', '/tmp/a (3).wav', 60)
+    for (const size of [50, 1]) {
+      await step(history, redo)
+      expect(sizeOf('a')).toBe(size)
+      expect(board.files).toHaveLength(3)
+    }
+    for (const size of [50, 60]) {
+      await step(redo, history)
+      expect(sizeOf('a')).toBe(size)
+      expect(board.files).toHaveLength(3)
+    }
+  })
+
+  it('leads the links of a sound on several tabs to its new file, and back again with an undo', async () => {
+    const redo: ProjectConfig[] = []
+    host.history = () => [...history, ...redo]
+    board.tabList.push({ name: 'Intro' })
+    setTabs('a', ['Memes', 'Intro'])
+    await sync({ scan: false })
+    const link = () => [...disk.links].filter(([at]) => at.startsWith(`${SOUNDS}/Intro/`)).map(([, l]) => l.target)
+    expect(link()).toEqual([`${SOUNDS}/Memes/a.mp3`])
+
+    await replace('a', '/tmp/a cut.wav', 50)
+    await sync()
+    expect(link()).toEqual([`${SOUNDS}/Memes/a cut.wav`])
+    expect(board.files).toHaveLength(3)
+
+    await step(history, redo)
+    expect(link()).toEqual([`${SOUNDS}/Memes/a.mp3`])
+    expect(sizeOf('a')).toBe(1)
+    expect(board.files).toHaveLength(3)
+    expect(tabsOf('a')).toEqual(['Memes', 'Intro'])
+  })
+
+  it('replaces a linked sound without touching its file', async () => {
+    const redo: ProjectConfig[] = []
+    host.history = () => [...history, ...redo]
+    disk.file('/music/horn.mp3', 7)
+    linkOnImport(ROOT, ['/music/horn.mp3'])
+    addSound('/music/horn.mp3', ['Memes'])
+    await sync({ scan: false })
+
+    await replace('horn', '/tmp/horn cut.wav', 50)
+    await sync()
+    expect(disk.files.get('/music/horn.mp3')).toBe(7)
+    expect(disk.tree()).toContain('Memes/horn cut.wav')
+    expect(disk.tree()).not.toContain('Memes/horn.mp3.snlink')
+    expect(board.files).toHaveLength(4)
+
+    await step(history, redo)
+    expect(disk.files.get('/music/horn.mp3')).toBe(7)
+    expect(sizeOf('horn')).toBe(7)
+    expect(board.files).toHaveLength(4)
+  })
+
+  it('replaces a sound in a linked folder there, and an undo brings the old file back', async () => {
+    const redo: ProjectConfig[] = []
+    host.history = () => [...history, ...redo]
+    disk.file('/drive/Drums/kick.wav', 7)
+    disk.links.set(`${SOUNDS}/Drums.snlink`, { target: '/drive/Drums', folder: true })
+    await sync()
+
+    await replace('kick', '/tmp/kick cut.wav', 50)
+    await sync()
+    expect(sound('kick').path).toBe('/drive/Drums/kick cut.wav')
+    expect(disk.files.has('/drive/Drums/kick.wav')).toBe(false)
+    expect(board.files).toHaveLength(4)
+
+    await step(history, redo)
+    expect(sound('kick').path).toBe('/drive/Drums/kick.wav')
+    expect(sizeOf('kick')).toBe(7)
+    expect(disk.files.has('/drive/Drums/kick cut.wav')).toBe(false)
+    expect(board.files).toHaveLength(4)
   })
 
   it('does not trash the file when the board names it by an old path', async () => {

@@ -69,7 +69,7 @@ export type FolderOp =
   | { op: 'removeDir'; dir: string }
   | { op: 'moveFile'; from: string; dir: string }
   | { op: 'copyFile'; from: string; dir: string }
-  | { op: 'restore'; id: string; from: string; dir: string }
+  | { op: 'restore'; id: string; name: string; from: string; dir: string }
   | { op: 'trash'; path: string; id: string }
   | { op: 'writeLink'; dir: string; target: string; folder?: boolean; name?: string }
   | { op: 'removeLink'; dir: string; target: string }
@@ -472,10 +472,12 @@ export function planFiles(prev: Layout, next: Layout, ctx: FolderCtx): FilePlan 
         continue
       }
       // Back by an undo: in the trash, or still lying where the board says.
-      // A path that differs from the baseline's is one from an older copy of
-      // the board; the file is where the baseline has it.
+      // The trash may hold several files of a button that got another sound
+      // more than once: the board says which one by its name. When it is not
+      // there, the path is one from an older copy of the board, and the file
+      // is where the baseline has it.
       const from = before?.managed ? before.path : s.path
-      push({ op: 'restore', id: s.id, from, dir }, { id: s.id, kind: 'restore' })
+      push({ op: 'restore', id: s.id, name: baseName(s.path), from, dir }, { id: s.id, kind: 'restore' })
       continue
     }
     if (!before.managed) continue
@@ -493,8 +495,9 @@ export function planFiles(prev: Layout, next: Layout, ctx: FolderCtx): FilePlan 
  * planned around a move that did not happen.
  *
  * `moved` is what the board has to rewrite (path it has now → path on disk).
- * `replaced` are the old files of buttons that got another sound, less those
- * whose new file did not arrive: then the old one is all there is.
+ * `replaced` are the old files of buttons that got another sound, also by an
+ * undo, less those whose new file did not arrive: then the old one is all
+ * there is.
  */
 export function settleFiles(
   prev: Layout,
@@ -506,6 +509,7 @@ export function settleFiles(
   const moved = new Map<string, string>()
   const errors: string[] = []
   const failed = new Set<string>()
+  const replaced = [...plan.replaced]
   plan.owners.forEach((owner, i) => {
     const result = results[i]
     if (result && !result.ok && result.error) errors.push(result.error)
@@ -515,6 +519,10 @@ export function settleFiles(
     if (result?.ok && result.path) {
       if (result.path !== sound.path) moved.set(sound.path, result.path)
       applied.sounds.set(owner.id, { ...sound, path: result.path })
+      // An undo brought back the file the button had before. The one it takes
+      // the place of goes to the trash in turn, for a redo.
+      const before = prev.sounds.get(owner.id)
+      if (owner.kind === 'restore' && before?.managed) replaced.push({ id: owner.id, path: before.path })
       return
     }
     failed.add(owner.id)
@@ -532,7 +540,10 @@ export function settleFiles(
       moved.set(sound.path, before.path)
     }
   })
-  return { applied, moved, errors, replaced: plan.replaced.filter((r) => !failed.has(r.id)) }
+  // A file that only moved is gone from its old place, where another sound
+  // may be by now: what a button points to is never one to throw away.
+  const inUse = new Set([...applied.sounds.values()].map((s) => pathKey(s.path)))
+  return { applied, moved, errors, replaced: replaced.filter((r) => !failed.has(r.id) && !inUse.has(pathKey(r.path))) }
 }
 
 /**
