@@ -47,7 +47,11 @@ Official Windows, macOS, and Linux release builds ship the **stems** feature. Th
 
 Open **Stems** and choose what to keep. A bar shows how far it is and about how long the rest takes, **Cancel** stops it. Short clips take seconds.
 
+![The Stems menu with Keep vocals, Keep music and the choice of model](/docs/stems-menu.webp)
+
 The models are **not** part of Sound Ninja. Download them in **Settings → Performance & storage → Stem separation**, accept the first-run prompt, or tick them in the Windows installer.
+
+![The two stem models and what computes, in the settings](/docs/stems-settings.webp)
 
 Under the same settings you choose what computes: **Automatic** tries your graphics card on the first separation and uses it when it is right and faster than the processor. You can also set the number of processor threads. Macs with an Intel processor always use the processor.
 

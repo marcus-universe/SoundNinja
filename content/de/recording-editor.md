@@ -47,7 +47,11 @@ Offizielle Windows-, macOS- und Linux-Release-Builds enthalten das **Stems**-Fea
 
 Öffne **Stems** und wähle, was bleiben soll. Ein Balken zeigt den Fortschritt und die ungefähre Restzeit, **Abbrechen** hält an. Kurze Clips dauern Sekunden.
 
+![Das Menü „Stems“ mit „Stimme behalten“, „Musik behalten“ und der Modellauswahl](/docs/stems-menu.webp)
+
 Die Modelle sind **nicht** Teil von Sound Ninja. Lade sie unter **Einstellungen → Leistung & Speicher → Stem-Trennung**, über den Erststart-Hinweis oder hake sie im Windows-Installer an.
+
+![Die beiden Stem-Modelle und was rechnet, in den Einstellungen](/docs/stems-settings.webp)
 
 Dort stellst du auch ein, was rechnet: **Automatisch** probiert bei der ersten Trennung deine Grafikkarte aus und nutzt sie, wenn sie richtig rechnet und schneller ist als der Prozessor. Auch die Zahl der Prozessor-Threads lässt sich festlegen. Macs mit Intel-Prozessor rechnen immer auf dem Prozessor.
 

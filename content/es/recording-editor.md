@@ -47,7 +47,11 @@ Las builds oficiales de Windows, macOS y Linux incluyen la función **stems**. E
 
 Abre **Stems** y elige qué conservar. Una barra muestra el progreso y el tiempo restante aproximado, y **Cancelar** lo detiene. Los clips cortos tardan segundos.
 
+![El menú Stems con Conservar voces, Conservar instrumental y la elección del modelo](/docs/stems-menu.webp)
+
 Los modelos **no** forman parte de Sound Ninja. Descárgalos en **Ajustes → Rendimiento y almacenamiento → Separación de stems**, acepta el aviso del primer arranque o márcalos en el instalador de Windows.
+
+![Los dos modelos de stems y qué hace el cálculo, en los ajustes](/docs/stems-settings.webp)
 
 En esos mismos ajustes eliges qué hace el cálculo: **Automático** prueba tu tarjeta gráfica en la primera separación y la usa si calcula bien y es más rápida que el procesador. También puedes fijar el número de hilos del procesador. Los Mac con procesador Intel usan siempre el procesador.
 

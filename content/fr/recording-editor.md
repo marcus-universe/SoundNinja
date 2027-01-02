@@ -47,7 +47,11 @@ Les builds officiels Windows, macOS et Linux livrent la fonction **stems**. Le R
 
 Ouvre **Stems** et choisis ce qu’il faut garder. Une barre montre l’avancement et le temps restant approximatif, **Annuler** arrête tout. Les clips courts prennent quelques secondes.
 
+![Le menu Stems avec Garder les voix, Garder la musique et le choix du modèle](/docs/stems-menu.webp)
+
 Les modèles ne font **pas** partie de Sound Ninja. Télécharge-les dans **Paramètres → Performances et stockage → Séparation de stems**, accepte l’invite au premier lancement, ou coche-les dans l’installateur Windows.
+
+![Les deux modèles de stems et ce qui calcule, dans les paramètres](/docs/stems-settings.webp)
 
 Ces mêmes paramètres règlent ce qui calcule : **Automatique** essaie ta carte graphique à la première séparation et l’utilise si elle calcule juste et plus vite que le processeur. Tu peux aussi fixer le nombre de threads du processeur. Les Mac à processeur Intel utilisent toujours le processeur.
 
