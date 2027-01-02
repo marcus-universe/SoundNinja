@@ -639,6 +639,8 @@
     "manageTags": "タグを作成…",
     "showInFolder": "フォルダーで表示",
     "copyPath": "ファイルパスをコピー",
+    "editInRecorder": "録音エディターで編集",
+    "editInRecorderFailed": "録音エディターを開けませんでした",
     "replaceAudio": "音声を差し替え",
     "showInFolderFailed": "ファイルブラウザーで開けませんでした",
     "replaceAudioFailed": "音声ファイルを差し替えられませんでした",
@@ -888,7 +890,18 @@
     "stemsStopped": "分離を停止しました。録音は変わっていません。",
     "stemsDone": "分離が終わりました。",
     "stemsTimeLeft": "残り約 {time}",
-    "stemsEstimating": "残り時間を計算しています…"
+    "stemsEstimating": "残り時間を計算しています…",
+    "boardSound": "ボードのサウンド: {name}",
+    "replaceSound": "サウンドを差し替え",
+    "replaceSoundHint": "編集した録音全体をボタンに設定します。一部だけを残すには、先に選択範囲にトリムしてください。",
+    "replacedSound": "ボードで差し替えました: {name}",
+    "soundGone": "このサウンドは、開いているボードにはもうありません。変更はここに残っています。リストに追加するか、ファイルに保存してください。",
+    "openSoundTitle": "「{name}」を開きますか？",
+    "openSoundHint": "エディターの録音はまだ保存されていません。",
+    "keepAndOpen": "リストに追加して開く",
+    "openSoundBusy": "先に録音または実行中の処理を終えてから、もう一度サウンドを開いてください。",
+    "openSoundFailed": "「{name}」を開けませんでした。",
+    "soundTooLong": "サウンドが長すぎて編集できません。約 {needed} の空きメモリが必要ですが、現在の空きは {free} です。"
   },
   "audioAlert": {
     "outputLost": "出力デバイス「{name}」との接続が切れたため、再生を停止しました。次にサウンドを再生するときに、デバイスをもう一度開こうとします。",

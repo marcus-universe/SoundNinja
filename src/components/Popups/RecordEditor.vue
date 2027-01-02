@@ -1,6 +1,6 @@
 <!--
-  The Record Editor: record, edit on the waveform, set clips aside, and bring
-  them to the board or into files. Runs in a window of its own; the main
+  The Record Editor: record or open a sound of the board, edit on the
+  waveform, set clips aside, and bring them to the board or into files. Runs in a window of its own; the main
   window puts the clips on the board (`useRecordEditorBridge`).
 -->
 <template>
@@ -10,6 +10,13 @@
     <SettingsAudio v-show="!full" compact />
 
     <div class="recorder__body">
+      <BoardSound
+        v-if="board.sound.value"
+        :name="board.sound.value.name"
+        :disabled="!editable || !board.changed.value"
+        @replace="replaceSound"
+      />
+
       <TransportBar
         :recorder="recorder"
         :player="player"
@@ -160,6 +167,15 @@
       @submit="importSelected"
     />
 
+    <DialogField v-if="offered" :title="$t('recordEditor.openSoundTitle', { name: offered.name })" @close="offered = null">
+      <p class="settings-hint">{{ $t('recordEditor.openSoundHint') }}</p>
+      <div class="rec-answers">
+        <button class="settings-btn" type="button" autofocus @click="answerOffer(true)">{{ $t('recordEditor.keepAndOpen') }}</button>
+        <button class="settings-btn settings-btn--warn" type="button" @click="answerOffer(false)">{{ $t('recordEditor.discard') }}</button>
+        <button class="settings-btn" type="button" @click="offered = null">{{ $t('recordEditor.cancel') }}</button>
+      </div>
+    </DialogField>
+
     <DialogField v-if="closing" :title="$t('recordEditor.unsavedTitle')" @close="closing = false">
       <p class="settings-hint">{{ $t('recordEditor.unsavedHint') }}</p>
       <div class="rec-answers">
@@ -179,8 +195,10 @@ import type { Clip } from '~/composables/useClipList'
 import { parseSoundError, soundErrorText } from '~/utils/audioAlerts'
 import { freePath, splitPath, wavFileName } from '~/utils/clipFiles'
 import { pressesFocusedControl } from '~/utils/keyTarget'
+import { formatBytes } from '~/utils/formatBytes'
 import { modalOpen } from '~/utils/overlayHost'
 import { NO_GROUP, settleChoice, type ImportChoice, type RecordContext } from '~/utils/recordImport'
+import { soundTooLong, type SoundEdit } from '~/utils/soundEdit'
 import { isStemsEngineMissing, stemsMemoryShort } from '~/utils/stemsStatus'
 import { createListen } from '~/utils/tauriEvents'
 import { createTeardown } from '~/utils/teardown'
@@ -189,7 +207,7 @@ import { formatTime, ordered, type TimeRange } from '~/utils/waveView'
 /** One press of a zoom button. */
 const ZOOM = 1.5
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const appSettings = useAppSettingsStore()
 const teardown = createTeardown()
 const listen = createListen(teardown)
@@ -202,6 +220,7 @@ const recorder = useTakeRecorder(() => { if (!busy.value) void stopRecord() })
 const stems = useStemsWork()
 const stemsModels = useStemsModels()
 const list = useClipList()
+const board = useBoardSound(session, offerSound)
 
 const busy = ref(false)
 const status = ref('')
@@ -220,6 +239,12 @@ const selectionText = computed(() => {
 function describe(error: unknown): string {
   const text = String(error)
   if (/cancel/i.test(text) || stemsMemoryShort(error)) return ''
+  const long = soundTooLong(error)
+  if (long) {
+    return t('recordEditor.soundTooLong', {
+      needed: formatBytes(long.needed, locale.value), free: formatBytes(long.free, locale.value),
+    })
+  }
   // A build without the stem engine answers with a note for developers.
   return isStemsEngineMissing(error) ? t('settings.performance.stemsUnavailableHint') : text
 }
@@ -254,6 +279,7 @@ async function startRecord() {
     await appSettings.applyInputVolume()
     await recorder.start()
     session.close()
+    board.close()
     selection.value = null
   })
 }
@@ -262,6 +288,49 @@ async function stopRecord() {
   await locked(async () => {
     const path = await recorder.stop()
     if (path) await session.load(path)
+  })
+}
+
+// ── A sound of the board ──────────────────────────────────────────────────
+
+/** A sound that waits for an answer: there is a recording that would be lost. */
+const offered = shallowRef<SoundEdit | null>(null)
+
+function offerSound(sound: SoundEdit) {
+  const open = board.sound.value
+  // It is open already, with what was done to it so far.
+  if (open && open.soundId === sound.soundId && open.session === sound.session && session.unsaved.value) return
+  if (recorder.recording.value || busy.value) problem.value = t('recordEditor.openSoundBusy')
+  else if (session.unsaved.value) {
+    closing.value = false
+    offered.value = sound
+  } else void openSound(sound)
+}
+
+async function answerOffer(keep: boolean) {
+  const sound = offered.value
+  offered.value = null
+  if (!sound) return
+  if (keep) {
+    await setAside(null)
+    if (problem.value) return
+  }
+  await openSound(sound)
+}
+
+async function openSound(sound: SoundEdit) {
+  player.reset()
+  await locked(() => board.open(sound))
+  if (problem.value) problem.value = `${t('recordEditor.openSoundFailed', { name: sound.name })}\n${problem.value}`
+  else selection.value = null
+}
+
+async function replaceSound() {
+  if (!board.sound.value) return
+  await locked(async () => {
+    const { name, gone } = await board.replace()
+    if (gone) problem.value = t('recordEditor.soundGone')
+    else status.value = t('recordEditor.replacedSound', { name })
   })
 }
 
@@ -335,6 +404,8 @@ function setEnd(which: 'start' | 'end') {
 // ── Clips and files ───────────────────────────────────────────────────────
 
 function nameFor(part: TimeRange | null): string {
+  const sound = board.sound.value?.name
+  if (sound) return list.freshName((count) => `${sound} ${count}`, part ? undefined : sound)
   const key = part ? 'recordEditor.defaultClipName' : 'recordEditor.defaultRecordingName'
   return list.freshName((count) => t(key, { count }))
 }
@@ -520,6 +591,7 @@ onMounted(async () => {
     player.listenTo(listen),
     stems.start(listen),
     list.listenTo(listen),
+    board.listenTo(listen),
     listen<RecordContext>('record_context', (e) => { if (e.payload?.tabs?.length) takeContext(e.payload) }),
     // What is played here goes out through the same device as the board.
     listen('sound_error', (e) => {

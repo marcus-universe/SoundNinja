@@ -639,6 +639,8 @@
     "manageTags": "创建标签…",
     "showInFolder": "在文件夹中显示",
     "copyPath": "复制文件路径",
+    "editInRecorder": "在录音编辑器中编辑",
+    "editInRecorderFailed": "无法打开录音编辑器",
     "replaceAudio": "替换音频",
     "showInFolderFailed": "无法在文件管理器中打开此文件",
     "replaceAudioFailed": "无法替换音频文件",
@@ -888,7 +890,18 @@
     "stemsStopped": "分轨已停止。录音没有改变。",
     "stemsDone": "分轨完成。",
     "stemsTimeLeft": "大约还剩 {time}",
-    "stemsEstimating": "正在计算剩余时间…"
+    "stemsEstimating": "正在计算剩余时间…",
+    "boardSound": "音效板上的声音：{name}",
+    "replaceSound": "替换声音",
+    "replaceSoundHint": "将整段编辑后的录音放到按钮上。如果只想保留一部分，请先裁剪到选区。",
+    "replacedSound": "已在音效板上替换：{name}",
+    "soundGone": "此声音已不在当前打开的音效板上。你的更改仍在这里：可添加到列表或另存为文件。",
+    "openSoundTitle": "打开“{name}”？",
+    "openSoundHint": "编辑器中的录音尚未保存。",
+    "keepAndOpen": "添加到列表并打开",
+    "openSoundBusy": "请先结束录音或正在进行的操作，然后重新打开该声音。",
+    "openSoundFailed": "无法打开“{name}”。",
+    "soundTooLong": "声音太长，无法编辑：大约需要 {needed} 可用内存，目前可用 {free}。"
   },
   "audioAlert": {
     "outputLost": "输出设备“{name}”已断开，播放已停止。下次播放声音时会尝试重新打开它。",

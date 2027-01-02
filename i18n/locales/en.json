@@ -639,6 +639,8 @@
     "manageTags": "Create tags…",
     "showInFolder": "Show in folder",
     "copyPath": "Copy file path",
+    "editInRecorder": "Edit in Record Editor",
+    "editInRecorderFailed": "Could not open the Record Editor",
     "replaceAudio": "Replace audio",
     "showInFolderFailed": "Could not open this file in the file browser",
     "replaceAudioFailed": "Could not replace the audio file",
@@ -888,7 +890,18 @@
     "stemsStopped": "Separation stopped. The recording is unchanged.",
     "stemsDone": "Separation finished.",
     "stemsTimeLeft": "about {time} left",
-    "stemsEstimating": "Working out the remaining time…"
+    "stemsEstimating": "Working out the remaining time…",
+    "boardSound": "Sound on the board: {name}",
+    "replaceSound": "Replace sound",
+    "replaceSoundHint": "Puts the whole edited recording on the button. To keep only a part, trim to the selection first.",
+    "replacedSound": "Replaced on the board: {name}",
+    "soundGone": "This sound is no longer on the open board. Your changes are still here: add them to the list or save them as a file.",
+    "openSoundTitle": "Open “{name}”?",
+    "openSoundHint": "The recording in the editor is not saved yet.",
+    "keepAndOpen": "Add to list and open",
+    "openSoundBusy": "Finish the recording or the running step first, then open the sound again.",
+    "openSoundFailed": "Could not open “{name}”.",
+    "soundTooLong": "The sound is too long to edit: it needs about {needed} of free memory, {free} are free right now."
   },
   "audioAlert": {
     "outputLost": "The output device \"{name}\" was disconnected and playback has stopped. The next sound you play tries to open it again.",

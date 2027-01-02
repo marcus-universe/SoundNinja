@@ -639,6 +639,8 @@
     "manageTags": "Créer des tags…",
     "showInFolder": "Afficher dans le dossier",
     "copyPath": "Copier le chemin du fichier",
+    "editInRecorder": "Modifier dans l’éditeur d’enregistrement",
+    "editInRecorderFailed": "Impossible d’ouvrir l’éditeur d’enregistrement",
     "replaceAudio": "Remplacer l’audio",
     "showInFolderFailed": "Impossible d’ouvrir ce fichier dans le gestionnaire de fichiers",
     "replaceAudioFailed": "Impossible de remplacer le fichier audio",
@@ -888,7 +890,18 @@
     "stemsStopped": "Séparation arrêtée. L’enregistrement est inchangé.",
     "stemsDone": "Séparation terminée.",
     "stemsTimeLeft": "encore {time} environ",
-    "stemsEstimating": "Calcul du temps restant…"
+    "stemsEstimating": "Calcul du temps restant…",
+    "boardSound": "Son du tableau : {name}",
+    "replaceSound": "Remplacer le son",
+    "replaceSoundHint": "Met tout l’enregistrement modifié sur le bouton. Pour n’en garder qu’une partie, rognez d’abord sur la sélection.",
+    "replacedSound": "Remplacé sur le tableau : {name}",
+    "soundGone": "Ce son n’est plus sur le tableau ouvert. Vos modifications sont toujours ici : ajoutez-les à la liste ou enregistrez-les dans un fichier.",
+    "openSoundTitle": "Ouvrir « {name} » ?",
+    "openSoundHint": "L’enregistrement dans l’éditeur n’est pas encore sauvegardé.",
+    "keepAndOpen": "Ajouter à la liste et ouvrir",
+    "openSoundBusy": "Terminez d’abord l’enregistrement ou l’étape en cours, puis ouvrez à nouveau le son.",
+    "openSoundFailed": "Impossible d’ouvrir « {name} ».",
+    "soundTooLong": "Le son est trop long pour être modifié : il faut environ {needed} de mémoire libre ; il y en a {free} pour le moment."
   },
   "audioAlert": {
     "outputLost": "Le périphérique de sortie « {name} » a été déconnecté et la lecture s’est arrêtée. Le prochain son tentera de le rouvrir.",

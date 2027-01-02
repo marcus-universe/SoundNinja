@@ -8,8 +8,14 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ## 0.9.1 - 2027-01-02
 
+### Added
+
+- "Edit in Record Editor" in the right-click menu of a sound opens it in the Record Editor, whatever its format. "Replace sound" puts the edited version on the same button, which keeps its name, colors, tabs, tags, volume, hotkey and MIDI key; one undo on the board brings the old sound back. To keep both, add the edited version to the list and import it as a new sound. The result is a WAV file. When the editor still holds an unsaved recording, it asks first whether to keep it in the list or to discard it.
+
 ### Fixed
 
+- Project folders: an undo after "Replace audio" left the newer file in the folder, where it came back as an extra button. And when a sound was replaced twice, its first file was gone for good. Every version is now kept in the `.trash` folder of the project, and undo and redo go through all of them.
+- The length and the file size of a sound are read again after its audio was replaced.
 - "Place buttons freely": buttons kept only the height of their own name, so rows with a name in two lines became uneven as soon as the setting was on. Buttons beside each other have the same height again, also after one was dragged.
 
 ## 0.9.0 - 2026-12-29

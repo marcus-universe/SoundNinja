@@ -281,9 +281,43 @@ use crate::task::run_blocking;
 
 /// Full-file decode; can take seconds on long recordings, so it runs on the
 /// blocking pool rather than a tokio worker.
+///
+/// `check_memory` is for sounds of the board, which can be hours long where a
+/// take seldom is: one that does not fit into the free memory fails with
+/// `SOUND_TOO_LONG`, the bytes free and the bytes needed (`soundTooLong` in
+/// `src/utils/soundEdit.ts`), before anything is decoded.
 #[tauri::command]
-pub async fn load_edit_session(path: String) -> Result<SessionInfo, String> {
-    run_blocking(move || load_edit_session_blocking(path)).await
+pub async fn load_edit_session(
+    path: String,
+    check_memory: Option<bool>,
+) -> Result<SessionInfo, String> {
+    run_blocking(move || {
+        if check_memory.unwrap_or(false) {
+            let needed = memory_to_edit(&path)?;
+            let free = crate::memory::free();
+            if free > 0 && needed > free {
+                return Err(format!("SOUND_TOO_LONG:{free}:{needed}"));
+            }
+        }
+        load_edit_session_blocking(path)
+    })
+    .await
+}
+
+/// Copies of the audio there are at the worst moment: the audio itself, room
+/// its buffer takes ahead while it grows, and what the first edit makes.
+const COPIES_TO_EDIT: f64 = 3.0;
+
+/// Bytes of memory editing the file takes, from what its header says. 0 when
+/// the header does not tell how long it is.
+fn memory_to_edit(path: &str) -> Result<u64, String> {
+    use rodio::Source;
+    let decoder = super::decode::open_decoder(path)?;
+    let seconds = decoder.total_duration().map_or(0.0, |d| d.as_secs_f64());
+    let rate = f64::from(decoder.sample_rate().get());
+    let channels = f64::from(decoder.channels().get());
+    let sample = std::mem::size_of::<f32>() as f64;
+    Ok((seconds * rate * channels * sample * COPIES_TO_EDIT) as u64)
 }
 
 fn load_edit_session_blocking(path: String) -> Result<SessionInfo, String> {
@@ -1043,7 +1077,7 @@ mod tests {
     use super::{
         close_edit_session, decode_file_peaks, delete_range_blocking as delete_range,
         export_session_blocking as export_session, file_waveform_blocking, insert_test_session,
-        normalize_session_blocking as normalize_session, peaks_from_samples,
+        memory_to_edit, normalize_session_blocking as normalize_session, peaks_from_samples,
         redo_session_blocking as redo_session, remove_previews, session_info,
         trim_session_blocking as trim_session, undo_session_blocking as undo_session, EditSession,
         WaveformCache, MAX_UNDO_SAMPLES,
@@ -1056,6 +1090,17 @@ mod tests {
         let sr = 8_000u32;
         let samples: Vec<f32> = (0..sr).map(|i| (i as f32 / sr as f32) * 0.5).collect();
         insert_test_session(samples, sr, 1).unwrap()
+    }
+
+    #[test]
+    fn a_header_tells_what_editing_will_take() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("second.wav");
+        super::write_wav(&path, &vec![0.1; 2 * 8_000], 8_000, 2).unwrap();
+        // A second of stereo at 8 kHz as f32, three times.
+        let needed = memory_to_edit(path.to_str().unwrap()).unwrap();
+        assert!((190_000..=194_000).contains(&needed), "{needed}");
+        assert!(memory_to_edit("/nowhere.wav").is_err());
     }
 
     #[test]

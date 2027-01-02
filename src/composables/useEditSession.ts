@@ -24,10 +24,11 @@ export function useEditSession() {
   const id = computed(() => info.value?.session_id ?? null)
   const duration = computed(() => info.value?.duration_secs ?? 0)
 
-  async function load(path: string) {
-    info.value = await invoke<SessionInfo>('load_edit_session', { path })
+  /** `fromBoard`: a sound that is there already, and may be a long one. */
+  async function load(path: string, { fromBoard = false } = {}) {
+    info.value = await invoke<SessionInfo>('load_edit_session', { path, checkMemory: fromBoard })
     revision.value++
-    unsaved.value = true
+    unsaved.value = !fromBoard
   }
 
   /** Runs a command that changes the audio. */

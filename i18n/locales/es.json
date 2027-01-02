@@ -639,6 +639,8 @@
     "manageTags": "Crear etiquetas…",
     "showInFolder": "Mostrar en carpeta",
     "copyPath": "Copiar ruta del archivo",
+    "editInRecorder": "Editar en el editor de grabación",
+    "editInRecorderFailed": "No se ha podido abrir el editor de grabación",
     "replaceAudio": "Reemplazar audio",
     "showInFolderFailed": "No se ha podido abrir este archivo en el explorador de archivos",
     "replaceAudioFailed": "No se ha podido reemplazar el archivo de audio",
@@ -888,7 +890,18 @@
     "stemsStopped": "Separación detenida. La grabación no ha cambiado.",
     "stemsDone": "Separación terminada.",
     "stemsTimeLeft": "quedan unos {time}",
-    "stemsEstimating": "Calculando el tiempo restante…"
+    "stemsEstimating": "Calculando el tiempo restante…",
+    "boardSound": "Sonido del tablero: {name}",
+    "replaceSound": "Reemplazar sonido",
+    "replaceSoundHint": "Pone toda la grabación editada en el botón. Para conservar solo una parte, recorta antes a la selección.",
+    "replacedSound": "Reemplazado en el tablero: {name}",
+    "soundGone": "Este sonido ya no está en el tablero abierto. Tus cambios siguen aquí: añádelos a la lista o guárdalos como archivo.",
+    "openSoundTitle": "¿Abrir «{name}»?",
+    "openSoundHint": "La grabación del editor aún no está guardada.",
+    "keepAndOpen": "Añadir a la lista y abrir",
+    "openSoundBusy": "Termina primero la grabación o el paso en curso y vuelve a abrir el sonido.",
+    "openSoundFailed": "No se ha podido abrir «{name}».",
+    "soundTooLong": "El sonido es demasiado largo para editarlo: necesita unos {needed} de memoria libre y ahora hay {free}."
   },
   "audioAlert": {
     "outputLost": "El dispositivo de salida «{name}» se ha desconectado y la reproducción se ha detenido. Al reproducir el siguiente sonido se intentará abrirlo de nuevo.",

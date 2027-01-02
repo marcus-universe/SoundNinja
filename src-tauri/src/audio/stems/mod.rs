@@ -281,17 +281,6 @@ pub struct SplitOptions {
     ignore_memory: bool,
 }
 
-/// Memory programs can still have without the system swapping, in bytes. 0
-/// when the system does not tell.
-#[cfg(feature = "stems")]
-fn free_memory() -> u64 {
-    let Ok(mut system) = sysinfo::System::new() else {
-        return 0;
-    };
-    system.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
-    system.available_memory()
-}
-
 /// Bytes of memory the audio of a split takes on its way, for each sample of
 /// the recording: the mix, what goes into the model, what comes out of it and
 /// the step to undo, as `f32`, in the recorder's rate and in the model's.
@@ -367,7 +356,7 @@ fn split_session_blocking(
     }
     let (samples, sr, ch) = super::dsp::clone_session_range(session_id, start_sec, end_sec)?;
 
-    let free = free_memory();
+    let free = crate::memory::free();
     let audio = samples.len() as u64 * MEMORY_PER_SAMPLE;
     let most_frames = match engine::longest_block(model, free, audio) {
         Ok(frames) => frames,
@@ -502,12 +491,7 @@ pub fn cancel_split() {}
 
 #[cfg(all(test, feature = "stems"))]
 mod tests {
-    use super::{free_memory, Busy};
-
-    #[test]
-    fn this_system_tells_what_is_free() {
-        assert!(free_memory() > 1_000_000);
-    }
+    use super::Busy;
 
     #[test]
     fn only_one_split_runs_at_a_time() {

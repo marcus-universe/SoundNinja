@@ -5,7 +5,8 @@
 //! - `foldersync`: projects whose tabs and sounds are folders and files
 //! - `remote`, `webui`, `lan`: the Companion HTTP API and the web UI served on the local network
 //! - `menu`, `toolwin`, `hotkeys`: native menu, secondary windows, global hotkeys
-//! - `gifcache`, `httpx`, `perf`, `task`: GIF cache, HTTP client, timing, background work
+//! - `gifcache`, `httpx`, `memory`, `perf`, `task`: GIF cache, HTTP client, free memory, timing,
+//!   background work
 //!
 //! [`run`] registers the plugins and commands and owns the shutdown order:
 //! the frontend closes the window only after its save has finished, and
@@ -20,6 +21,7 @@ pub mod gifcache;
 pub mod hotkeys;
 pub mod httpx;
 mod lan;
+mod memory;
 pub mod menu;
 pub mod midi;
 mod model_setup;

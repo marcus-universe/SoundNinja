@@ -34,9 +34,10 @@ export function useClipList() {
     return new Set(clips.value.filter(({ name }) => !key(name) || count.get(key(name))! > 1).map((clip) => clip.id))
   })
 
-  /** A name no clip has yet. `write` is given a number. */
-  function freshName(write: (count: number) => string): string {
+  /** A name no clip has yet: `plain` when it is free, or what `write` makes of a number. */
+  function freshName(write: (count: number) => string, plain?: string): string {
     const taken = new Set(clips.value.map((clip) => key(clip.name)))
+    if (plain && !taken.has(key(plain))) return plain
     let count = made + 1
     while (taken.has(key(write(count)))) count++
     return write(count)

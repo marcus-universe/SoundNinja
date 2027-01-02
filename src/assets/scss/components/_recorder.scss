@@ -208,6 +208,37 @@
   margin-top: 1rem;
 }
 
+// ── A sound of the board ──────────────────────────────────────────────────────
+
+.rec-board {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 1.2rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--rec-raised);
+
+  > svg {
+    flex: none;
+    fill: currentColor;
+    width: 2rem;
+    height: 2rem;
+  }
+
+  // A long name gives way to the button.
+  &__name {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-family: $fontSemiBold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 // ── Record and listen ─────────────────────────────────────────────────────────
 
 .rec-transport {

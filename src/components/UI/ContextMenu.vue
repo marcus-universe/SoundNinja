@@ -238,6 +238,14 @@
           </button>
         </li>
         <li v-if="isOne && !isRemote" role="none">
+          <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="editInRecorder">
+            <span class="context-menu__icon">
+              <Icons icon="edit-audio" custom-class="context-menu__icon-svg" />
+            </span>
+            <span class="context-menu__label">{{ $t('contextMenu.editInRecorder') }}</span>
+          </button>
+        </li>
+        <li v-if="isOne && !isRemote" role="none">
           <button type="button" class="context-menu__item" role="menuitem" tabindex="-1" @click="replaceAudio">
             <span class="context-menu__icon">
               <Icons icon="audio-file" custom-class="context-menu__icon-svg" />
@@ -582,6 +590,7 @@ import { overlayHost } from '~/utils/overlayHost'
 import { invoke } from '@tauri-apps/api/core'
 import { isRemote } from '~/utils/runtime'
 import { requestStop } from '~/utils/boardCommands'
+import { editSound } from '~/utils/soundEdit'
 import { normalizeSortMode } from '~/utils/db'
 import { groupMembership, newSeparatorId } from '~/utils/boardLayout'
 import { keyboardUsedLast } from '~/utils/keyTarget'
@@ -1273,6 +1282,23 @@ async function copySoundPath() {
   const sound = currentSound()
   close()
   if (sound?.path) await copyText(sound.path)
+}
+
+async function editInRecorder() {
+  const sound = currentSound()
+  close()
+  if (!sound) return
+  // Without its file there is nothing to edit: offer to find it, as a click on the button does.
+  if (projectStore.missingPaths.includes(sound.path)) {
+    appStore.setRelinkActive(true)
+    return
+  }
+  try {
+    await editSound({ soundId: sound.id, session: projectStore._sessionId, name: sound.name, path: sound.path })
+  } catch (e) {
+    console.error('Failed to open a sound in the Record Editor', e)
+    appStore.setErrorActive($t('contextMenu.editInRecorderFailed'))
+  }
 }
 
 async function replaceAudio() {

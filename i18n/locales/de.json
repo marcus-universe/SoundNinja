@@ -639,6 +639,8 @@
     "manageTags": "Tags anlegen…",
     "showInFolder": "Im Ordner anzeigen",
     "copyPath": "Dateipfad kopieren",
+    "editInRecorder": "Im Aufnahme-Editor bearbeiten",
+    "editInRecorderFailed": "Der Aufnahme-Editor konnte nicht geöffnet werden",
     "replaceAudio": "Audio ersetzen",
     "showInFolderFailed": "Datei konnte im Dateimanager nicht geöffnet werden",
     "replaceAudioFailed": "Audiodatei konnte nicht ersetzt werden",
@@ -888,7 +890,18 @@
     "stemsStopped": "Trennung abgebrochen. Die Aufnahme ist unverändert.",
     "stemsDone": "Trennung fertig.",
     "stemsTimeLeft": "noch etwa {time}",
-    "stemsEstimating": "Restzeit wird berechnet…"
+    "stemsEstimating": "Restzeit wird berechnet…",
+    "boardSound": "Sound vom Board: {name}",
+    "replaceSound": "Sound ersetzen",
+    "replaceSoundHint": "Legt die ganze bearbeitete Aufnahme auf den Button. Soll nur ein Teil bleiben, schneide vorher auf die Auswahl zu.",
+    "replacedSound": "Auf dem Board ersetzt: {name}",
+    "soundGone": "Dieser Sound ist nicht mehr auf dem geöffneten Board. Deine Änderungen sind noch hier: Lege sie in die Liste oder speichere sie als Datei.",
+    "openSoundTitle": "„{name}“ öffnen?",
+    "openSoundHint": "Die Aufnahme im Editor ist noch nicht gespeichert.",
+    "keepAndOpen": "Zur Liste und öffnen",
+    "openSoundBusy": "Beende zuerst die Aufnahme oder den laufenden Schritt und öffne den Sound dann noch einmal.",
+    "openSoundFailed": "„{name}“ konnte nicht geöffnet werden.",
+    "soundTooLong": "Der Sound ist zu lang zum Bearbeiten: Er braucht etwa {needed} freien Arbeitsspeicher, gerade sind {free} frei."
   },
   "audioAlert": {
     "outputLost": "Das Ausgabegerät „{name}“ wurde getrennt, die Wiedergabe ist gestoppt. Beim nächsten Sound wird versucht, es wieder zu öffnen.",
