@@ -134,6 +134,7 @@ jobs:
       build_arm64: ${{ fromJSON(needs.plan.outputs.linux_arm64) }}
       build_armhf: ${{ fromJSON(needs.plan.outputs.linux_armhf) }}
       publish: true
+      sign: false
     secrets: inherit
 
   macos-arm:
@@ -152,9 +153,19 @@ jobs:
       version: ${{ inputs.version }}
     secrets: inherit
 
+  # After every platform: the Intel Mac build takes the longest and used to
+  # come too late for the signatures.
+  sign:
+    needs: [plan, windows, linux, macos-arm, macos-intel]
+    if: ${{ always() && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    uses: ./.github/workflows/_sign.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+    secrets: inherit
+
   aur-update:
-    needs: [plan, linux]
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.update_aur && needs.linux.result == 'success' }}
+    needs: [plan, linux, sign]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.update_aur && needs.linux.result == 'success' && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository

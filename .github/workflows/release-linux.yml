@@ -27,6 +27,11 @@ on:
         required: false
         type: boolean
         default: true
+      sign:
+        description: Write SHA256SUMS and the signatures at the end
+        required: false
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       version:
@@ -45,6 +50,10 @@ on:
         type: boolean
         default: true
       publish:
+        required: false
+        type: boolean
+        default: true
+      sign:
         required: false
         type: boolean
         default: true
@@ -288,107 +297,12 @@ jobs:
           fi
           gh release upload "$TAG" "${files[@]}" --clobber
 
-  sign-and-publish:
+  # The full release signs once all platforms are through (release.yml).
+  sign:
     needs: [guard, linux-x64, linux-arm64, linux-armhf, aur-package, aur-package-aarch64]
-    if: ${{ always() && needs.guard.result == 'success' && !contains(needs.linux-x64.result, 'failure') && !contains(needs.linux-arm64.result, 'failure') && !contains(needs.linux-armhf.result, 'failure') && !contains(needs.aur-package.result, 'failure') }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Download all package artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: dist-upload
-          merge-multiple: true
-
-      - name: Fetch missing linux assets from draft
-        if: inputs.publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.guard.outputs.tag }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist-upload
-          names="$(gh release view "$TAG" --json assets --jq '.assets[].name // empty')"
-          while IFS= read -r name; do
-            [ -z "$name" ] && continue
-            [ -f "dist-upload/$name" ] && continue
-            case "$name" in
-              soundninja-linux-*|soundninja-bin-*|soundninja-aur-*)
-                gh release download "$TAG" --pattern "$name" --dir dist-upload --clobber
-                ;;
-            esac
-          done <<<"$names"
-          ls -la dist-upload
-
-      - name: Check GPG secret
-        id: gpgcheck
-        env:
-          KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-        run: |
-          if [ -n "$KEY" ]; then
-            echo "has_gpg=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_gpg=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Import GPG key
-        id: gpg
-        if: steps.gpgcheck.outputs.has_gpg == 'true'
-        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
-        with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-
-      - name: Sign assets and write SHA256SUMS
-        env:
-          SIGN: ${{ steps.gpgcheck.outputs.has_gpg }}
-          GPG_FINGERPRINT: ${{ secrets.GPG_FINGERPRINT }}
-          OUT_DIR: dist-upload
-        run: |
-          set -euo pipefail
-          if [ "$SIGN" = "true" ]; then
-            SIGN=1
-            export SIGN
-            fingerprint="${GPG_FINGERPRINT}"
-            if [ -z "$fingerprint" ]; then
-              fingerprint="${{ steps.gpg.outputs.fingerprint }}"
-            fi
-            gpg --armor --export "$fingerprint" > dist-upload/soundninja-signing-key.asc
-            GPG_PUBLIC_KEY="$(cat dist-upload/soundninja-signing-key.asc)"
-            export GPG_PUBLIC_KEY
-          else
-            echo "::warning::GPG_PRIVATE_KEY unset; SHA256SUMS only, no .asc signatures"
-          fi
-          bash .github/scripts/sign-assets.sh
-
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: dist-upload/*
-
-      - name: Upload signed artifact set
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: linux-signed
-          path: dist-upload/*
-          if-no-files-found: error
-
-      - name: Attach signatures to draft
-        if: inputs.publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.guard.outputs.tag }}
-        run: |
-          set -euo pipefail
-          mapfile -t files < <(find dist-upload -maxdepth 1 -type f \( -name '*.asc' -o -name SHA256SUMS \) | sort)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "No signature files to upload"
-            exit 0
-          fi
-          gh release upload "$TAG" "${files[@]}" --clobber
+    if: ${{ always() && inputs.sign && needs.guard.result == 'success' && !contains(needs.linux-x64.result, 'failure') && !contains(needs.linux-arm64.result, 'failure') && !contains(needs.linux-armhf.result, 'failure') && !contains(needs.aur-package.result, 'failure') }}
+    uses: ./.github/workflows/_sign.yml
+    with:
+      tag: ${{ needs.guard.outputs.tag }}
+      publish: ${{ inputs.publish }}
+    secrets: inherit
