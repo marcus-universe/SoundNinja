@@ -5,13 +5,14 @@
  * dragged.
  *
  * The buttons stay children of their group in board order, which is also the
- * order the web UI shows them in. Their places are two CSS variables each.
+ * order the web UI shows them in. Their places are two CSS variables each, and
+ * a third makes a button as high as the others in its row.
  */
 import { onBeforeUnmount, reactive, ref, type Ref } from 'vue'
 import type { BoardLayout } from '~/utils/boardLayout'
 import { DRAG_TOLERANCE_PX } from '~/utils/dragClick'
 import {
-  nearestFree, normalizeGroupHeight, placeFree, readingOrder, snapSpot, stepSpot, type Spot,
+  nearestFree, normalizeGroupHeight, placeFree, readingOrder, rowHeights, snapSpot, stepSpot, type Spot,
 } from '~/utils/freePlacement'
 
 /** Section id of the strip above the groups, as in the page. */
@@ -37,8 +38,14 @@ export type MoveDirection = 'up' | 'down' | 'left' | 'right'
 interface Box extends Spot {
   id: string
   w: number
+  /** As it is drawn, which may be higher than its name needs. */
   h: number
+  /** What its name needs. */
+  own: number
 }
+
+/** A box as it has to fit: it takes the height of a row only where there is room. */
+const bare = (box: Box): Box => ({ ...box, h: box.own })
 
 /** A group, or the strip above them, as it is on the page now. */
 interface Section {
@@ -81,6 +88,12 @@ export interface FreeLayoutOptions {
 const px = (value: string) => Number.parseFloat(value) || 0
 const remPx = () => px(getComputedStyle(document.documentElement).fontSize) || 16
 
+/** Padding and border above and below, which `min-height` does not count. */
+function edges(el: HTMLElement): number {
+  const box = getComputedStyle(el)
+  return px(box.paddingTop) + px(box.paddingBottom) + px(box.borderTopWidth) + px(box.borderBottomWidth)
+}
+
 /** How far a point is from a box; 0 inside. */
 function distance(x: number, y: number, r: DOMRect): number {
   return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))
@@ -102,8 +115,20 @@ export function useFreeLayout(opts: FreeLayoutOptions) {
     if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
   }
 
-  /** Every section with its buttons where they belong now. Reads the page, changes nothing. */
+  /** Every section with its buttons where they belong now. Leaves the page as it was. */
   function measure(): Section[] {
+    // How high a button is by itself shows only without the height of its row.
+    const raised = bodies().flatMap(buttonsIn).flatMap((el) => {
+      const height = el.style.getPropertyValue('--free-row')
+      return height ? [{ el, height }] : []
+    })
+    for (const { el } of raised) el.style.removeProperty('--free-row')
+    const sections = read()
+    for (const { el, height } of raised) el.style.setProperty('--free-row', height)
+    return sections
+  }
+
+  function read(): Section[] {
     const rem = remPx()
     return bodies().map((body) => {
       const id = body.dataset.sectionId!
@@ -121,7 +146,7 @@ export function useFreeLayout(opts: FreeLayoutOptions) {
           spot: spot && { x: spot.x * rem, y: spot.y * rem },
         }
       })
-      const { spots, height } = placeFree(items, width, gap, opts.alignOf(id))
+      const { spots, heights, height } = placeFree(items, width, gap, opts.alignOf(id))
       const given = preview?.id === id ? preview.height : opts.heightOf(id)
       return {
         id,
@@ -129,7 +154,9 @@ export function useFreeLayout(opts: FreeLayoutOptions) {
         width,
         gap,
         height: Math.max(height, (given ?? 0) * rem),
-        boxes: items.map((item) => ({ id: item.id, w: item.w, h: item.h, ...spots.get(item.id)! })),
+        boxes: items.map((item) => ({
+          id: item.id, w: item.w, h: heights.get(item.id)!, own: item.h, ...spots.get(item.id)!,
+        })),
       }
     })
   }
@@ -144,6 +171,8 @@ export function useFreeLayout(opts: FreeLayoutOptions) {
         const box = places.get(el.dataset.soundPath!)!
         setVar(el, '--free-x', `${box.x}px`)
         setVar(el, '--free-y', `${box.y}px`)
+        if (box.h > box.own) setVar(el, '--free-row', `${box.h - edges(el)}px`)
+        else el.style.removeProperty('--free-row')
       }
     }
   }
@@ -175,14 +204,16 @@ export function useFreeLayout(opts: FreeLayoutOptions) {
   function placesFor(target: Section, lead: Box, wish: Spot, carried: { box: Box; offset: Spot }[], snap: boolean): Box[] {
     const moving = new Set([lead.id, ...carried.map((c) => c.box.id)])
     const taken: Box[] = target.boxes.filter((b) => !moving.has(b.id))
-    const want = snap ? snapSpot(wish, lead, taken, target.gap, SNAP_PX) : wish
-    const first = { ...lead, ...nearestFree(want, lead, taken, target.width, target.gap) }
+    const size = bare(lead)
+    const want = snap ? snapSpot(wish, size, taken, target.gap, SNAP_PX) : wish
+    const first = { ...size, ...nearestFree(want, size, taken, target.width, target.gap) }
     const out = [first]
     for (const { box, offset } of carried) {
       const next = { x: first.x + offset.x, y: first.y + offset.y }
-      out.push({ ...box, ...nearestFree(next, box, [...taken, ...out], target.width, target.gap) })
+      out.push({ ...bare(box), ...nearestFree(next, bare(box), [...taken, ...out], target.width, target.gap) })
     }
-    return out
+    const heights = rowHeights([...taken.map(bare), ...out], target.gap)
+    return out.map((box) => ({ ...box, h: heights.get(box.id)! }))
   }
 
   // ── Dragging a button ────────────────────────────────────────────────────
@@ -239,6 +270,8 @@ export function useFreeLayout(opts: FreeLayoutOptions) {
           top: `${rect.top + offset.y}px`,
           width: `${box.w}px`,
           height: `${box.h}px`,
+          // The limit of the style sheet leaves out padding and border, this width does not.
+          maxWidth: 'none',
           margin: '0',
           boxSizing: 'border-box',
           pointerEvents: 'none',
@@ -403,13 +436,13 @@ export function useFreeLayout(opts: FreeLayoutOptions) {
     let target = home
     let spot: Spot | null = null
     const next = dir === 'down' && atBottom ? sections.slice(index + 1).find(open) : undefined
-    if (!next) spot = stepSpot(box, dir, box, others, home.width, home.gap, KEY_STEP_REM * remPx())
+    if (!next) spot = stepSpot(box, dir, bare(box), others, home.width, home.gap, KEY_STEP_REM * remPx())
     if (!spot) {
       const to = next ?? (dir === 'up' ? sections.slice(0, index).reverse().find(open) : undefined)
       if (!to) return false
       target = to
-      const y = dir === 'up' ? Math.max(0, to.height - box.h) : 0
-      spot = nearestFree({ x: box.x, y }, box, to.boxes, to.width, to.gap)
+      const y = dir === 'up' ? Math.max(0, to.height - box.own) : 0
+      spot = nearestFree({ x: box.x, y }, bare(box), to.boxes, to.width, to.gap)
     }
     commit(sections, target, [{ ...box, ...spot }])
     return true

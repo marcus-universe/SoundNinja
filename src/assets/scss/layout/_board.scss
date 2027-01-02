@@ -626,6 +626,7 @@
           top: var(--free-y, 0);
           left: var(--free-x, 0);
           width: max-content;
+          min-height: max(var(--btn-min-height, 0px), var(--free-row, 0px));
         }
       }
 

@@ -29,6 +29,8 @@ interface Box extends Spot {
 
 /** Edges this close (px) touch. Spots are rounded when they are stored. */
 const EPSILON = 0.6
+/** Tops this close (px) make a row. */
+const SAME_ROW = 1.5
 /** Far more than any board needs, and far from where numbers lose precision. */
 const LARGEST_SPOT = 10_000
 /** The tallest a group can be made, in rem. */
@@ -101,8 +103,31 @@ function inRows(items: readonly FreeItem[], width: number, gap: number, align: n
   return spots
 }
 
+/**
+ * How high each button is drawn: those with the same top edge are as high as
+ * the highest of them, as in ordinary rows. A button that would come too close
+ * to what stands below it keeps its own height.
+ */
+export function rowHeights(boxes: readonly (Box & { id: string })[], gap: number): Map<string, number> {
+  const heights = new Map<string, number>()
+  const rest = [...boxes].sort((a, b) => a.y - b.y)
+  while (rest.length) {
+    const end = rest.findIndex((b) => b.y > rest[0]!.y + SAME_ROW)
+    const row = rest.splice(0, end < 0 ? rest.length : end)
+    const highest = Math.max(...row.map((b) => b.h))
+    for (const b of row) {
+      const below = { ...b, y: b.y + b.h, h: highest - b.h + gap }
+      const free = highest - b.h < EPSILON || !boxes.some((o) => o.y > b.y + SAME_ROW && collide(below, o))
+      heights.set(b.id, free ? highest : b.h)
+    }
+  }
+  return heights
+}
+
 export interface Placement {
   spots: Map<string, Spot>
+  /** How high the buttons are drawn, see `rowHeights`. */
+  heights: Map<string, number>
   /** How far down the lowest button reaches. */
   height: number
 }
@@ -113,6 +138,10 @@ export interface Placement {
  */
 export function placeFree(items: readonly FreeItem[], width: number, gap: number, align = 0): Placement {
   let spots: Map<string, Spot>
+  const heightsNow = () => rowHeights(
+    items.flatMap((item) => (spots.has(item.id) ? [{ id: item.id, w: item.w, h: item.h, ...spots.get(item.id)! }] : [])),
+    gap,
+  )
   if (!items.some((item) => item.spot)) {
     spots = inRows(items, width, gap, align)
   } else {
@@ -133,10 +162,13 @@ export function placeFree(items: readonly FreeItem[], width: number, gap: number
       }
       put(item, spot)
     }
+    // Below a button means below its row, which may be higher than itself.
+    const drawn = heightsNow()
+    placed.forEach((item, i) => { taken[i]!.h = drawn.get(item.id)! })
     for (const item of items) if (!item.spot) put(item, firstGap(item, taken, width, gap))
   }
   const height = Math.max(0, ...items.map((item) => spots.get(item.id)!.y + item.h))
-  return { spots, height }
+  return { spots, heights: heightsNow(), height }
 }
 
 /**
