@@ -6,6 +6,8 @@ Releases up to 0.8.1 are described on the [releases page](https://github.com/mar
 
 ## Unreleased
 
+## 0.9.1 - 2027-01-02
+
 ### Fixed
 
 - "Place buttons freely": buttons kept only the height of their own name, so rows with a name in two lines became uneven as soon as the setting was on. Buttons beside each other have the same height again, also after one was dragged.
